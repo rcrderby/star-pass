@@ -33,8 +33,7 @@ LEVELS = {
     'DEBUG': logging.DEBUG
 }
 
-# The server's own loggers, which arrive with handlers of their own
-# and with 'propagate' off.
+# Uvicorn's loggers, which have their own handlers and do not propagate.
 SERVER_LOGGERS = (
     'uvicorn',
     'uvicorn.access',
@@ -85,7 +84,7 @@ class JSONFormatter(logging.Formatter):
 def resolve_level(
         level_name: str
 ) -> int:
-    """ Return the level a name asks for.
+    """ Return a log level by name.
 
         Args:
             level_name (str):

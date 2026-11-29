@@ -1,20 +1,14 @@
 #!/usr/bin/env python3
-""" The shapes the service answers with.
+""" The API's response models.
 
-    What a caller sends is in '_requests', which reads this module
-    for the base they share and is read by nothing here: a request is
-    checked on the way in and a view is built on the way out.
+    The request models are in '_requests', which imports its base model
+    from this module.
 
-    Separate from the core's records: those describe what is stored,
-    these describe what crosses the wire, and the two are allowed to
-    differ.  A stored record can gain a column the contract does not
-    publish, and the contract can rename a field without rewriting the
-    database.
+    These models are separate from the core's records, so the API and
+    the database can change separately.
 
-    Field names are camel case on the wire and snake case in Python.
-    The contract is read by a browser and by generated clients, where
-    camel case is the convention; the alias generator does the
-    translation once here rather than at each field.
+    Field names are camel case in JSON and snake case in Python.  The
+    alias generator converts them.
 """
 
 # Imports - Python Standard Library
@@ -36,10 +30,8 @@ from star_pass._records import (
 )
 
 
-# The header a send is claimed under.  Named here rather than in
-# the service, because the command line client answering the same
-# operation locally reads the key out of it and nothing about the
-# spelling belongs to one half.
+# The header for idempotency keys.  The API service and the command line
+# client's local mode both use it.
 IDEMPOTENCY_KEY_HEADER = 'Idempotency-Key'
 
 
@@ -48,8 +40,7 @@ class ApiModel(BaseModel):
 
     model_config = ConfigDict(
         alias_generator=to_camel,
-        # A caller may send either spelling; the service only ever
-        # sends the alias.
+        # Accepts both names for a field.  Responses use the alias.
         populate_by_name=True
     )
 
@@ -712,9 +703,7 @@ class EditView(ApiModel):
     )
 
 
-# What the deployment was configured with, rather than anything a run
-# holds.  Below, because a reader working through this file is reading
-# about runs until they reach these two.
+# Models for the service's configuration.
 class CategoryView(ApiModel):
     """ One data model category a calendar offers.
 

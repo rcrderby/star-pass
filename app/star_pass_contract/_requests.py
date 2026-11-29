@@ -1,15 +1,10 @@
 #!/usr/bin/env python3
 """ The shapes a caller sends.
 
-    Separate from the shapes the service answers with, which are in
-    '_schemas'.  The two are read at different moments and for
-    different reasons -- a request is checked on the way in and a view
-    is built on the way out -- and neither reads the other, so the one
-    module they shared was one that only ever grew.
+    The response models are in '_schemas'.
 
-    Every one of these inherits 'RequestModel' below, so a caller may
-    send either spelling of a field name and a field the service does
-    not know is refused rather than dropped.
+    Every request model inherits from 'RequestModel', which accepts
+    camel case or snake case field names and refuses unknown fields.
 """
 
 # Imports - Python Standard Library
@@ -25,23 +20,17 @@ from ._schemas import ApiModel
 class RequestModel(ApiModel):
     """ The base every shape a caller sends is built on.
 
-        Unknown fields are refused rather than dropped.  A misspelled
-        one is otherwise answered with a success and no sign that what
-        was asked for did not happen, and the vocabulary is camel-cased
-        on the way in, which is where a spelling is easiest to get
-        wrong.
+        Refuses unknown fields, so that a misspelled field returns an
+        error.
 
-        The views in '_schemas' deliberately do not do this.  Changes
-        within a version are additive, so a response may grow a field,
-        and a schema published as closed would be a promise this
-        service is not making.
+        Response models allow unknown fields, because an API version may
+        add fields to a response.
     """
 
     model_config = ConfigDict(extra='forbid')
 
 
-# What a request may carry.  Every bound is well above what the page
-# sends, and none of them is absent.
+# The maximum lengths and counts in a request.
 MAX_NAME_LENGTH = 64
 MAX_IDENTIFIER_LENGTH = 128
 MAX_TIME_LENGTH = 16
@@ -163,19 +152,17 @@ class SendRequest(RequestModel):
     )
 
     def fingerprint(self) -> str:
-        """ Return what this request asks for, as a key remembers it.
+        """ Return a fingerprint of the request.
 
-            Compared when a request arrives on a key already in use.
-            Built here rather than by each half, so that one of them
-            cannot decide two requests are the same while the other
-            decides they differ.
+            Used to check whether a request that reuses an idempotency
+            key matches the first request.
 
             Args:
                 None.
 
             Returns:
                 fingerprint (str):
-                    What the request asked for.
+                    The fingerprint.
         """
 
         return f'expected_shift_count={self.expected_shift_count}'
@@ -264,11 +251,9 @@ class EditRequest(RequestModel):
     )
 
     def fingerprint(self) -> str:
-        """ Return the operations this request asks for.
+        """ Return a fingerprint of the request's operations.
 
-            An edit is claimed on what it does, field by field, so a
-            retry carrying a different nudge is a different request
-            rather than a replay of the first one.
+            Includes every field of each operation.
 
             Args:
                 None.

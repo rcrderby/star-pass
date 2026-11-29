@@ -26,11 +26,11 @@ def is_proxied(
 
         Args:
             path (str):
-                The path a request asked for.
+                The request's path.
 
         Returns:
             proxied (bool):
-                True for the API prefix and everything below it.
+                Whether the path is the API prefix or a path below it.
     """
 
     return (

@@ -1,16 +1,8 @@
 #!/usr/bin/env python3
-""" The shapes a preview answers with.
+""" Response models for a preview.
 
-    What sending a revision would create, worked out before it does.
-    Its own module beside '_schemas.py', which the thousand-line cap
-    the linter holds a module to had run out of room in -- and these
-    are the five to move, because the preview is one answer with a
-    boundary of its own: the core works it out in '_preview.py' for
-    the same reason, and nothing outside it builds one of these.
-
-    Read back into '_schemas.py' by nothing.  A caller reaches them
-    through the package, which is where every published shape is
-    named whichever file it is written in.
+    The preview of the shifts a send would create.  'star_pass._preview'
+    calculates the values.
 """
 
 # Imports - Python Standard Library
@@ -24,11 +16,7 @@ from star_pass._preview import BLOCKER_REASONS
 from ._schemas import ApiModel
 
 
-# Described by its scope rather than by how many figures it holds.  A
-# docstring here is published, and a count of the fields below it is a
-# second statement of something the fields already say -- one that
-# needs re-reading every time preview learns to report another figure,
-# and that says nothing a reader could not see.
+# The API publishes this docstring.
 class PreviewTotalsView(ApiModel):
     """ What a send would do, totaled over the entire revision. """
 

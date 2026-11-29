@@ -1,13 +1,7 @@
 #!/usr/bin/env python3
-""" The shapes a credential test answers with.
+""" Response models for the credential tests.
 
-    Whether Amplify takes the credential this service runs on, and
-    whether each League Calendar takes its key.  A module of its own
-    beside '_schemas.py', which is at the thousand-line cap the linter
-    holds a module to.
-
-    Read back into '_schemas.py' by nothing.  A caller reaches them
-    through the package.
+    The results of the Amplify and League Calendar credential tests.
 """
 
 # Imports - Python Standard Library

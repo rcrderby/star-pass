@@ -67,7 +67,7 @@ async def _lifespan(
 def _answer_the_screens_with_the_page(
         api: FastAPI
 ) -> None:
-    """ Answer each of the page's own paths with the page.
+    """ Return the web UI for each path in 'SCREEN_PATHS'.
 
         Every path in 'SCREEN_PATHS' returns the same file.  The web UI
         selects the screen to show.
@@ -81,7 +81,7 @@ def _answer_the_screens_with_the_page(
     """
 
     async def page() -> FileResponse:
-        """ Answer with the page. """
+        """ Return the web UI's page. """
         return FileResponse(_defaults.WEB_ROOT / _defaults.WEB_INDEX)
 
     for path in _defaults.SCREEN_PATHS:
@@ -121,13 +121,12 @@ def _send_the_slashed_form_to_this_one(
             None.
     """
 
-    # The root's slashed form is the root, and a route answering
-    # itself with a redirect to itself is a loop.
+    # Redirecting the root path to itself would cause a loop.
     if path == '/':
         return
 
     async def to_the_screen(request: Request) -> RedirectResponse:
-        """ Answer with the address without the slash. """
+        """ Redirect to the path without its trailing slash. """
 
         # Uses the request's URL, which includes the run ID and any
         # query string.
@@ -154,7 +153,7 @@ def create_app() -> FastAPI:
 
         Raises:
             ConfigurationError:
-                If the service was not given what it needs.
+                If a required setting is missing or invalid.
 
         Returns:
             api (FastAPI):

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-""" What the front-end service was configured with.
+""" The frontend service's settings.
 
     Separate from the API service's settings.  The frontend must not
     have access to the Amplify credential.
@@ -17,7 +17,7 @@ from typing import Callable, TypeVar, Union
 # Imports - Local
 from ._exceptions import ConfigurationError
 
-# What a setting below is read as.
+# The type of a numeric setting.
 Number = TypeVar('Number', int, float)
 
 
@@ -109,8 +109,8 @@ LOG_LEVEL = getenv(
 # The path prefix for requests to proxy to the API.
 API_PREFIX = '/api'
 
-# How long to wait for the API on a request that is not a stream.
-# Generous: the slow ones read Amplify.
+# The timeout for API requests, except streams.  Allows time for the API
+# to read from Amplify.
 REQUEST_TIMEOUT_SECONDS = _number(
     var_name='STAR_PASS_BFF_TIMEOUT_SECONDS',
     default='120',
@@ -134,7 +134,7 @@ WEB_ROOT = Path(
 # without it.
 WEB_INDEX = 'index.html'
 
-# The paths the page routes itself, each answered with the page.
+# The web UI's paths.
 #
 # List each path.  A catch-all path would return HTML for a missing
 # JavaScript module.  'tests/test_web_routes.py' checks that this list

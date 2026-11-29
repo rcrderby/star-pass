@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-""" The policy the page is served under, set by the service itself.
+""" The security headers for the service's responses.
 
     The Caddyfile sets the same three headers.  This module also sets
     them so that they apply when the service runs without Caddy.
@@ -58,7 +58,7 @@ def add_security_headers(
             _request: Request,
             call_next: Callable[[Request], Awaitable[Response]]
     ) -> Response:
-        """ Answer, then say what the answer may do. """
+        """ Add the security headers to a response. """
         response = await call_next(_request)
 
         for name, value in SECURITY_HEADERS.items():

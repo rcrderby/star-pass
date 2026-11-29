@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-""" Refusing to start half-configured.
+""" Checks for the service's required settings.
 
     Checks the API token, the session secret, and the web UI's files
     when the application is built.

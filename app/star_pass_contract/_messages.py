@@ -1,21 +1,13 @@
 #!/usr/bin/env python3
-""" What a caller is told when what they asked for is not there.
+""" Messages for refused requests, and the checks that select them.
 
-    Here rather than in the routes because both things that speak the
-    contract have to say it the same way.  The service answers a
-    missing run with a problem document and the command line client
-    answers it from the same database in the same process; a
-    caller reading one message in one mode and another in the other
-    would be reading a difference between the modes, which is the
-    thing Step 5 exists to rule out.
+    The API service and the command line client's local mode both use
+    these messages.
 
-    Written for a person and safe to show: an identifier the caller
-    supplied, and nothing else.
+    Messages are safe to show to users.  They include only run and job
+    IDs, and counts.
 
-    Choosing between them lives here too, for the same reason.  Two
-    halves that each decided which refusal applied could refuse
-    different things about one run, which is a difference between the
-    modes that no comparison of messages would find.
+    This module also selects the message for each refusal.
 """
 
 # Imports - Python Standard Library
@@ -38,10 +30,7 @@ from star_pass._send import (  # noqa: F401
 )
 
 # Constants
-# What a request arriving on an idempotency key that is already in use
-# turns out to be.  Named rather than described, because each half
-# answers a different one differently and a comparison of messages
-# would not catch a half that classified one wrongly.
+# The results of checking a request that reuses an idempotency key.
 REPLAY_ANSWERED = 'answered'
 REPLAY_DIFFERENT = 'different'
 REPLAY_RUNNING = 'running'
@@ -55,11 +44,11 @@ REPLAY_KINDS = (
 def no_such_run(
         run_id: str
 ) -> str:
-    """ Return what to say when a run was asked for by an unused ID.
+    """ Return the message for a missing run.
 
         Args:
             run_id (str):
-                What the caller asked for.
+                The run's ID.
 
         Returns:
             message (str):
@@ -72,11 +61,11 @@ def no_such_run(
 def no_such_job(
         job_id: str
 ) -> str:
-    """ Return what to say when a job was asked for by an unused ID.
+    """ Return the message for a missing job.
 
         Args:
             job_id (str):
-                What the caller asked for.
+                The job's ID.
 
         Returns:
             message (str):
@@ -90,14 +79,14 @@ def already_working(
         run_id: str,
         job_id: str
 ) -> str:
-    """ Return what to say when a run already has a job on it.
+    """ Return the message for a run with an active job.
 
         Args:
             run_id (str):
                 Run the caller asked about.
 
             job_id (str):
-                What is already working on it.
+                The active job's ID.
 
         Returns:
             message (str):
@@ -134,7 +123,7 @@ def already_sent(
 def run_is_sent(
         run_id: str
 ) -> str:
-    """ Return what to say when a sent run is asked to change.
+    """ Return the message for a change to a run that sent shifts.
 
         Args:
             run_id (str):
@@ -154,7 +143,7 @@ def run_is_sent(
 def run_was_sent(
         run_id: str
 ) -> str:
-    """ Return what to say when a finished send is asked for again.
+    """ Return the message for sending a sent run again.
 
         The same message the send uses.
 
@@ -182,7 +171,7 @@ def has_moved(
                 Run the caller asked about.
 
             changed (int):
-                How many changes it holds.
+                The run's current number of changes.
 
             expected (int):
                 How many the caller was shown.
@@ -205,7 +194,7 @@ def has_moved(
 def collection_failed(
         run_id: str
 ) -> str:
-    """ Return what to say when a run's collection never finished.
+    """ Return the message for a run whose collection failed.
 
         Args:
             run_id (str):
@@ -248,14 +237,14 @@ def shift_count_moved(
         will_create: int,
         expected: int
 ) -> str:
-    """ Return what to say when a send would not create what was shown.
+    """ Return the message for a changed shift count.
 
         Args:
             run_id (str):
                 Run the caller asked about.
 
             will_create (int):
-                How many shifts a send would create now.
+                The number of shifts a send would create.
 
             expected (int):
                 How many the caller was shown.
@@ -285,7 +274,7 @@ def why_not_change(
 
         Args:
             run (Run):
-                The run the caller asked to change.
+                The run to change.
 
         Returns:
             reason (str | None):
@@ -327,10 +316,8 @@ def why_not_send_run(
     if run.status == RUN_STATUS_COLLECTING:
         return still_collecting(run_id=run.id)
 
-    # Refused rather than allowed to send nothing.  A run whose first
-    # collection failed holds no revision, and a send of nothing would
-    # still stamp 'sent_at', which is what refuses a deletion, so the
-    # run would become permanent litter.
+    # A run whose first collection failed has no events to send.  A send
+    # would set 'sent_at', and the run could not be deleted.
     if run.status == RUN_STATUS_FAILED:
         return collection_failed(run_id=run.id)
 
@@ -353,9 +340,6 @@ def why_not_send(
         events that cannot become shifts, and a run whose shift count
         differs from the count the caller confirmed.
 
-        In that order, because each earlier one makes the next
-        meaningless.
-
         Args:
             run (Run):
                 The run being sent.
@@ -364,8 +348,8 @@ def why_not_send(
                 How many of its events cannot become shifts.
 
             will_create (int):
-                How many shifts a send would create now, net of what
-                Amplify already holds.
+                The number of shifts a send would create, without the
+                shifts already in Amplify.
 
             expected (int):
                 How many the caller was shown.
@@ -423,12 +407,8 @@ def why_not_resume(
 ) -> Optional[str]:
     """ Return why a job cannot be resumed, if it cannot.
 
-        Two refusals: a job in any state but interrupted is not one
-        the question applies to, and a run something else is working on
-        would gain a second worker.
-
-        In that order, so a reader is not told the run is busy about a
-        job that was never resumable.
+        Refuses a job that is not interrupted, and then a run with an
+        active job.
 
         Args:
             job (Job):
@@ -478,7 +458,7 @@ def key_used_differently(
 def send_in_flight(
         run_id: str
 ) -> str:
-    """ Return what to say when the first request is still being answered.
+    """ Return the message for a first request that has not finished.
 
         Args:
             run_id (str):
@@ -500,34 +480,27 @@ def replay(
         run_id: str,
         fingerprint: str
 ) -> Tuple[str, Optional[str]]:
-    """ Return what a request arriving on a used key is.
+    """ Check a request that reuses an idempotency key.
 
-        Three things it can be.  A key carrying a different request
-        has broken the promise a key makes and is refused.  A key whose
-        first request has not answered is still in hand.  Anything else
-        is the ordinary replay: the first answer, returned rather than
-        written again.
+        Refuses a key used for a different request, and a key whose
+        first request has not finished.  Otherwise, returns the first
+        response.
 
         Args:
             record (IdempotencyRecord):
-                What the key already reserved.
+                The key's record.
 
             run_id (str):
-                Run this request is about.  Checked, because a key
-                claims one operation and not one run: a second run
-                asked for under a used key would otherwise be answered
-                with the first run's job and be reported as sending
-                when nothing was.
+                The request's run.  A key used for a different run is
+                refused.
 
             fingerprint (str):
-                What this request asks for, as the caller summarized
-                it.
+                The request's fingerprint.
 
         Returns:
             classified (Tuple[str, str | None]):
-                One of 'REPLAY_KINDS', and what to tell the caller, or
-                None for the replay that is answered rather than
-                refused.
+                One of 'REPLAY_KINDS', and the message for a refusal.
+                The message is None when the first response is returned.
     """
 
     if record.run_id != run_id or record.fingerprint != fingerprint:
@@ -564,22 +537,22 @@ def why_not_delete(
 ) -> Optional[str]:
     """ Return why a run cannot be deleted, if it cannot.
 
-        Two refusals: a run something is working on becomes deletable
-        when the work finishes, and a run that has sent never does.
+        Refuses a run with an active job, and a run that sent shifts to
+        Amplify.
 
-        The send is read off 'sent_at' rather than the status, so the
-        refusal stays correct for a status this list has not thought
-        of.
+        Checks 'sent_at', which is set for both sent and partly sent
+        runs.
 
-        The job is answered first because it is the temporary one.
+        Checks for an active job first, because that refusal is
+        temporary.
 
         Args:
             run (Run):
-                The run the caller asked to delete.
+                The run to delete.
 
         Returns:
             reason (str | None):
-                What to tell them, or None when the run may go.
+                The message, or None when the run may be deleted.
     """
 
     if run.active_job_id is not None:
@@ -601,21 +574,19 @@ def why_not_recollect(
 ) -> Optional[str]:
     """ Return why a run cannot be collected again, if it cannot.
 
-        Three refusals: a run something is working on would have two
-        jobs writing the same revisions; a run that has put shifts into
-        Amplify cannot have the events describing them replaced; and a
-        change count that has moved says the caller confirmed against a
-        run that no longer exists.
+        Refuses a run with an active job, a run that sent shifts to
+        Amplify, and a run whose change count differs from the count the
+        caller confirmed.
 
-        In that order, because the first is temporary and the others
-        are not.
+        Checks for an active job first, because that refusal is
+        temporary.
 
         Args:
             run (Run):
                 The run being collected again.
 
             changed (int):
-                How many changes its current revision holds.
+                The number of changes in its current revision.
 
             expected (int):
                 How many the caller was shown.

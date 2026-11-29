@@ -79,14 +79,14 @@ async def proxied(
         request: Request,
         path: str
 ) -> Response:
-    """ Pass one request to the API and its answer back.
+    """ Forward a request to the API, and return its response.
 
         Args:
             request (Request):
-                What the browser sent.
+                The browser's request.
 
             path (str):
-                What it asked for, below the prefix.
+                The path below the API prefix.
 
         Raises:
             HTTPException:
@@ -169,7 +169,7 @@ async def _answered(
 async def _streamed(
         answer: httpx2.Response
 ) -> object:
-    """ Yield an answer as it arrives, and close it at the end.
+    """ Yield the response's data, and then close the response.
 
         Args:
             answer (httpx2.Response):
@@ -177,7 +177,7 @@ async def _streamed(
 
         Yields:
             chunk (bytes):
-                Whatever has arrived, unbuffered.
+                The response's data, without buffering.
     """
 
     try:
@@ -195,7 +195,7 @@ def _headers_for(
 
         Args:
             request (Request):
-                What the browser sent.
+                The browser's request.
 
         Returns:
             headers (dict):
@@ -230,7 +230,7 @@ async def _body_within_limit(
 
         Returns:
             body (bytes):
-                What the browser sent.
+                The browser's request.
     """
 
     declared = request.headers.get('content-length')
@@ -259,7 +259,7 @@ async def _body_within_limit(
 def _session_or_refuse(
         request: Request
 ) -> str:
-    """ Return the session this request arrived with, or refuse it.
+    """ Return the request's session, or refuse the request.
 
         Required for every method, because this service adds the API
         token to every request it forwards.
@@ -276,7 +276,7 @@ def _session_or_refuse(
 
         Returns:
             session (str):
-                The session it arrived with.
+                The request's session.
     """
 
     session = session_of(request=request)
@@ -305,7 +305,7 @@ def _check_the_write_is_ours(
                 The write to check.
 
             session (str):
-                The session it arrived with.
+                The request's session.
 
         Raises:
             HTTPException:
@@ -344,7 +344,7 @@ def _from_elsewhere(
 
         Returns:
             elsewhere (bool):
-                Whether anything about it names another site.
+                Whether the write came from another site.
     """
 
     if request.headers.get('sec-fetch-site') not in (None, 'same-origin'):

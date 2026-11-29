@@ -24,7 +24,7 @@ from starlette.exceptions import HTTPException
 # Imports - Local
 from ._logging import get_logger
 
-# What a problem document is sent as.
+# The content type of a problem document.
 PROBLEM_MEDIA_TYPE = 'application/problem+json'
 
 # The problem type for a refusal described by its status code.
@@ -83,23 +83,23 @@ def _log_refusal(
         reference: str,
         detail: str
 ) -> None:
-    """ Record one refusal against the reference the caller was given.
+    """ Log a refusal and its reference.
 
         Logs only the request's method and path.  Do not log the query
         string.
 
         Args:
             request (Request):
-                What was refused.
+                The request.
 
             status_code (int):
                 The status it was refused with.
 
             reference (str):
-                What the caller may quote.
+                The refusal's reference.
 
             detail (str):
-                Why, as the caller was told.
+                The reason in the response.
 
         Returns:
             None.
