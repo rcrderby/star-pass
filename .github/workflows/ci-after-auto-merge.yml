@@ -2,20 +2,20 @@
 # Run CI on main when an auto-merge skipped it
 ## https://docs.github.com/actions/writing-workflows/choosing-when-your-workflow-runs/triggering-a-workflow
 
-# Before each Slack post, starts each CI workflow that has no
-# successful or running run for the latest commit on main. A commit
-# is in that state after an auto-merge.
+# Once a week, starts each CI workflow that has no successful or
+# running run for the latest commit on main. A commit is in that
+# state after an auto-merge.
 
 # Name of the action
 name: CI after auto-merge
 
 # Events that trigger the action
 #
-# Thirty minutes before each post in 'slack-summary.yml'
+# Thursday at 2:17 am PST (3:17 am PDT), after Dependabot's Wednesday
+# updates and before Friday's post in 'slack-summary.yml'
 on:
   schedule:
-    - cron: '42 17 * * 3'
-    - cron: '42 17 * * 5'
+    - cron: '17 10 * * 4'
   workflow_dispatch:
 
 # No permissions by default; the job below is granted the access it needs
