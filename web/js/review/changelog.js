@@ -71,8 +71,8 @@ function wordsOf(entry, context) {
       ? opportunity.title
       : filled('logValue', 'unknownOpportunity', { needId: entry.needId }),
     time: entry.shiftTime,
-    /* These values include a noun, such as `1 volunteer`. */
-    slots: counted(entry.slots, 'volunteer'),
+    /* These values include a noun, such as `1 volunteer slot`. */
+    slots: counted(entry.slots, 'volunteer slot'),
     minutes: counted(Math.abs(entry.minutes), 'minute'),
     direction: phrase('logDirection', entry.minutes > 0 ? 'later' : 'earlier')
   });

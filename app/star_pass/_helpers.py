@@ -121,7 +121,7 @@ class CategoryMatch:
 
         Attributes:
             need_details (Dict[str, Any]):
-                The category's need IDs, volunteer counts, and offsets,
+                The category's need IDs, volunteer slots, and offsets,
                 without its aliases.
 
             category (str, optional):

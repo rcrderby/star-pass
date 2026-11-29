@@ -258,11 +258,11 @@ class EventRoleView(ApiModel):
         description='The Amplify need ID for the shift.'
     )
     slots: int = Field(
-        description='The volunteer count.'
+        description='The number of volunteer slots.'
     )
     edited: bool = Field(
         description=(
-            'Whether a user changed the volunteer count from `defaultSlots`.'
+            'Whether a user changed the volunteer slots from `defaultSlots`.'
         )
     )
     offset_start: int = Field(
@@ -286,7 +286,7 @@ class EventRoleView(ApiModel):
     )
     default_slots: int = Field(
         description=(
-            "The category's volunteer count, before any edits."
+            "The category's number of volunteer slots, before any edits."
         )
     )
 
@@ -376,8 +376,8 @@ class EventView(ApiModel):
         description=(
             'Whether an undo would change this event. True when its shift '
             'times differ from its League Calendar times plus the '
-            "category's offsets, or when a user changed a volunteer "
-            'count. False when the undo would be refused, such as when '
+            "category's offsets, or when a user changed its volunteer "
+            'slots. False when the undo would be refused, such as when '
             "the data model does not have the event's category."
         )
     )
@@ -491,8 +491,8 @@ class LogEntryView(ApiModel):
     slots: int | None = Field(
         default=None,
         description=(
-            'The volunteer count that `set_slots` set, or null for other '
-            'actions.'
+            'The number of volunteer slots that `set_slots` set, or null '
+            'for other actions.'
         ),
         examples=[4]
     )
@@ -542,8 +542,8 @@ class SentShiftView(ApiModel):
     slots: int | None = Field(
         default=None,
         description=(
-            'The volunteer count sent with the shift, or null when it was '
-            'not recorded.'
+            'The number of volunteer slots sent with the shift, or null '
+            'when it was not recorded.'
         )
     )
     sent_at: str = Field(

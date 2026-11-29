@@ -19,7 +19,7 @@ const NUDGE_MINUTES = 15;
 /* The message when the selected events have no opportunity in common. */
 const NO_SHARED_ROLE = (
   'These events do not share an opportunity. To set the volunteer '
-  + 'count, select events that share one.'
+  + 'slots, select events that share one.'
 );
 
 /** Return the selected events.
@@ -68,9 +68,9 @@ function sharedRoles(events) {
     ));
 }
 
-/** Return the fields for an opportunity and its volunteer count.
+/** Return the fields for an opportunity and its volunteer slots.
  *
- * Each role has its own field, because its volunteer count can be
+ * Each role has its own field, because its volunteer slots can be
  * different.
  *
  * The field is cleared after use, because the selected events can have
@@ -79,7 +79,7 @@ function sharedRoles(events) {
  * @param {Array<string>} shared The need IDs that the events share.
  * @param {Map} opportunities The opportunities, by need ID.
  * @param {boolean} busy Whether a request is in progress.
- * @param {Function} onSetSlots Sets the volunteer count.
+ * @param {Function} onSetSlots Sets the volunteer slots.
  * @returns {HTMLElement} The fields, which wrap together.
  */
 function slotsControls(shared, opportunities, busy, onSetSlots) {
@@ -90,7 +90,7 @@ function slotsControls(shared, opportunities, busy, onSetSlots) {
       class: 'input slots-role',
       disabled: busy || none,
       title: none ? NO_SHARED_ROLE : null,
-      'aria-label': 'Opportunity for the volunteer count'
+      'aria-label': 'Opportunity for the volunteer slots'
     },
     none
       ? el('option', { value: '', text: 'No shared opportunity' })
@@ -110,11 +110,11 @@ function slotsControls(shared, opportunities, busy, onSetSlots) {
     inputMode: 'numeric',
     disabled: busy || none,
     placeholder: '0',
-    'aria-label': 'Volunteer count for the selected events',
+    'aria-label': 'Volunteer slots for the selected events',
     onchange: (event) => {
       const count = Number(event.target.value);
 
-      /* A volunteer count must be a whole number above 0. */
+      /* The number of volunteer slots must be a whole number above 0. */
       event.target.value = '';
 
       if (Number.isInteger(count) && count > 0) {
@@ -128,7 +128,7 @@ function slotsControls(shared, opportunities, busy, onSetSlots) {
     { class: 'slots-group' },
     chooser(role),
     wanted,
-    el('span', { class: 'muted micro', text: 'volunteers' })
+    el('span', { class: 'muted micro', text: 'volunteer slots' })
   );
 }
 
@@ -216,11 +216,11 @@ export function selectionToolbar(state, context, handlers, hidden = 0) {
         type: 'button',
         class: 'btn btn-secondary',
         disabled: busy,
-        title: 'Reset the volunteer counts to the defaults',
+        title: 'Reset the volunteer slots to the defaults',
         onclick: handlers.onResetSlots
       },
       icon('arrow-counter-clockwise'),
-      'Reset volunteers'
+      'Reset volunteer slots'
     ),
     el(
       'button',
@@ -231,7 +231,7 @@ export function selectionToolbar(state, context, handlers, hidden = 0) {
         title: undoing === 0
           ? 'The selected events have no changes'
           : 'Restore the collected opportunity, shift times, and '
-            + `volunteer count for ${counted(undoing, 'event')}`,
+            + `volunteer slots for ${counted(undoing, 'event')}`,
         onclick: handlers.onUndo
       },
       icon('arrow-counter-clockwise'),

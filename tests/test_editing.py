@@ -460,7 +460,7 @@ class TestUndo:
         )
 
     def test_the_category_goes_back_to_the_collected_one(self, edit):
-        # Also restore the category's times and volunteer counts.
+        # Also restore the category's times and volunteer slots.
         chosen = a_row_under_another_category()
 
         result = edit(

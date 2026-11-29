@@ -131,8 +131,8 @@ MIGRATIONS = {
         )
     ),
     8: (
-        # Each role's timing and default volunteer count. Categories
-        # can use the same opportunity with different timing. SQLite
+        # Each role's timing and default volunteer slots. Categories can
+        # use the same opportunity with different timing. SQLite
         # requires a default for a new NOT NULL column. The next step
         # sets the values.
         Step(
@@ -167,7 +167,7 @@ MIGRATIONS = {
             )
         ),
         # Copy the timing from each role's opportunity. If there is no
-        # opportunity, 'default_slots' uses the role's volunteer count.
+        # opportunity, 'default_slots' uses the role's volunteer slots.
         Step(
             table='event_roles',
             column='offset_start',
@@ -327,7 +327,7 @@ MIGRATIONS = {
         )
     ),
     12: (
-        # The volunteer count sent with each shift.
+        # The number of volunteer slots sent with each shift.
         Step(
             table='sent_shifts',
             column='slots',

@@ -41,7 +41,7 @@ SENT_HEADERS = (
     'DATE',
     'TIME',
     'MINUTES',
-    'VOLUNTEERS',
+    'VOLUNTEER SLOTS',
     'SENT',
     'SENT BY'
 )
@@ -54,7 +54,7 @@ PREVIEW_HEADERS = (
     'TITLE',
     'SHIFTS',
     'IN AMPLIFY',
-    'VOLUNTEERS',
+    'VOLUNTEER SLOTS',
     'FIRST DATE',
     'LAST DATE'
 )
@@ -115,7 +115,7 @@ BLOCKER_PHRASES = {
     BLOCKER_ENDS_BEFORE_START: (
         'The shift ends before it starts.'
     ),
-    BLOCKER_NO_SLOTS: 'The volunteer count is 0.'
+    BLOCKER_NO_SLOTS: 'There are no volunteer slots.'
 }
 
 

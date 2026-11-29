@@ -94,9 +94,9 @@ class SentShiftRepository(Repository):
                     The send's idempotency key.
 
                 slots (Sequence[int], optional):
-                    The volunteer count for each shift, in the same
-                    order as 'identities'. Defaults to None, which does
-                    not record them.
+                    The number of volunteer slots for each shift, in the
+                    same order as 'identities'. Defaults to None, which
+                    does not record them.
 
             Raises:
                 ValueError:
@@ -120,8 +120,8 @@ class SentShiftRepository(Repository):
 
         if len(wanted) != len(identities):
             raise ValueError(
-                f'{len(wanted)} volunteer counts were provided for '
-                f'{len(identities)} shifts.'
+                f'Volunteer slots were provided for {len(wanted)} shifts, '
+                f'but there are {len(identities)} shifts.'
             )
 
         sent_at = utc_now()

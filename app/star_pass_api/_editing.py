@@ -52,8 +52,8 @@ REFUSALS = WriteRefusals(
     summary="Edit events in a run's current revision",
     description=(
         'Applies one user action as a list of operations. An operation '
-        'may set a category, a shift start or end time, or a volunteer '
-        'count. It may also move shift times, reset volunteer counts, '
+        'may set a category, a shift start or end time, or volunteer '
+        'slots. It may also move shift times, reset volunteer slots, '
         "remove an opportunity, remove events, or undo an event's "
         'changes.\n\n'
         'An action on more than one event is one request. Each operation '
@@ -64,7 +64,7 @@ REFUSALS = WriteRefusals(
         'shift, the service refuses the request and writes no changes.\n\n'
         '`set_start` and `set_end` set the **shift** times sent to '
         "Amplify. `undo` restores an event's collected opportunity, shift "
-        'times, and volunteer count.\n\n'
+        'times, and volunteer slots.\n\n'
         '**You may not edit a run that sent shifts to Amplify**, partly '
         'or fully. Start a new run instead.\n\n'
         'Requires an `Idempotency-Key` header. A retry with the same key '

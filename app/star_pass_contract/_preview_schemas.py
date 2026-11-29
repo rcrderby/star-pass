@@ -76,8 +76,8 @@ class PreviewRowView(ApiModel):
     )
     slots: int = Field(
         description=(
-            'Volunteer count across the shifts a send would create. '
-            'Skipped shifts are not included.'
+            'Volunteer slots in the shifts a send would create. Skipped '
+            'shifts are not included.'
         )
     )
     first_date: str | None = Field(

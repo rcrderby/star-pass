@@ -148,8 +148,8 @@ class TestWhatALineSays:
         )
 
         assert line == (
-            'Set 4 volunteers for "Adult Scrimmages" in opportunity '
-            '905196.'
+            'Set 4 volunteer slots for "Adult Scrimmages" in '
+            'opportunity 905196.'
         )
 
     def test_one_slot_says_volunteer(self) -> None:
@@ -158,8 +158,8 @@ class TestWhatALineSays:
         )
 
         assert line == (
-            'Set 1 volunteer for "Adult Scrimmages" in opportunity '
-            '905196.'
+            'Set 1 volunteer slot for "Adult Scrimmages" in '
+            'opportunity 905196.'
         )
 
     def test_an_action_with_no_wording_is_shown_as_itself(self) -> None:

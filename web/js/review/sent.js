@@ -18,8 +18,8 @@ const NOTHING_SENT = (
   + 'already in Amplify.'
 );
 
-/* The text for a shift with no recorded volunteer count. */
-const SLOTS_UNKNOWN = 'volunteer count not recorded';
+/* The text for a shift with no recorded volunteer slots. */
+const SLOTS_UNKNOWN = 'volunteer slots not recorded';
 
 /** Return a sent shift's row.
  *
@@ -47,7 +47,7 @@ function sentRow(shift, timeZone) {
       class: shift.slots === null ? 'muted note' : 'mono note',
       text: shift.slots === null
         ? SLOTS_UNKNOWN
-        : counted(shift.slots, 'volunteer')
+        : counted(shift.slots, 'volunteer slot')
     }),
     el('span', {
       class: 'uncollected-seen muted note',

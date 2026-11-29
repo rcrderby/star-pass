@@ -2,7 +2,7 @@
 """ Changes one event.
 
     '_editing' applies operations and creates change log entries. This
-    module changes an event's shift times, roles, and volunteer counts.
+    module changes an event's shift times, roles, and volunteer slots.
 
     **Never change the calendar times.** An undo uses them with the
     offsets of the collected category, which is stored in the event.
@@ -389,7 +389,7 @@ def with_slots(
         need_id: str,
         slots: int
 ) -> Event:
-    """ Return an event with a new volunteer count for one role.
+    """ Return an event with new volunteer slots for one role.
 
         Args:
             event (Event):
@@ -399,12 +399,12 @@ def with_slots(
                 The role's need ID.
 
             slots (int):
-                The volunteer count.
+                The number of volunteer slots.
 
         Raises:
             ValidationError:
-                If the event does not have the role, or the volunteer
-                count is invalid.
+                If the event does not have the role, or the number of
+                volunteer slots is invalid.
 
         Returns:
             event (Event):
@@ -413,8 +413,8 @@ def with_slots(
 
     if slots < 0:
         message = (
-            f'{slots} is not a valid volunteer count for "{event.title}". '
-            'Use 0 or more.'
+            f'{slots} is not a valid number of volunteer slots for '
+            f'"{event.title}". Use 0 or more.'
         )
         logger.error(message)
         raise ValidationError(message)
@@ -422,7 +422,7 @@ def with_slots(
     if need_id not in {role.need_id for role in event.roles}:
         message = (
             f'"{event.title}" has no shift for opportunity {need_id}. You '
-            'may not set a volunteer count without an opportunity.'
+            'may not set volunteer slots without an opportunity.'
         )
         logger.error(message)
         raise ValidationError(message)
@@ -441,7 +441,7 @@ def with_slots(
 def slots_reset(
         event: Event
 ) -> Event:
-    """ Reset the volunteer counts of an event's roles.
+    """ Reset the volunteer slots of an event's roles.
 
         Uses the default stored in each role, and not the data model.
 
@@ -451,7 +451,7 @@ def slots_reset(
 
         Returns:
             event (Event):
-                The event, with the default volunteer count for each
+                The event, with the default volunteer slots for each
                 role.
     """
 

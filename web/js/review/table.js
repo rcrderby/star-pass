@@ -261,14 +261,14 @@ function roleRow(event, role, context) {
           inputMode: 'numeric',
           value: String(role.slots),
           disabled: context.busy,
-          'aria-label': `Volunteer count for ${
+          'aria-label': `Volunteer slots for ${
             opportunity ? opportunity.title : role.needId
           }`,
           onchange: (changed) => {
             const wanted = Number(changed.target.value);
 
-            /* A volunteer count must be a whole number above 0. For any
-             * other value, restore the previous count. */
+            /* The number of volunteer slots must be a whole number
+             * above 0. For any other value, restore the previous count. */
             if (!Number.isInteger(wanted) || wanted < 1) {
               changed.target.value = String(role.slots);
 
@@ -285,7 +285,7 @@ function roleRow(event, role, context) {
             }
           }
         }),
-      el('span', { class: 'muted micro', text: 'volunteers' })
+      el('span', { class: 'muted micro', text: 'volunteer slots' })
     ),
     el(
       'span',
@@ -302,7 +302,7 @@ function roleRow(event, role, context) {
               type: 'button',
               class: 'btn btn-ghost micro',
               disabled: context.busy,
-              title: 'Reset the volunteer counts to the defaults',
+              title: 'Reset the volunteer slots to the defaults',
               onclick: () => context.onEdit({
                 op: 'reset_slots',
                 eventIds: [event.id]
@@ -492,7 +492,7 @@ function eventRows(event, context) {
             class: 'btn btn-ghost micro',
             disabled: context.busy,
             title: 'Restore this event\'s collected opportunity, shift '
-              + 'times, and volunteer count',
+              + 'times, and volunteer slots',
             onclick: () => context.onEdit({
               op: 'undo',
               eventIds: [event.id]

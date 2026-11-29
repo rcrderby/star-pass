@@ -592,7 +592,7 @@ def fixture_matching_model(shift_model: Callable[..., None]) -> None:
         The data model does not have the category and need ID in
         'make_event', so this adds them.
 
-        The offsets and volunteer count match the event's.
+        The offsets and volunteer slots match the event's.
 
         Adds the category only to the run's calendar.
     """

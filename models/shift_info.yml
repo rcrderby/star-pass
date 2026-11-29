@@ -1,5 +1,5 @@
 # The shift data model. It maps Google Calendar event titles to Amplify
-# need IDs. Each category has its need IDs, volunteer counts, times, and
+# need IDs. Each category has its need IDs, volunteer slots, times, and
 # title keywords ('aliases'). To add a team or an event, add its keyword
 # to a category's 'aliases'. If a title matches more than one alias, the
 # longest alias is used.

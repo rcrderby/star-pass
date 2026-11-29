@@ -17,7 +17,7 @@
   "blocker": {
     "no_opportunity": "no opportunity",
     "ends_before_start": "a shift that ends before it starts",
-    "no_slots": "a volunteer count of 0"
+    "no_slots": "no volunteer slots"
   },
   "matchKind": {
     "keyword": "Matched by the keyword \"{keyword}\"",
@@ -61,7 +61,7 @@
     "set_end": "Set the shift end time for {subject} to {time}.",
     "set_slots": "Set {slots} for {subject} in {opportunity}.",
     "nudge": "Moved the shift times for {subject} {minutes} {direction}.",
-    "reset_slots": "Reset the volunteer counts for {subject} to the defaults.",
+    "reset_slots": "Reset the volunteer slots for {subject} to the defaults.",
     "remove": "Removed {subject}.",
     "undo": "Undid the changes to {subject}.",
     "added": "Added {subject} from the Not Collected tab."

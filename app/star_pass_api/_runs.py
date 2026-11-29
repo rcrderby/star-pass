@@ -324,7 +324,7 @@ async def list_uncollected(
         'Shifts that were already in Amplify are not included. Editing '
         'the run does not change this list.\n\n'
         'The list is empty when the run has not created any shifts. '
-        '`slots` is null when the volunteer count was not recorded.'
+        '`slots` is null when the volunteer slots were not recorded.'
     ),
     response_model=List[SentOpportunityView]
 )

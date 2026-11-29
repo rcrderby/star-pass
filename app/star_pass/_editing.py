@@ -77,10 +77,10 @@ class Operation:
 
             need_id (str, optional):
                 The need ID of the role for 'set_slots'. An event's
-                roles can have different volunteer counts.
+                roles can have different numbers of volunteer slots.
 
             slots (int, optional):
-                The volunteer count, for 'set_slots'.
+                The number of volunteer slots, for 'set_slots'.
 
             minutes (int, optional):
                 The number of minutes for 'nudge'. A negative number
@@ -366,7 +366,7 @@ def _set_slots(
         events: Sequence[Event],
         context: EditContext
 ) -> '_Result':
-    """ Set a role's volunteer count. """
+    """ Set a role's volunteer slots. """
 
     del context
     need_id = required(
@@ -403,7 +403,7 @@ def _reset_slots(
         events: Sequence[Event],
         context: EditContext
 ) -> '_Result':
-    """ Reset the volunteer count of each role to its default. """
+    """ Reset the volunteer slots of each role to the default. """
 
     del operation, context
 

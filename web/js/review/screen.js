@@ -40,7 +40,7 @@ import { notedKey, uncollectedView } from './uncollected.js';
  * offset. */
 const TIMES_MATCH = (
   'Shift times match League Calendar times. You may edit each shift\'s '
-  + 'opportunity, start and end times, and volunteer count. Changes '
+  + 'opportunity, start and end times, and volunteer slots. Changes '
   + 'are saved automatically.'
 );
 const TIMES_OFFSET = (

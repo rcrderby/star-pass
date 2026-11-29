@@ -512,14 +512,14 @@
                 "type": "null"
               }
             ],
-            "description": "The need ID to set the volunteer count for, for `set_slots`. Each opportunity of an event has its own volunteer count.",
+            "description": "The need ID to set the volunteer slots for, for `set_slots`. Each opportunity of an event has its own volunteer slots.",
             "examples": [
               "879609"
             ],
             "title": "Needid"
           },
           "op": {
-            "description": "The operation. One of: `set_category`, `unassign`, `set_start`, `set_end`, `set_slots`, `nudge`, `reset_slots`, `remove`, `undo`.\n\n`set_start` and `set_end` set the **shift** times sent to Amplify. `undo` restores an event's collected opportunity, shift times, and volunteer count.\n\n`unassign` removes an event's opportunity, and is refused for an event whose `mayUnassign` is false. To create no shift for a matched event, use `remove`.",
+            "description": "The operation. One of: `set_category`, `unassign`, `set_start`, `set_end`, `set_slots`, `nudge`, `reset_slots`, `remove`, `undo`.\n\n`set_start` and `set_end` set the **shift** times sent to Amplify. `undo` restores an event's collected opportunity, shift times, and volunteer slots.\n\n`unassign` removes an event's opportunity, and is refused for an event whose `mayUnassign` is false. To create no shift for a matched event, use `remove`.",
             "examples": [
               "nudge"
             ],
@@ -537,7 +537,7 @@
                 "type": "null"
               }
             ],
-            "description": "The volunteer count, for `set_slots`.",
+            "description": "The number of volunteer slots, for `set_slots`.",
             "examples": [
               4
             ],
@@ -571,12 +571,12 @@
         "description": "One of an event's opportunities, and the settings for its shift.\nTwo events may have the same opportunity with different offsets.",
         "properties": {
           "defaultSlots": {
-            "description": "The category's volunteer count, before any edits.",
+            "description": "The category's number of volunteer slots, before any edits.",
             "title": "Defaultslots",
             "type": "integer"
           },
           "edited": {
-            "description": "Whether a user changed the volunteer count from `defaultSlots`.",
+            "description": "Whether a user changed the volunteer slots from `defaultSlots`.",
             "title": "Edited",
             "type": "boolean"
           },
@@ -608,7 +608,7 @@
             "type": "integer"
           },
           "slots": {
-            "description": "The volunteer count.",
+            "description": "The number of volunteer slots.",
             "title": "Slots",
             "type": "integer"
           }
@@ -704,7 +704,7 @@
             "title": "Duplicateof"
           },
           "edited": {
-            "description": "Whether an undo would change this event. True when its shift times differ from its League Calendar times plus the category's offsets, or when a user changed a volunteer count. False when the undo would be refused, such as when the data model does not have the event's category.",
+            "description": "Whether an undo would change this event. True when its shift times differ from its League Calendar times plus the category's offsets, or when a user changed its volunteer slots. False when the undo would be refused, such as when the data model does not have the event's category.",
             "title": "Edited",
             "type": "boolean"
           },
@@ -969,7 +969,7 @@
                 "type": "null"
               }
             ],
-            "description": "The volunteer count that `set_slots` set, or null for other actions.",
+            "description": "The number of volunteer slots that `set_slots` set, or null for other actions.",
             "examples": [
               4
             ],
@@ -1114,7 +1114,7 @@
             "type": "string"
           },
           "slots": {
-            "description": "Volunteer count across the shifts a send would create. Skipped shifts are not included.",
+            "description": "Volunteer slots in the shifts a send would create. Skipped shifts are not included.",
             "title": "Slots",
             "type": "integer"
           },
@@ -1708,7 +1708,7 @@
                 "type": "null"
               }
             ],
-            "description": "The volunteer count sent with the shift, or null when it was not recorded.",
+            "description": "The number of volunteer slots sent with the shift, or null when it was not recorded.",
             "title": "Slots"
           }
         },
@@ -2507,7 +2507,7 @@
     },
     "/v1/runs/{run_id}/events": {
       "patch": {
-        "description": "Applies one user action as a list of operations. An operation may set a category, a shift start or end time, or a volunteer count. It may also move shift times, reset volunteer counts, remove an opportunity, remove events, or undo an event's changes.\n\nAn action on more than one event is one request. Each operation is one change log entry. The operations apply in order, and each operation uses the result of the one before it.\n\n**The service applies all of the operations or none of them.** If an operation would leave an event unable to become a correct shift, the service refuses the request and writes no changes.\n\n`set_start` and `set_end` set the **shift** times sent to Amplify. `undo` restores an event's collected opportunity, shift times, and volunteer count.\n\n**You may not edit a run that sent shifts to Amplify**, partly or fully. Start a new run instead.\n\nRequires an `Idempotency-Key` header. A retry with the same key and operations receives the original response. A request with the same key and different operations is refused.",
+        "description": "Applies one user action as a list of operations. An operation may set a category, a shift start or end time, or volunteer slots. It may also move shift times, reset volunteer slots, remove an opportunity, remove events, or undo an event's changes.\n\nAn action on more than one event is one request. Each operation is one change log entry. The operations apply in order, and each operation uses the result of the one before it.\n\n**The service applies all of the operations or none of them.** If an operation would leave an event unable to become a correct shift, the service refuses the request and writes no changes.\n\n`set_start` and `set_end` set the **shift** times sent to Amplify. `undo` restores an event's collected opportunity, shift times, and volunteer slots.\n\n**You may not edit a run that sent shifts to Amplify**, partly or fully. Start a new run instead.\n\nRequires an `Idempotency-Key` header. A retry with the same key and operations receives the original response. A request with the same key and different operations is refused.",
         "operationId": "edit_events",
         "parameters": [
           {
@@ -2991,7 +2991,7 @@
     },
     "/v1/runs/{run_id}/sent": {
       "get": {
-        "description": "The shifts this run created in Amplify, grouped by opportunity. The shifts for each opportunity are in order, earliest first. Shifts that were already in Amplify are not included. Editing the run does not change this list.\n\nThe list is empty when the run has not created any shifts. `slots` is null when the volunteer count was not recorded.",
+        "description": "The shifts this run created in Amplify, grouped by opportunity. The shifts for each opportunity are in order, earliest first. Shifts that were already in Amplify are not included. Editing the run does not change this list.\n\nThe list is empty when the run has not created any shifts. `slots` is null when the volunteer slots were not recorded.",
         "operationId": "list_sent",
         "parameters": [
           {

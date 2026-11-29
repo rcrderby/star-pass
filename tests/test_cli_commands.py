@@ -350,7 +350,7 @@ class TestPreviewingARun:
 
         assert 'Already in Amplify' in shown
         # The last five columns are the new shifts, existing shifts,
-        # volunteer count, first date, and last date.
+        # volunteer slots, first date, and last date.
         assert opportunity[-5:] == [
             '1',
             '1',

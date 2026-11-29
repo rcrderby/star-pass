@@ -44,7 +44,7 @@ These commands display runs and jobs:
 | `runs revisions` | A run's revisions, oldest to newest, and the number of changes in each revision |
 | `runs uncollected` | Events in the run's date range that are not in the run, grouped by reason: outside the calendar search, excluded by title, all-day event, or untitled |
 | `runs preview` | Shifts a send would create in Amplify for each opportunity, the shifts already in Amplify, and reasons any events cannot be sent to Amplify |
-| `runs sent` | Shifts the run created in Amplify for each opportunity, with the volunteer count each shift was sent with, when, and by whom |
+| `runs sent` | Shifts the run created in Amplify for each opportunity, with each shift's volunteer slots, when it was sent, and by whom |
 | `jobs show` | A job's progress |
 
 ## Collecting a Run

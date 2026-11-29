@@ -176,14 +176,14 @@ class EventOperationRequest(RequestModel):
         max_length=MAX_NAME_LENGTH,
         description=(
             'The operation. One of: `set_category`, `unassign`, '
-            '`set_start`, `set_end`, `set_slots`, `nudge`, '
-            '`reset_slots`, `remove`, `undo`.\n\n`set_start` and '
-            '`set_end` set the **shift** times sent to Amplify. `undo` '
-            'restores an event\'s collected opportunity, shift times, '
-            'and volunteer count.\n\n`unassign` removes an event\'s '
-            'opportunity, and is refused for an event whose '
-            '`mayUnassign` is false. To create no shift for a matched '
-            'event, use `remove`.'
+            '`set_start`, `set_end`, `set_slots`, `nudge`, `reset_slots`, '
+            '`remove`, `undo`.\n\n'
+            '`set_start` and `set_end` set the **shift** times sent to '
+            "Amplify. `undo` restores an event's collected opportunity, "
+            'shift times, and volunteer slots.\n\n'
+            "`unassign` removes an event's opportunity, and is refused "
+            'for an event whose `mayUnassign` is false. To create no '
+            'shift for a matched event, use `remove`.'
         ),
         examples=['nudge']
     )
@@ -215,15 +215,15 @@ class EventOperationRequest(RequestModel):
         default=None,
         max_length=MAX_IDENTIFIER_LENGTH,
         description=(
-            'The need ID to set the volunteer count for, for `set_slots`. '
-            'Each opportunity of an event has its own volunteer count.'
+            'The need ID to set the volunteer slots for, for `set_slots`. '
+            'Each opportunity of an event has its own volunteer slots.'
         ),
         examples=['879609']
     )
     slots: Optional[int] = Field(
         default=None,
         ge=0,
-        description='The volunteer count, for `set_slots`.',
+        description='The number of volunteer slots, for `set_slots`.',
         examples=[4]
     )
     minutes: Optional[int] = Field(

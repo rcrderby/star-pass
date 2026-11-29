@@ -229,7 +229,7 @@ class EventRole:
                 The Amplify need ID for the shift.
 
             slots (int):
-                The volunteer count.
+                The number of volunteer slots.
 
             edited (bool):
                 Whether a user changed 'slots'.
@@ -245,8 +245,8 @@ class EventRole:
                 there is no maximum.
 
             default_slots (int):
-                The volunteer count from the collection, for use by a
-                reset.
+                The number of volunteer slots from the collection, for
+                use by a reset.
     """
 
     need_id: str
@@ -465,7 +465,7 @@ class LogEntry:
                 The minutes for 'nudge'. A negative number is earlier.
 
             slots (int, optional):
-                The volunteer count for 'set_slots'.
+                The number of volunteer slots for 'set_slots'.
 
             need_id (str, optional):
                 The need ID of the opportunity for 'set_slots'.
@@ -724,8 +724,8 @@ class SentShift:
                 that created the shift.
 
             slots (int, optional):
-                The volunteer count sent with the shift, or None when it
-                was not recorded.
+                The number of volunteer slots sent with the shift, or
+                None when it was not recorded.
     """
 
     run_id: str

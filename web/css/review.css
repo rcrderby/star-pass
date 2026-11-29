@@ -590,7 +590,7 @@ button.picker-row:hover {
 
 .role-row {
   display: grid;
-  grid-template-columns: 440px 250px 130px 110px;
+  grid-template-columns: 440px 250px 160px 110px;
   gap: 14px;
   align-items: center;
   padding: 5px 0 5px 24px;

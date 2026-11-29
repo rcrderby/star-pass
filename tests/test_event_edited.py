@@ -89,7 +89,7 @@ class TestWhetherAnEventHasBeenEdited:
         self,
         ask_if_edited
     ):
-        # An undo also resets the volunteer counts.
+        # An undo also resets the volunteer slots.
         assert ask_if_edited(
             an_event(roles=(a_role(need_id=NEED_ID, slots=6),))
         ) is True

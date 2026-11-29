@@ -93,7 +93,7 @@ class PlannedShift:
                 The identity, from '_derived.shift_identity'.
 
             slots (int):
-                The volunteer count.
+                The number of volunteer slots.
     """
 
     need_id: str
@@ -169,7 +169,7 @@ class PreviewRow:
                 The number of shifts already in Amplify.
 
             slots (int):
-                The total volunteer count for the new shifts.
+                The total number of volunteer slots for the new shifts.
 
             first_date (str, optional):
                 The date of the first new shift, or None.
@@ -358,7 +358,7 @@ def _skipped(
 ) -> Tuple[SkippedShift, ...]:
     """ Return the shifts already in Amplify, in a consistent order.
 
-        Does not include volunteer counts, because the counts in Amplify
+        Does not include volunteer slots, because the slots in Amplify
         can be different.
 
         Args:

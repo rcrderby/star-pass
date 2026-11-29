@@ -123,7 +123,7 @@ REVISION_PHRASES = {
 # has text.
 #
 # Categories and opportunities are shown by their IDs. '{slots}' and
-# '{minutes}' include a noun, such as '1 volunteer' or '1 minute'.
+# '{minutes}' include a noun, such as '1 volunteer slot' or '1 minute'.
 LOG_ACTION_PHRASES = {
     OP_SET_CATEGORY: 'Set the opportunity for {subject} to {category}.',
     OP_UNASSIGN: 'Set {subject} back to unassigned.',
@@ -133,7 +133,7 @@ LOG_ACTION_PHRASES = {
         'Set {slots} for {subject} in opportunity {needId}.',
     OP_NUDGE: 'Moved the shift times for {subject} {minutes} {direction}.',
     OP_RESET_SLOTS:
-        'Reset the volunteer counts for {subject} to the defaults.',
+        'Reset the volunteer slots for {subject} to the defaults.',
     OP_REMOVE: 'Removed {subject}.',
     OP_UNDO: 'Undid the changes to {subject}.',
     LOG_ADDED: 'Added {subject} from the Not Collected tab.'
@@ -426,7 +426,7 @@ def roles_text(
 
         Returns:
             text (str):
-                Each role's need ID, volunteer count, and offsets, or a
+                Each role's need ID, volunteer slots, and offsets, or a
                 dash for an event with no opportunity.
     """
 
@@ -566,7 +566,7 @@ def log_words(
         subject=log_subject(entry=entry),
         category=shown(entry['category']),
         time=shown(entry['shiftTime']),
-        slots=counted(count=entry['slots'], noun='volunteer'),
+        slots=counted(count=entry['slots'], noun='volunteer slot'),
         needId=shown(entry['needId']),
         minutes=counted(
             count=abs(minutes) if minutes is not None else None,
