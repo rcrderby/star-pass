@@ -76,12 +76,10 @@ NOT_DELETED = 'Delete canceled.'
 
 # The word each group of commands is selected by, and what it covers.
 GROUPS = {
-    'runs': 'Collect, read and send runs.',
-    'jobs': 'Watch and resume the jobs long operations run as.',
+    'runs': 'Collect, read, send, and delete runs.',
+    'jobs': 'Read, watch, and resume jobs.',
     'config': (
-        'Read what the deployment was configured with, test the '
-        'credential it runs on, and see what its data model has not '
-        'matched.'
+        'Read the settings and unmatched titles, and test the credentials.'
     )
 }
 
@@ -228,7 +226,7 @@ COMMANDS = (
     Command(
         group='runs',
         word='list',
-        summary='List the runs, newest first.',
+        summary='List all runs, newest to oldest.',
         operation='list_runs',
         render=runs_table
     ),
@@ -236,8 +234,8 @@ COMMANDS = (
         group='runs',
         word='show',
         summary=(
-            'Show one run, its events, its Amplify opportunities, '
-            'and its changes.'
+            'Show a run, its events, its Amplify opportunities, and its '
+            'changes.'
         ),
         operation='get_run',
         render=run_detail,
@@ -246,7 +244,7 @@ COMMANDS = (
     Command(
         group='runs',
         word='revisions',
-        summary='List a run\'s revisions, oldest first.',
+        summary="List a run's revisions, oldest to newest.",
         operation='list_revisions',
         render=revisions_table,
         argument='run_id'
@@ -255,7 +253,7 @@ COMMANDS = (
         group='runs',
         word='uncollected',
         summary=(
-            'Show the uncollected events in a run\'s date range.'
+            "List the uncollected events in a run's date range."
         ),
         operation='list_uncollected',
         render=uncollected_text,
@@ -264,7 +262,7 @@ COMMANDS = (
     Command(
         group='runs',
         word='sent',
-        summary='Show the shifts a run created in Amplify.',
+        summary='List the shifts a run created in Amplify.',
         operation='list_sent',
         render=sent_text,
         argument='run_id'
@@ -281,7 +279,7 @@ COMMANDS = (
     Command(
         group='runs',
         word='preview',
-        summary='Show what sending a run would create.',
+        summary='Show the shifts a send would create.',
         operation='get_preview',
         render=preview_text,
         argument='run_id'
@@ -290,27 +288,26 @@ COMMANDS = (
         group='runs',
         word='collect',
         summary=(
-            'Collect a calendar\'s events within a date range into '
-            'a new run.'
+            "Collect a calendar's events in a date range into a new run."
         ),
         operation='collect_run',
         render=job_text,
         options=(
             Option(
                 flag='--calendar',
-                summary='Which configured calendar to read.',
+                summary='The calendar to collect.',
                 example='events'
             ),
             Option(
                 flag='--start',
-                summary='First day to cover, as an ISO date.',
+                summary='The first day of the date range, as an ISO date.',
                 example='2026-09-01'
             ),
             Option(
                 flag='--last-day',
                 summary=(
-                    'Last day to cover, as an ISO date. The day '
-                    'itself, not the day after it.'
+                    'The last day of the date range, as an ISO date. This '
+                    'day is included.'
                 ),
                 example='2026-09-30'
             )
@@ -321,8 +318,8 @@ COMMANDS = (
         group='runs',
         word='recollect',
         summary=(
-            'Collect a run again, replacing its events with the '
-            'current League Calendar events.'
+            'Collect a run again, and add a revision with the current '
+            'League Calendar events.'
         ),
         operation='recollect_run',
         render=job_text,
@@ -331,12 +328,10 @@ COMMANDS = (
             Option(
                 flag='--expected-changes',
                 summary=(
-                    'How many changes this would discard, which '
-                    '"runs revisions" reports for the current '
-                    'revision. The service refuses a number that no '
-                    'longer matches, which is what stops a run that '
-                    'has moved on being replaced from a stale reading '
-                    'of it.'
+                    'The number of changes that "runs revisions" reports '
+                    'for the current revision. The new revision does not '
+                    'include these changes. If the number does not match, '
+                    'the run is not collected again.'
                 ),
                 reads=int,
                 example='0'
@@ -356,7 +351,7 @@ COMMANDS = (
     Command(
         group='jobs',
         word='show',
-        summary='Show where a job has got to.',
+        summary="Show a job's progress.",
         operation='get_job',
         render=job_text,
         argument='job_id'
@@ -364,7 +359,7 @@ COMMANDS = (
     Command(
         group='jobs',
         word='watch',
-        summary='Follow a job as it reports, until it is over.',
+        summary="Follow a job's progress until it ends.",
         operation='stream_job_events',
         render=event_line,
         argument='job_id',
@@ -373,7 +368,7 @@ COMMANDS = (
     Command(
         group='jobs',
         word='resume',
-        summary='Run an interrupted job again.',
+        summary='Resume an interrupted job.',
         operation='resume_job',
         render=job_text,
         argument='job_id'
@@ -382,7 +377,7 @@ COMMANDS = (
         group='config',
         word='show',
         summary=(
-            'Show the settings a collection is carried out under.'
+            'Show the current settings.'
         ),
         operation='get_config',
         render=config_text
@@ -391,8 +386,7 @@ COMMANDS = (
         group='config',
         word='credential',
         summary=(
-            'Test the Amplify credential and show its last four '
-            'characters.'
+            'Test the Amplify token and show its last four characters.'
         ),
         operation='test_credential',
         render=credential_text
@@ -401,8 +395,8 @@ COMMANDS = (
         group='config',
         word='calendar-credential',
         summary=(
-            'Test the League Calendar key against each calendar and '
-            'show its last four characters.'
+            'Test the League Calendar key with each calendar and show its '
+            'last four characters.'
         ),
         operation='test_calendar_credential',
         render=calendar_credential_text
@@ -411,7 +405,7 @@ COMMANDS = (
         group='config',
         word='unmatched',
         summary=(
-            'List the titles the shift data model has not matched.'
+            'List the titles the data model has not matched.'
         ),
         operation='list_unmatched_titles',
         render=unmatched_text
@@ -445,8 +439,8 @@ def remote_options() -> argparse.ArgumentParser:
         default=None,
         metavar='URL',
         help=(
-            'Read from a star-pass service instead of the local '
-            f'database. Falls back to {API_URL_VARIABLE}.'
+            'Use a running star-pass API instead of the local database. '
+            f'Defaults to {API_URL_VARIABLE}.'
         )
     )
 
@@ -477,7 +471,7 @@ def _add_argument(
     parser.add_argument(
         argument,
         metavar=named.upper(),
-        help=f'Identifier of the {named} to read.'
+        help=f'The {named} ID.'
     )
 
     return None

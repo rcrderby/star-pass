@@ -60,9 +60,8 @@ def _number(
 
     except (TypeError, ValueError) as error:
         raise ConfigurationError(
-            f'{var_name} must be {description}, and is {raw!r}. It is '
-            'read from the environment or the .env file at the '
-            'repository root (see .env.example).'
+            f'{var_name} must be {description}, not {raw!r}. Correct it '
+            'and restart star-pass. See .env.example.'
         ) from error
 
 

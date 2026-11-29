@@ -80,8 +80,8 @@ async def lifespan(
     if interrupted:
         jobs, them = ('job', 'it') if interrupted == 1 else ('jobs', 'them')
         message = (
-            f'Ended {interrupted} interrupted {jobs} at startup. You may '
-            f'resume {them} from the web interface.'
+            f'Marked {interrupted} {jobs} as interrupted at startup. You '
+            f'may resume {them} from the web UI.'
         )
         logger.warning(message)
 

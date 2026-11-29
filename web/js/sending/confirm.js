@@ -17,13 +17,14 @@ import { el } from '../dom.js';
  *
  * Describes what the send creates, and where to undo it. */
 const NO_UNDO = (
-  'This action creates volunteer shifts in Amplify. They can only be '
-  + 'changed or removed afterwards in the Amplify administrative portal.'
+  'This creates volunteer shifts in Amplify, and cannot be undone in '
+  + 'star-pass. To change or remove the shifts later, use the Amplify '
+  + 'administrative portal.'
 );
 
 /* Explains that the service checks the number again. */
 const CHECKED_AGAIN = (
-  'This action includes a final duplicate shift check.'
+  'star-pass checks Amplify for duplicate shifts again before it sends.'
 );
 
 /** Return the sentence restating what is about to happen.
@@ -43,7 +44,7 @@ export function restatement(preview) {
     const shifts = counted(totals.alreadyInAmplify, 'shift');
     const verb = totals.alreadyInAmplify === 1 ? 'is' : 'are';
 
-    parts.push(`${shifts} already in Amplify ${verb} left out.`);
+    parts.push(`${shifts} already in Amplify ${verb} not included.`);
   }
 
   parts.push(CHECKED_AGAIN);

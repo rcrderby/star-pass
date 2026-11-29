@@ -659,8 +659,8 @@ class SlackNotifier:
         # A destination channel is required in every mode
         if not target:
             message = (
-                'No Slack channel configured; set SLACK_CHANNEL_ID or '
-                'pass a channel argument.'
+                'No Slack channel. Set SLACK_CHANNEL_ID or use '
+                '-k/--slack-channel.'
             )
             logger.error(message)
             raise ValueError(message)
@@ -675,7 +675,7 @@ class SlackNotifier:
         # A bot token is required for a live post
         if not self.token:
             message = (
-                'SLACK_BOT_TOKEN is not set; cannot post to Slack.'
+                'SLACK_BOT_TOKEN is not set. Set it to post to Slack.'
             )
             logger.error(message)
             raise ValueError(message)

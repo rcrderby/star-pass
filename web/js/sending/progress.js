@@ -37,15 +37,14 @@ const STATES = {
 
 /* The text below the heading during a send. */
 const RUNNING = (
-  'One request per opportunity. Leaving this page will not stop it, '
-  + 'and the run remembers what is left.'
+  'star-pass sends one request for each opportunity. The send '
+  + 'continues if you leave this page.'
 );
 
 /* The text beside the buttons during a send, which says that it is safe
  * to leave. */
 const LEAVING_IS_SAFE = (
-  'Leaving is safe. The send keeps going and this page picks it back '
-  + 'up.'
+  'You may leave this page and return to it.'
 );
 
 /** Return the message for opportunities that have no row. A page that
@@ -59,13 +58,13 @@ const LEAVING_IS_SAFE = (
 function notReached(missing, total) {
   if (missing === 1) {
     return total === 1
-      ? 'The opportunity is not listed above: the send had not reached it.'
-      : `1 of the ${total} opportunities is not listed above: the send `
-        + 'had not reached it.';
+      ? 'The opportunity is not listed because the send did not reach it.'
+      : `1 of the ${total} opportunities is not listed because the send `
+        + 'did not reach it.';
   }
 
-  return `${missing} of the ${total} opportunities are not listed above: `
-    + 'the send had not reached them.';
+  return `${missing} of the ${total} opportunities are not listed `
+    + 'because the send did not reach them.';
 }
 
 /* The message while a retry loads a new preview, which can take several
@@ -82,16 +81,16 @@ const RECHECK_FAILED = (
 /* The message when the connection is lost. The browser reconnects and
  * receives the events it missed. */
 const RECONNECTING = (
-  'Lost touch with the service for a moment. Reconnecting; the send '
-  + 'itself is unaffected.'
+  'The connection to the service was lost. Reconnecting. The send is '
+  + 'not affected.'
 );
 
 /* The message for an interrupted send. Only the active opportunity's
  * result is unknown. */
 const INTERRUPTED_LEDE = (
-  'The service stopped while this send was running, and shifts for the '
-  + 'opportunity in progress may not have been created. Resuming the '
-  + 'send creates only the missing shifts.'
+  'The service stopped during this send. Shifts for the current '
+  + 'opportunity may not have been created. Resuming the send creates '
+  + 'only the missing shifts.'
 );
 
 /* The label of the resume button. */

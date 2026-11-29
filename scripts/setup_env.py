@@ -44,8 +44,8 @@ GENERATED = (
     'STAR_PASS_SESSION_SECRET'
 )
 ASKED = (
-    ('AMPLIFY_TOKEN', 'Amplify (Galaxy Digital) API bearer token'),
-    ('GCAL_TOKEN', 'Google Calendar API key')
+    ('AMPLIFY_TOKEN', 'Amplify (Galaxy Digital) API token'),
+    ('GCAL_TOKEN', 'Google API key for the League Calendar')
 )
 
 # A calendar ID is not a secret, so show it while the user types.
@@ -138,8 +138,7 @@ def short(name: str, value: str) -> Optional[str]:
 
     if name in GENERATED and len(value) < MINIMUM_LENGTH:
         return (
-            f'{name} is shorter than {MINIMUM_LENGTH} characters, '
-            'which is what the service refuses to start under.'
+            f'{name} must be at least {MINIMUM_LENGTH} characters.'
         )
 
     if not value:
@@ -147,8 +146,7 @@ def short(name: str, value: str) -> Optional[str]:
 
     if name in dict(PUBLIC) and value.startswith('/'):
         return (
-            f'{name} starts with "/". Give the calendar identifier '
-            'alone; the address is built around it.'
+            f'{name} starts with "/". Use only the calendar ID.'
         )
 
     return None
@@ -285,7 +283,7 @@ def main() -> int:
     """
 
     if not TEMPLATE.is_file():
-        print(f'No {TEMPLATE.name} to write from.', file=sys.stderr)
+        print(f'There is no {TEMPLATE.name} file.', file=sys.stderr)
 
         return 1
 
@@ -310,11 +308,11 @@ def main() -> int:
             missing[name] = described
 
     for name in sorted(set(GENERATED) & set(settings)):
-        print(f'{name}: already set, left alone')
+        print(f'{name}: already set, not changed')
 
     for name, _ in ASKED + PUBLIC:
         if name in settings:
-            print(f'{name}: already set, left alone')
+            print(f'{name}: already set, not changed')
 
     if not missing:
         print(f'{TARGET.name} has all {REQUIRED_COUNT} values. Nothing to do.')
@@ -352,7 +350,8 @@ def run() -> int:
 
     except KeyboardInterrupt:
         print(
-            f'\nStopped. {TARGET.name} was not written.',
+            '\n'
+            f'Stopped. {TARGET.name} was not changed.',
             file=sys.stderr
         )
 

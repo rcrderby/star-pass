@@ -33,11 +33,10 @@ API_VERSION_PREFIX = '/v1'
 # The 'info' section of the API specification.
 API_TITLE = 'star-pass'
 API_VERSION = __version__
-API_SUMMARY = 'Bulk volunteer shift operations for the Rose City Rollers.'
+API_SUMMARY = 'Collect, review, preview, and send Amplify volunteer shifts.'
 API_DESCRIPTION = (
-    'The remote surface over the star-pass core. Everything the web '
-    'interface can do is reachable here, and the command line client '
-    'can do anything the web interface can.'
+    'The API for `star-pass`. The web UI uses this API, and the command '
+    'line interface can use it.'
 )
 
 # The documentation's paths, which do not require authentication.

@@ -529,8 +529,8 @@ def _apply_schema(
         f'Created schema version {SCHEMA_VERSION} in "{database_path}"'
         if version == 0
         else (
-            f'Carried "{database_path}" from schema version {version} '
-            f'to {SCHEMA_VERSION}'
+            f'Updated "{database_path}" from schema version {version} to '
+            f'{SCHEMA_VERSION}'
         )
     )
     logger.debug(message)

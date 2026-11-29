@@ -550,7 +550,7 @@ def collect(
     run = runs.get(run_id=run_id)
 
     if run is None:
-        message = f'There is no run with the identifier "{run_id}".'
+        message = f'There is no run with the ID "{run_id}".'
         logger.error(message)
         raise ValidationError(message)
 

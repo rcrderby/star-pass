@@ -20,7 +20,7 @@ const NO_UNDO = 'This cannot be undone.';
 /* What deleting the run also deletes, and what it does not. */
 const WHAT_GOES = (
   'This also deletes the run\'s revisions, events, opportunities, '
-  + 'change log, and jobs. Its unmatched titles persist in the '
+  + 'change log, and jobs. Its unmatched titles remain in the '
   + 'unmatched title log.'
 );
 

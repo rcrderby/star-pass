@@ -386,7 +386,7 @@ def _anchor(
     name, side = spec.split(':')
 
     if name not in boxes:
-        raise NoSuchAnchor(f'"{spec}" names no box in this diagram.')
+        raise NoSuchAnchor(f'"{spec}" uses a box that is not in this diagram.')
 
     x, y, width, height = boxes[name].at
     middles = {
@@ -398,8 +398,8 @@ def _anchor(
 
     if side not in middles:
         raise NoSuchAnchor(
-            f'"{spec}" names no side of a box. A side is one of '
-            f'{", ".join(sorted(middles))}.'
+            f'"{spec}" uses a side that does not exist. Use one of: '
+            f"{', '.join(sorted(middles))}."
         )
 
     return middles[side]

@@ -79,8 +79,8 @@ def _minutes_of(
 
     except (TypeError, ValueError) as error:
         message = (
-            f'The {label} "{time}" is not a time of day this can use. '
-            'Give it as HH:MM, such as 18:15.'
+            f'The {label} "{time}" is not a valid time. Use HH:MM, such as '
+            '18:15.'
         )
         logger.error(message)
         raise ValidationError(message) from error
@@ -412,16 +412,16 @@ def with_slots(
 
     if slots < 0:
         message = (
-            f'{slots} volunteers cannot be wanted on "{event.title}". '
-            'Ask for none or more.'
+            f'{slots} is not a valid volunteer count for "{event.title}". '
+            'Use 0 or more.'
         )
         logger.error(message)
         raise ValidationError(message)
 
     if need_id not in {role.need_id for role in event.roles}:
         message = (
-            f'"{event.title}" has no shift for opportunity {need_id}. '
-            'You may not set volunteers without an opportunity.'
+            f'"{event.title}" has no shift for opportunity {need_id}. You '
+            'may not set a volunteer count without an opportunity.'
         )
         logger.error(message)
         raise ValidationError(message)

@@ -24,9 +24,9 @@ import { collectedAt, runLabel, runStatusTag } from './summary.js';
 /* The heading, and what the list is. */
 const TITLE = 'Runs';
 const LEDE = (
-  'A run is a collection of events, from a single calendar, over a '
-  + 'specific range of league dates. Open a run to review its events '
-  + 'before sending them to Amplify as volunteer shifts.'
+  'A run contains the events from one calendar and date range. Open a '
+  + 'run to review its events, and to send their volunteer shifts to '
+  + 'Amplify.'
 );
 
 /* The label of the button above the list. */
@@ -34,10 +34,10 @@ const COLLECT = 'Start a new run';
 
 /* The message when the address has a run that does not exist. Do not
  * open a different run. */
-const NO_SUCH_RUN = 'There is no run with that identifier. It may have been deleted.';
+const NO_SUCH_RUN = 'There is no run with that ID. It may have been deleted.';
 
 /* The message above the service's reason when a deletion is refused. */
-const NOT_DELETED = 'That run was not deleted.';
+const NOT_DELETED = 'The run was not deleted.';
 
 /* The delete button's screen reader label, which includes the run. */
 const DELETE_LABEL = 'Delete';

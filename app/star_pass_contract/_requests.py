@@ -54,17 +54,17 @@ class WindowRequest(RequestModel):
     start: str = Field(
         max_length=MAX_DATE_LENGTH,
         description=(
-            'First day to cover, as an ISO date. Read in the '
-            'server\'s time zone.'
+            'The first day of the date range, as an ISO date, in the '
+            "service's time zone."
         ),
         examples=['2026-09-01']
     )
     end: str = Field(
         max_length=MAX_DATE_LENGTH,
         description=(
-            'Day after the last day to cover, as an ISO date. A '
-            'one-day date range is two consecutive dates. The date '
-            'range has no length limit.'
+            'The day after the last day of the date range, as an ISO '
+            'date. A one-day date range is two consecutive dates. The '
+            'date range has no length limit.'
         ),
         examples=['2026-10-01']
     )
@@ -76,30 +76,31 @@ class CollectRequest(RequestModel):
     calendar: str = Field(
         max_length=MAX_NAME_LENGTH,
         description=(
-            'The configured calendar to read. `GET /v1/config` lists '
-            'the configured calendars. A calendar that is not '
-            'configured is refused, and the refusal lists the '
-            'configured calendars.'
+            'The configured calendar to read. `GET /v1/config` lists the '
+            'configured calendars. Other calendars are refused, and the '
+            'error lists the configured calendars.'
         ),
         examples=['events']
     )
     window: WindowRequest = Field(
-        description='The days to cover.'
+        description='The date range to collect.'
     )
 
 
 class RecollectRequest(RequestModel):
-    """ The number of changes collecting the run again discards. """
+    """ The number of changes in the current revision. """
 
     expected_change_count: int = Field(
         ge=0,
         description=(
-            'The number of changes collecting the run again discards, '
-            'as `GET /v1/runs/{run_id}/revisions` reports for the '
-            'current revision. Collecting a run again discards any '
-            'changes made to it since it was collected.\n\nIf the '
-            'number does not match, the run is not collected again. '
-            'Read the revisions again, then send the current number.'
+            'The number of changes `GET /v1/runs/{run_id}/revisions` '
+            'reports for the current revision. Collecting a run again '
+            'adds a new revision that does not include these changes. '
+            'Earlier revisions do not change, and you may revert to one.\n'
+            '\n'
+            'If the number does not match, the run is not collected '
+            'again. Read the revisions again, then send the current '
+            'number.'
         ),
         examples=[0]
     )
@@ -121,7 +122,7 @@ class UnmatchedTitleRequest(RequestModel):
     title: str = Field(
         min_length=1,
         max_length=MAX_TITLE_LENGTH,
-        description='The title, exactly as the calendar gave it.',
+        description='The title, exactly as it is in the League Calendar.',
         examples=['Jet City vs Cherry City']
     )
     run_id: Optional[str] = Field(
@@ -198,15 +199,15 @@ class EventOperationRequest(RequestModel):
     category: Optional[str] = Field(
         default=None,
         max_length=MAX_NAME_LENGTH,
-        description='Category to set, for `set_category`.',
+        description='The category to set, for `set_category`.',
         examples=['adult_game']
     )
     time: Optional[str] = Field(
         default=None,
         max_length=MAX_TIME_LENGTH,
         description=(
-            'Time of day to set, for `set_start` and `set_end`, as '
-            '`HH:MM` in the league\'s own zone.'
+            'The time to set, for `set_start` and `set_end`, as `HH:MM` '
+            "in the league's time zone."
         ),
         examples=['18:15']
     )
@@ -214,22 +215,22 @@ class EventOperationRequest(RequestModel):
         default=None,
         max_length=MAX_IDENTIFIER_LENGTH,
         description=(
-            'The need ID of the role to set, for `set_slots`. Each '
-            'role of an event has its own volunteer count.'
+            'The need ID to set the volunteer count for, for `set_slots`. '
+            'Each opportunity of an event has its own volunteer count.'
         ),
         examples=['879609']
     )
     slots: Optional[int] = Field(
         default=None,
         ge=0,
-        description='Volunteers wanted, for `set_slots`.',
+        description='The volunteer count, for `set_slots`.',
         examples=[4]
     )
     minutes: Optional[int] = Field(
         default=None,
         description=(
-            'How far to move both shift times, for `nudge`. Negative '
-            'moves the shift earlier.'
+            'The number of minutes to move both shift times, for `nudge`. '
+            'A negative number moves the shift earlier.'
         ),
         examples=[-15]
     )
@@ -242,11 +243,12 @@ class EditRequest(RequestModel):
         min_length=1,
         max_length=MAX_OPERATIONS,
         description=(
-            'The operations, in order. Each sees the result of the '
-            'previous operation.\n\nThe service applies the entire '
-            'list or none of it. If an operation would leave an event '
-            'unable to become a correct shift, the service refuses the '
-            'request and writes no changes.'
+            'The operations, in order. Each operation uses the result of '
+            'the one before it.\n\n'
+            'The service applies all of the operations or none of them. '
+            'If an operation would leave an event unable to become a '
+            'correct shift, the service refuses the request and writes no '
+            'changes.'
         )
     )
 
@@ -281,9 +283,8 @@ class AddEventRequest(RequestModel):
         min_length=1,
         max_length=MAX_IDENTIFIER_LENGTH,
         description=(
-            'Identifier of the event to add, from the run\'s '
-            'uncollected list. Only an event whose `addable` is true '
-            'may be added.'
+            "The ID of the event to add, from the run's uncollected list. "
+            'You may only add an event whose `addable` is true.'
         ),
         examples=['1a2b3c4d5e6f7g8h9i0j']
     )

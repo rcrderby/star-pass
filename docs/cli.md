@@ -65,8 +65,9 @@ collect the run again:
 ./app/__main__.py runs recollect <run_id> --expected-changes 0
 ```
 
-Collecting a run again discards any changes made to it since it was
-collected. Set `--expected-changes` to the number of changes that
+Collecting a run again adds a new revision, which does not include any
+changes made to the run. Earlier revisions do not change, and you may
+revert to one in the web UI. Set `--expected-changes` to the number of changes that
 `runs revisions` reports for the current revision. If the number does
 not match, the run is not collected again. Check `runs revisions` and
 try again.
@@ -138,13 +139,13 @@ To display the current settings:
 ```
 
 ```text
-Timezone               America/Los_Angeles
+Time zone              America/Los_Angeles
 Match threshold        80
 Filtered event titles  canceled, cancelled, derby daze, summer camp
 
 CALENDARS
 
-CALENDAR   SEARCHED FOR
+CALENDAR   SEARCH TERMS
 events     all events
 practices  officials, scrimmage
 

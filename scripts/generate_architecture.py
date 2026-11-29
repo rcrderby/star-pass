@@ -38,12 +38,12 @@ TOPOLOGY = Diagram(
     name='topology',
     title='star-pass deployment: two networks, one published port',
     description=(
-        'A browser reaches Caddy, the only service publishing a port. '
-        'Caddy proxies to the frontend on the edge network. The '
-        'frontend proxies to the API on the backend network. Caddy is '
-        'not on the backend network. Only the API has the Amplify '
-        'token and the database, and only the API reaches Amplify '
-        'and the League Calendar.'
+        'A browser reaches Caddy, the only service that publishes a port. '
+        'Caddy sends requests to the frontend on the edge network. The '
+        'frontend sends requests to the API on the backend network. Caddy '
+        'is not on the backend network. Only the API has the Amplify '
+        'token and the database, and only the API reaches Amplify and the '
+        'League Calendar.'
     ),
     size=(1060, 470),
     frames=(
@@ -87,7 +87,7 @@ TOPOLOGY = Diagram(
                 'API',
                 'has AMPLIFY_TOKEN',
                 'reads ./.env read-only',
-                'owns the database'
+                'has the database'
             )
         ),
         Box(
@@ -138,8 +138,8 @@ TOPOLOGY = Diagram(
             at=(24, 444),
             text=(
                 'Neither application service publishes a port. The API '
-                'documentation at /docs and /redoc may not be reached '
-                'from the host.'
+                'documentation at /docs and /redoc cannot be reached from '
+                'the host.'
             )
         )
     )
@@ -150,14 +150,14 @@ TOPOLOGY = Diagram(
 # message is below the line, and is separate.
 RUN_PATHS = Diagram(
     name='run-paths',
-    title='A run, and what each step touches',
+    title='What each step of a run reads and writes',
     description=(
-        'A run collects a date range, is reviewed, is previewed and is '
-        'sent. Every step reads the database. Collecting reads the '
-        'League Calendar and the Amplify listings. The preview reads '
-        'Amplify, and the send reads and writes it. Collecting and '
-        'sending run as jobs, watched over the job stream. The '
-        'scheduled Slack post runs elsewhere and touches none of it.'
+        'A run is collected, reviewed, previewed, and sent. Every step '
+        'reads the database. Collecting reads the League Calendar and the '
+        'Amplify opportunities. Previewing reads Amplify, and sending '
+        'reads and writes it. Collecting and sending run as jobs, and the '
+        'job stream shows their progress. The scheduled Slack summary is '
+        'separate from runs.'
     ),
     size=(1060, 870),
     frames=(),
@@ -168,7 +168,7 @@ RUN_PATHS = Diagram(
             at=(300, 64, 360, 56),
             lines=(
                 'The web UI in the browser',
-                'every call below goes through Caddy and the frontend'
+                'every request below uses Caddy and the frontend'
             )
         ),
         Box(
@@ -195,7 +195,7 @@ RUN_PATHS = Diagram(
                 '1. Collect',
                 'POST /v1/runs',
                 'runs as a job on a thread',
-                'watched over the job stream below'
+                'see the job stream below'
             )
         ),
         Box(
@@ -206,7 +206,7 @@ RUN_PATHS = Diagram(
                 '2. Review',
                 'GET /v1/runs/{id}',
                 'POST and PATCH /v1/runs/{id}/events',
-                'every edit writes a log entry'
+                'every edit adds a change log entry'
             )
         ),
         Box(
@@ -216,8 +216,8 @@ RUN_PATHS = Diagram(
             lines=(
                 '3. Preview',
                 'GET /v1/runs/{id}/preview',
-                'reads Amplify before it answers',
-                'read only'
+                'reads Amplify before it responds',
+                'read-only'
             )
         ),
         Box(
@@ -228,7 +228,7 @@ RUN_PATHS = Diagram(
                 '4. Send',
                 'POST /v1/runs/{id}/send',
                 'runs as a job on a thread',
-                'resumable where it was interrupted'
+                'may be resumed if interrupted'
             )
         ),
         Box(
@@ -238,7 +238,7 @@ RUN_PATHS = Diagram(
             lines=(
                 'The job stream',
                 'GET /v1/jobs/{id}/events',
-                'server-sent, and passed on unbuffered'
+                'server-sent events, not buffered'
             )
         ),
         Box(
@@ -257,14 +257,14 @@ RUN_PATHS = Diagram(
             at=(710, 262, 320, 312),
             lines=(
                 'Amplify',
-                'the listings, read at collection',
-                'the shifts it already has,',
-                'read again at preview and',
-                'once more per opportunity',
-                'as a send writes to it',
+                'opportunities, read at collection',
+                'shifts already in Amplify,',
+                'read at the preview and again',
+                'before a send writes to',
+                'each opportunity',
                 '',
-                'the only service outside',
-                'this host a run writes to'
+                'the only outside service',
+                'that a run writes to'
             )
         ),
         Box(
@@ -282,7 +282,7 @@ RUN_PATHS = Diagram(
             kind='service',
             at=(330, 752, 230, 76),
             lines=(
-                'The slim image',
+                'The Slack image',
                 'star-pass -s',
                 'no database, no web UI'
             )
@@ -291,7 +291,7 @@ RUN_PATHS = Diagram(
             name='upstream',
             kind='external',
             at=(600, 752, 190, 76),
-            lines=('Amplify', 'read only')
+            lines=('Amplify', 'read-only')
         ),
         Box(
             name='slack',
@@ -352,8 +352,7 @@ RUN_PATHS = Diagram(
     notes=(
         Note(
             at=(24, 722),
-            text='The scheduled Slack post, separate from everything '
-                 'above',
+            text='The scheduled Slack summary is separate from runs',
             style='section'
         ),
         Note(
@@ -361,7 +360,7 @@ RUN_PATHS = Diagram(
             text=(
                 'It runs on a temporary GitHub machine, from an image '
                 'with only what the summary needs: no API service, '
-                'frontend, database or web UI.'
+                'frontend, database, or web UI.'
             )
         )
     ),

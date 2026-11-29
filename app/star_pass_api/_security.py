@@ -36,10 +36,10 @@ SCOPE_RUNS_WRITE = 'runs:write'
 SCOPE_SEND_EXECUTE = 'send:execute'
 SCOPE_CONFIG_READ = 'config:read'
 SCOPES = {
-    SCOPE_RUNS_READ: 'Read runs, revisions, events and the change log.',
-    SCOPE_RUNS_WRITE: 'Collect a run and edit what it collected.',
+    SCOPE_RUNS_READ: 'Read runs, revisions, events, and the change log.',
+    SCOPE_RUNS_WRITE: 'Collect and edit runs.',
     SCOPE_SEND_EXECUTE: 'Create shifts in Amplify.',
-    SCOPE_CONFIG_READ: 'Read the service configuration and version.'
+    SCOPE_CONFIG_READ: "Read the service's configuration and version."
 }
 
 # The header for the authentication challenge, which RFC 9110 requires
@@ -101,8 +101,8 @@ def api_token() -> str:
 
     if not token:
         message = (
-            'STAR_PASS_API_TOKEN is not set. The service authenticates '
-            'every request against it and will not start without one.'
+            'STAR_PASS_API_TOKEN is not set. Set it and restart '
+            'star-pass. See .env.example.'
         )
         logger.error(message)
         raise ConfigurationError(message)
@@ -110,8 +110,8 @@ def api_token() -> str:
     if len(token) < _defaults.API_TOKEN_MINIMUM_LENGTH:
         message = (
             'STAR_PASS_API_TOKEN must be at least '
-            f'{_defaults.API_TOKEN_MINIMUM_LENGTH} characters. Generate '
-            'a new token and try again.'
+            f'{_defaults.API_TOKEN_MINIMUM_LENGTH} characters. Generate a '
+            'new token and restart star-pass.'
         )
         logger.error(message)
         raise ConfigurationError(message)

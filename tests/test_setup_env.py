@@ -433,7 +433,7 @@ class TestWhatIsWritten:
         complaint = setup.short('GCAL_EVENTS_CAL_ID', '/a-calendar')
 
         assert complaint is not None
-        assert 'alone' in complaint
+        assert 'only the calendar ID' in complaint
         assert setup.short('GCAL_EVENTS_CAL_ID', 'a-calendar') is None
 
         # Only the calendar IDs have this rule.

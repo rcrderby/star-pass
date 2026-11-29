@@ -23,14 +23,14 @@ const TERM_GAP = ', ';
 /* The text below the table, which explains that the time zone is the
  * service's. */
 const TIMEZONE_NOTE = (
-  'Runs use the configured time zone to read and display calendar data.'
+  'Runs use this time zone to read and display League Calendar events.'
 );
 
 /* The note under the calendars table, one line per sentence. */
 const SEARCH_NOTE = [
-  'Each search term requires a separate request to the League Calendar.',
-  'League Calendar events that do not match a search term are classified '
-    + 'as "Not Collected" and may be added to a run manually.'
+  'Each search term is a separate request to the League Calendar.',
+  'Events that do not match a search term are not collected. You may '
+    + 'add them to a run from its "Not Collected" tab.'
 ];
 
 /* Each setting's name, and a function to format its value. */
@@ -40,8 +40,8 @@ const SETTINGS = [
     value: (config) => config.timezone
   },
   {
-    name: 'Match confidence threshold',
-    value: (config) => `${config.matchThreshold} out of 100`
+    name: 'Match threshold',
+    value: (config) => `${config.matchThreshold} of 100`
   },
   {
     name: 'Filtered event titles',
@@ -53,31 +53,27 @@ const SETTINGS = [
  * Unmatched titles are also removed when the data model matches them. */
 const STORES = [
   {
-    name: 'Job Logs',
+    name: 'Job logs',
     kept: (retention) => `${counted(retention.jobLogDays, 'day')} after the `
-      + 'job finished',
-    note: 'The job itself is not removed with its log. The record of '
-      + 'when a run occurred and its outcome survives longer than the '
-      + 'run data.'
+      + 'job finishes',
+    note: 'The job itself remains.'
   },
   {
     name: 'Revisions',
     kept: (retention) => `${counted(retention.revisionDays, 'day')} after `
-      + 'the run last experienced activity',
-    note: 'The first and current revisions persist indefinitely. '
-      + 'Intermediate revisions expire.'
+      + 'a run was last changed',
+    note: 'The first revision and the current revision remain.'
   },
   {
-    name: 'Unmatched Titles',
+    name: 'Unmatched titles',
     kept: (retention) => `${counted(retention.unmatchedTitleDays, 'day')} `
       + 'after a title was last seen, or after the data model matches it',
-    note: 'Add an alias for a title to models/shift_info.yml to match it.'
+    note: 'To match a title, add an alias to models/shift_info.yml.'
   },
   {
-    name: 'Sent Shifts',
-    kept: () => 'Indefinite',
-    note: 'Shift data sent to Amplify is retained to prevent duplicate '
-      + 'shifts.'
+    name: 'Sent shifts',
+    kept: () => 'Indefinitely',
+    note: 'Sent shifts are retained to prevent duplicate shifts.'
   }
 ];
 

@@ -30,7 +30,7 @@ RESERVATION_COLUMNS = (
 )
 
 # The operation's description for error messages.
-OPERATION_DESCRIPTION = 'an operation an idempotency key can be used on'
+OPERATION_DESCRIPTION = 'an operation that uses an idempotency key'
 
 # Module logger
 logger = get_logger(__name__)
@@ -141,14 +141,14 @@ class IdempotencyRepository(Repository):
         )
 
         if cursor.rowcount:
-            message = f'Reserved a {operation} for run {run_id}'
+            message = f'Reserved a {operation} for run ID {run_id}'
             logger.debug(message)
 
             return None
 
         message = (
-            f'An idempotency key already reserved a {operation}; '
-            'answering from what it recorded'
+            f'An idempotency key already reserved a {operation}. Returning '
+            'its recorded response'
         )
         logger.info(message)
 
@@ -217,9 +217,8 @@ class IdempotencyRepository(Repository):
         require_row(
             cursor=cursor,
             message=(
-                f'This {operation} cannot be recorded: nothing is '
-                'reserved under its idempotency key, or what is '
-                'reserved has already answered.'
+                f'This {operation} cannot be recorded. Its idempotency key '
+                'is not reserved, or already has a response.'
             )
         )
 

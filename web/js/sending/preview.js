@@ -22,7 +22,7 @@ const NOTHING_LEFT = 'Already in Amplify';
 /* The messages while the preview loads, and when it fails. Show the
  * service's reason, because this screen does not know which service
  * failed. */
-const CHECKING = 'Checking Amplify first';
+const CHECKING = 'Checking Amplify for existing shifts';
 const CHECK_FAILED = (
   'The check for existing shifts in Amplify was unsuccessful. You may '
   + 'not send this run until the check succeeds.'
@@ -31,7 +31,7 @@ const CHECK_FAILED = (
 /* The message when all of the shifts are already in Amplify. This is
  * not an error. */
 const NOTHING_TO_SEND = (
-  'Amplify already has shifts for each line in this run.'
+  'Every shift in this run is already in Amplify.'
 );
 
 /** Return the days a row's new shifts fall on.
@@ -115,7 +115,7 @@ export function summaryLine(preview) {
 
     parts.push(
       `${events} cannot become ${become}. You may not send this run `
-      + `until ${one ? 'it is' : 'they are'} fixed.`
+      + `until ${one ? 'it is' : 'they are'} corrected.`
     );
   }
 
@@ -123,7 +123,7 @@ export function summaryLine(preview) {
     const shifts = counted(totals.alreadyInAmplify, 'shift');
     const verb = totals.alreadyInAmplify === 1 ? 'is' : 'are';
 
-    parts.push(`${shifts} ${verb} already in Amplify and left out.`);
+    parts.push(`${shifts} ${verb} already in Amplify and not included.`);
   }
 
   return parts.join(' ');
@@ -204,7 +204,7 @@ export function checks(preview, run) {
 
   return [
     totals.alreadyInAmplify === 0
-      ? check(GOOD, 'None of these shifts is in Amplify yet')
+      ? check(GOOD, 'None of these shifts are in Amplify')
       : check(
         NOTED,
         `${counted(totals.alreadyInAmplify, 'shift')} `
@@ -227,7 +227,7 @@ export function checks(preview, run) {
         + `${endsFirst === 1 ? 'it starts' : 'they start'}`
       ),
     totals.repeatedRows === 0
-      ? check(GOOD, 'No repeated rows')
+      ? check(GOOD, 'There are no repeated rows')
       : check(
         NOTED,
         `${counted(totals.repeatedRows, 'repeated row')} will not create `
@@ -235,16 +235,16 @@ export function checks(preview, run) {
         'copy'
       ),
     capped === 0
-      ? check(GOOD, 'Every shift fits the length its opportunity allows')
+      ? check(GOOD, 'Every shift is within its maximum length')
       : check(
         NOTED,
-        `${counted(capped, 'shift')} will be created shorter than `
-        + `${capped === 1 ? 'its' : 'their'} calendar length, to fit `
-        + `${capped === 1 ? 'its' : 'their'} opportunity`
+        `${counted(capped, 'shift')} will be shortened to `
+        + `${capped === 1 ? 'its' : 'their'} maximum `
+        + `${capped === 1 ? 'length' : 'lengths'}`
       ),
     check(
       GOOD,
-      `${counted(changes, 'change')} recorded in this review`,
+      `${counted(changes, 'change')} in this revision`,
       'clock-counter-clockwise'
     )
   ];
@@ -274,7 +274,7 @@ export function previewTable(preview) {
   if (preview.rows.length === 0) {
     return el('p', {
       class: 'muted meta',
-      text: 'This run asks for no shifts at all.'
+      text: 'This run has no shifts.'
     });
   }
 

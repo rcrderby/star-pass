@@ -572,7 +572,7 @@ def send(
 
     if run is None or gathered is None:
         _refuse(
-            message=f'There is no run with the identifier "{run_id}".'
+            message=f'There is no run with the ID "{run_id}".'
         )
 
     # Refuse a sent run before reading Amplify.  A partly sent run

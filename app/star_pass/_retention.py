@@ -149,7 +149,7 @@ def sweep(
         )
         reservations = counted(
             count=swept.idempotency_keys,
-            noun='abandoned reservation'
+            noun='incomplete idempotency key'
         )
         message = (
             'Retention removed '

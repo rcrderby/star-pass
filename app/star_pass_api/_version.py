@@ -20,15 +20,17 @@ class Version(BaseModel):
     """ The running version of the application. """
 
     version: str = Field(
-        description='The star-pass release this service is running.',
+        description="The service's `star-pass` version.",
         examples=[_defaults.API_VERSION]
     )
 
 
 @router.get(
     '/version',
-    summary='Report the running version',
-    description='The running version of the application.',
+    summary="Show the service's version",
+    description=(
+        'Returns the version of `star-pass` that the service is running.'
+    ),
     response_model=Version
 )
 async def get_version(

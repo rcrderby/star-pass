@@ -49,13 +49,13 @@ class JobView(ApiModel):
     """ A job that collects or sends a run. """
 
     id: str = Field(
-        description='Identifier the job is addressed by.'
+        description="The job's ID."
     )
     run_id: str = Field(
-        description='Run the job is working on.'
+        description="The ID of the job's run."
     )
     kind: str = Field(
-        description=f'What it is doing: {", ".join(JOB_KINDS)}.'
+        description=f"The kind of job: {', '.join(JOB_KINDS)}."
     )
     status: str = Field(
         description=(
@@ -66,22 +66,21 @@ class JobView(ApiModel):
         )
     )
     created_at: str = Field(
-        description='When it was asked for, as an ISO-8601 UTC time.'
+        description='When the job was created, as an ISO 8601 UTC time.'
     )
     started_at: str | None = Field(
         default=None,
-        description='When it began, or null while it is queued.'
+        description='When the job started, or null while it is queued.'
     )
     finished_at: str | None = Field(
         default=None,
-        description='When it stopped, or null while it has not.'
+        description='When the job ended, or null if it has not ended.'
     )
     detail: str | None = Field(
         default=None,
         description=(
-            'Why the job failed, when the reason is one a caller can '
-            'act on. For an unexpected failure, the reason is in the '
-            'service log.'
+            'Why the job failed, when a user can correct the problem. For '
+            'an unexpected failure, the reason is in the service log.'
         )
     )
 
@@ -90,27 +89,26 @@ class WindowView(ApiModel):
     """ A run's date range and time zone. """
 
     start: str = Field(
-        description='First day the run covers, as an ISO date.'
+        description='The first day of the date range, as an ISO date.'
     )
     end: str = Field(
         description=(
-            'Day after the last day the run covers, as an ISO date. A '
-            'one-day run has two consecutive dates. The service '
-            'stores, sends, and compares this value. `lastDay` gives '
-            'the same date range by its last day.'
+            'The day after the last day of the date range, as an ISO '
+            'date. A one-day date range is two consecutive dates. The '
+            'service stores, sends, and compares this value. `lastDay` is '
+            'the last day in the same date range.'
         )
     )
     last_day: str = Field(
         description=(
-            'Last day the run covers, as an ISO date: the day before '
-            '`end`. Clients display this value.'
+            'The last day of the date range, as an ISO date: the day '
+            'before `end`. Clients display this value.'
         )
     )
     timezone: str = Field(
         description=(
-            'The time zone of the two dates. It is the zone the '
-            'calendar is read in, and the zone the configuration '
-            'reports. Clients display the dates in this zone.'
+            'The time zone of the two dates, which is the configured time '
+            'zone. Clients display the dates in this time zone.'
         )
     )
 
@@ -123,22 +121,23 @@ class RunCountsView(ApiModel):
     )
     shifts: int = Field(
         description=(
-            'Shifts a send would create, counted per role. An event '
-            'with skating and non-skating officials creates two shifts.'
+            'Shifts a send would create, one for each opportunity of each '
+            'event. An event with skating and non-skating officials '
+            'creates two shifts.'
         )
     )
     unmatched: int = Field(
         description=(
-            'Events that would create no shift, and block the send. An '
-            'event has no opportunity when its title matched no '
+            'Events that would create no shift. These events block the '
+            'send. An event has no opportunity when its title matches no '
             'category, or its category has no need ID.'
         )
     )
     uncollected: int = Field(
         description=(
-            'Events in the run\'s date range that are not in the run. '
-            'Counted over the run, not the current revision. Editing '
-            'events does not change this count.'
+            "Events in the run's date range that are not in the run. This "
+            'count is for the run, not the current revision. Editing '
+            'events does not change it.'
         )
     )
 
@@ -147,25 +146,27 @@ class RunView(ApiModel):
     """ A run: one collection of League Calendar events. """
 
     id: str = Field(
-        description='The run\'s identifier, created by the service.'
+        description="The run's ID."
     )
     calendar: str = Field(
-        description='Which configured calendar was collected.'
+        description="The key of the run's calendar."
     )
     window: WindowView = Field(
-        description='The days the run covers.'
+        description="The run's date range."
     )
     status: str = Field(
         description=f'Where the run is: {", ".join(RUN_STATUSES)}.'
     )
     collected_at: str = Field(
-        description='When it was created, as an ISO-8601 UTC time.'
+        description='When the run was collected, as an ISO 8601 UTC time.'
     )
     sent_at: str | None = Field(
         default=None,
         description=(
-            'When its shifts reached Amplify, or null while they have '
-            'not.'
+            "When a send last updated the run's status, as an ISO 8601 "
+            'UTC time, or null if no send has updated it. A run may be '
+            'sent with no new shifts, when Amplify already has all of '
+            'them.'
         )
     )
     revised_at: str = Field(
@@ -176,8 +177,8 @@ class RunView(ApiModel):
     )
     current_revision: int = Field(
         description=(
-            'Number of the revision now being edited, or 0 before the '
-            'first one exists.'
+            'The number of the revision being edited, or 0 when the run '
+            'has no revisions.'
         )
     )
     counts: RunCountsView = Field(
@@ -186,40 +187,40 @@ class RunView(ApiModel):
     active_job_id: str | None = Field(
         default=None,
         description=(
-            'Identifier of the job working on this run, or null. To '
-            'follow it, read the job or its event stream.'
+            "The ID of the run's active job, or null. To follow it, read "
+            'the job or its event stream.'
         )
     )
     interrupted_job_id: str | None = Field(
         default=None,
         description=(
-            'Identifier of the run\'s most recent job when it was '
-            'interrupted, and null otherwise. A job is interrupted '
-            'when the process running it stops before the job ends. '
-            'You may resume it with `POST /v1/jobs/{job_id}/resume`.'
+            "The ID of the run's most recent job when it was interrupted, "
+            'or null. A job is interrupted when the process running it '
+            'stops before the job ends. You may resume it with `POST '
+            '/v1/jobs/{job_id}/resume`.'
         )
     )
     may_delete: bool = Field(
         description=(
-            'Whether this run may be deleted. False while the run is '
-            'collecting events or sending shifts to Amplify, and after '
-            'it sent shifts to Amplify.'
+            'Whether you may delete the run. False while the run is '
+            'collecting events or sending shifts to Amplify, and after it '
+            'sent shifts to Amplify.'
         )
     )
     may_change: bool = Field(
         description=(
-            'Whether this run\'s events may be changed: edited, added '
-            'to, sealed, or reverted. False once any of its shifts '
-            'reached Amplify, partly or fully.'
+            'Whether you may change the run: edit or add events, save a '
+            'revision, or revert to one. False after any of its shifts '
+            'were sent to Amplify.'
         )
     )
     may_send: bool = Field(
         description=(
-            'Whether the run\'s status allows a send. False while the '
-            'run has an active job or is collecting events, after its '
-            'collection failed, and after it was fully sent. True for '
-            'a partly sent run. The preview reports events that block '
-            'a send.'
+            "Whether the run's status allows a send. False while the run "
+            'has an active job or is collecting events, after its '
+            'collection failed, and after it was fully sent. True for a '
+            'partly sent run. The preview reports the events that block a '
+            'send.'
         )
     )
 
@@ -229,9 +230,9 @@ class MatchView(ApiModel):
 
     kind: str = Field(
         description=(
-            f'How it matched: "{MATCH_KIND_KEYWORD}" for an alias '
-            'whose words all appear in the title, or '
-            f'"{MATCH_KIND_FUZZY}" for the fallback.'
+            f'How the title matched: "{MATCH_KIND_KEYWORD}" when it '
+            'contains all of the words in an alias, or '
+            f'"{MATCH_KIND_FUZZY}" when it is similar to one.'
         )
     )
     keyword: str | None = Field(
@@ -241,8 +242,7 @@ class MatchView(ApiModel):
     score: int | None = Field(
         default=None,
         description=(
-            'Similarity score from 0 to 100, or null for a keyword '
-            'match.'
+            'The similarity score from 0 to 100, or null for a keyword match.'
         )
     )
 
@@ -257,35 +257,35 @@ class EventRoleView(ApiModel):
         description='The Amplify need ID for the shift.'
     )
     slots: int = Field(
-        description='Volunteers wanted.'
+        description='The volunteer count.'
     )
     edited: bool = Field(
         description=(
-            'Whether a person changed the volunteer count from '
-            '`defaultSlots`.'
+            'Whether a user changed the volunteer count from `defaultSlots`.'
         )
     )
     offset_start: int = Field(
         description=(
-            'Minutes added to the event\'s start to reach the '
-            'shift\'s.'
+            "The number of minutes added to the event's start time to set "
+            "the shift's start time."
         )
     )
     offset_end: int = Field(
         description=(
-            'Minutes added to the event\'s end to reach the shift\'s.'
+            "The number of minutes added to the event's end time to set "
+            "the shift's end time."
         )
     )
     max_length: int | None = Field(
         default=None,
         description=(
-            'Longest shift the opportunity accepts, in minutes, or '
-            'null when it sets no maximum.'
+            'The maximum length of a shift in minutes, or null when the '
+            'opportunity has no maximum.'
         )
     )
     default_slots: int = Field(
         description=(
-            'Volunteers the category asked for, before any edit.'
+            "The category's volunteer count, before any edits."
         )
     )
 
@@ -294,39 +294,47 @@ class EventView(ApiModel):
     """ One event in the current revision. """
 
     id: str = Field(
-        description='Identifier, unique within the revision.'
+        description="The event's ID, which is unique in the revision."
     )
     title: str = Field(
-        description='Event title, as the calendar gave it.'
+        description=(
+            "The event's title, exactly as it is in the League Calendar."
+        )
     )
     date: str = Field(
-        description='Day of the event, as an ISO date.'
+        description="The event's date, as an ISO date."
     )
     calendar_start: str = Field(
-        description='Start time on the calendar, in the run\'s zone.'
+        description=(
+            "The event's start time in the League Calendar, in the run's "
+            'time zone.'
+        )
     )
     calendar_end: str = Field(
-        description='End time on the calendar, in the run\'s zone.'
+        description=(
+            "The event's end time in the League Calendar, in the run's "
+            'time zone.'
+        )
     )
     calendar_note: str | None = Field(
         default=None,
         description=(
-            'The event\'s League Calendar description, as text, or '
-            'null when the calendar has no notes or the event has '
-            'none. HTML is converted to text. Up to 1,000 characters. '
-            'An event collected before schema version 11 has no note '
-            'until its run is collected again.'
+            "The event's League Calendar description as text, or null "
+            'when the calendar does not keep descriptions or the event '
+            'has none. HTML is converted to text. The maximum length is '
+            '1,000 characters. An event collected before schema version '
+            '11 has no description until its run is collected again.'
         ),
         examples=['Doors at 6 PM, Game at 7 PM']
     )
     shift_start: str = Field(
         description=(
-            'Start time of the shift to create: the calendar start '
-            'time plus the opportunity\'s offset.'
+            "The shift's start time: the event's start time plus the "
+            "opportunity's offset."
         )
     )
     shift_end: str = Field(
-        description='End time of the shift to create.'
+        description="The shift's end time."
     )
     length_minutes: int = Field(
         description=(
@@ -345,8 +353,8 @@ class EventView(ApiModel):
     category: str | None = Field(
         default=None,
         description=(
-            'The data model category the title matched, or null when '
-            'the title matched no category.'
+            'The data model category the title matched, or null when it '
+            'matched none.'
         )
     )
     match: MatchView | None = Field(
@@ -365,12 +373,11 @@ class EventView(ApiModel):
     )
     edited: bool = Field(
         description=(
-            'Whether undoing this event\'s changes would change it. '
-            'True when its shift times differ from its calendar times '
-            'plus the category\'s offsets, or when a person set a '
-            'role\'s volunteer count. False when the undo would be '
-            'refused, such as when the data model does not have the '
-            'event\'s category.'
+            'Whether an undo would change this event. True when its shift '
+            'times differ from its League Calendar times plus the '
+            "category's offsets, or when a user changed a volunteer "
+            'count. False when the undo would be refused, such as when '
+            "the data model does not have the event's category."
         )
     )
     roles: List[EventRoleView] = Field(
@@ -379,11 +386,10 @@ class EventView(ApiModel):
     duplicate_of: str | None = Field(
         default=None,
         description=(
-            'Identifier of an earlier event in this revision that '
-            'would create the same shift, or null. The same shift '
-            'means the same need ID, date, start, and end. Two events '
-            'at the same time under different opportunities are two '
-            'shifts.'
+            'The ID of an earlier event in this revision that would '
+            'create the same shift, or null. The same shift has the same '
+            'need ID, date, start time, and end time. Two events at the '
+            'same time with different opportunities are two shifts.'
         )
     )
     blocking: bool = Field(
@@ -394,10 +400,9 @@ class EventView(ApiModel):
     )
     may_unassign: bool = Field(
         description=(
-            'Whether the event\'s opportunity may be removed. True '
-            'only when the collection matched no category for the '
-            'event. To create no shift for a matched event, remove it '
-            'from the run.'
+            "Whether you may remove the event's opportunity. True only "
+            "when the event's title matched no category at collection. To "
+            'create no shift for a matched event, remove it from the run.'
         )
     )
 
@@ -408,13 +413,13 @@ class OpportunityView(ApiModel):
     """
 
     need_id: str = Field(
-        description='Amplify need ID.'
+        description='The Amplify need ID.'
     )
     title: str = Field(
-        description='Amplify opportunity title, as displayed.'
+        description="The opportunity's title in Amplify."
     )
     url: str = Field(
-        description='Public address of the opportunity.'
+        description="The opportunity's public URL."
     )
 
 
@@ -423,80 +428,77 @@ class LogEntryView(ApiModel):
 
     id: int = Field(
         description=(
-            'Identifier, ascending in the order entries were written.'
+            "The entry's ID. Later entries have higher IDs."
         )
     )
     revision: int = Field(
-        description='Revision that was current when the change was made.'
+        description='The current revision when the change was made.'
     )
     logged_at: str = Field(
-        description='When the change was made, as an ISO-8601 UTC time.'
+        description='When the change was made, as an ISO 8601 UTC time.'
     )
     principal_id: str = Field(
         description=(
-            'Who made it. One value while the credential is a static '
-            'token, and a real subject once an identity provider '
-            'issues one, with no change to what records it.'
+            'The ID of the user who made the change. All API users have '
+            'the same ID.'
         )
     )
     action: str = Field(
         description=(
-            'The action. One of the edit operations, or `added` for an '
-            'event added from the uncollected list. Clients word the '
-            'action.'
+            'The action: one of the edit operations, or `added` for an '
+            'event added from the uncollected list. Each client has its '
+            'own text for the action.'
         ),
         examples=['set_category']
     )
     subject: str | None = Field(
         default=None,
         description=(
-            'Title of the event the action applied to, or null when it '
-            'applied to more than one. Read with `subjectCount`.'
+            'The title of the changed event, or null when the action '
+            'changed more than one event. Use this with `subjectCount`.'
         ),
         examples=['Adult Scrimmages']
     )
     subject_count: int = Field(
-        description='How many events it named.',
+        description='The number of events the action changed.',
         examples=[1]
     )
     category: str | None = Field(
         default=None,
         description=(
-            'The category key a `set_category` assigned, or null for '
-            'other actions. `GET /v1/config` lists each category\'s '
-            'label.'
+            'The category key that `set_category` set, or null for other '
+            "actions. `GET /v1/config` lists each category's label."
         ),
         examples=['junior_scrimmage']
     )
     shift_time: str | None = Field(
         default=None,
         description=(
-            'The time a `set_start` or `set_end` set, as `HH:MM` in '
-            'the league\'s own zone, or null for every other action.'
+            'The time that `set_start` or `set_end` set, as `HH:MM` in '
+            "the league's time zone, or null for other actions."
         ),
         examples=['18:15']
     )
     minutes: int | None = Field(
         default=None,
         description=(
-            'How many minutes a `nudge` moved the shifts, negative for '
-            'earlier, or null for other actions.'
+            'The number of minutes that `nudge` moved the shifts, or null '
+            'for other actions. A negative number moved them earlier.'
         ),
         examples=[-15]
     )
     slots: int | None = Field(
         default=None,
         description=(
-            'How many volunteers a `set_slots` asked for, or null for '
-            'every other action.'
+            'The volunteer count that `set_slots` set, or null for other '
+            'actions.'
         ),
         examples=[4]
     )
     need_id: str | None = Field(
         default=None,
         description=(
-            'The need ID a `set_slots` applied to, or null for other '
-            'actions.'
+            'The need ID that `set_slots` changed, or null for other actions.'
         ),
         examples=['905196']
     )
@@ -519,7 +521,7 @@ class RunDetailView(RunView):
         )
     )
     log: List[LogEntryView] = Field(
-        description='Every change made to the run, oldest first.'
+        description='Every change made to the run, oldest to newest.'
     )
 
 
@@ -527,13 +529,13 @@ class SentShiftView(ApiModel):
     """ One shift a run created in Amplify. """
 
     date: str = Field(
-        description='Day of the shift, as an ISO date.'
+        description="The shift's date, as an ISO date."
     )
     shift_start: str = Field(
-        description='Start time of the shift, as sent to Amplify.'
+        description="The shift's start time, as sent to Amplify."
     )
     shift_end: str = Field(
-        description='End time of the shift, as sent to Amplify.'
+        description="The shift's end time, as sent to Amplify."
     )
     length_minutes: int = Field(
         description='The shift\'s length in minutes, as sent to Amplify.'
@@ -541,18 +543,17 @@ class SentShiftView(ApiModel):
     slots: int | None = Field(
         default=None,
         description=(
-            'Volunteer count sent with the shift, or null when it was '
+            'The volunteer count sent with the shift, or null when it was '
             'not recorded.'
         )
     )
     sent_at: str = Field(
         description=(
-            'When the shift was created in Amplify, as an ISO-8601 UTC '
-            'timestamp.'
+            'When the shift was created in Amplify, as an ISO 8601 UTC time.'
         )
     )
     sent_by: str = Field(
-        description='Identifier of whoever sent the shift.'
+        description='The ID of the user who sent the shift.'
     )
 
 
@@ -560,7 +561,7 @@ class SentOpportunityView(ApiModel):
     """ The shifts a run created under one Amplify opportunity. """
 
     need_id: str = Field(
-        description='The Amplify need ID the shifts were created under.'
+        description='The Amplify need ID for the shifts.'
     )
     title: str | None = Field(
         default=None,
@@ -578,32 +579,29 @@ class RevisionView(ApiModel):
     """ One numbered version of a run's events. """
 
     number: int = Field(
-        description='Position in the run\'s history, from one.'
+        description="The revision's number, which starts at 1."
     )
     created_at: str = Field(
-        description='When it was created, as an ISO-8601 UTC time.'
+        description='When the revision was created, as an ISO 8601 UTC time.'
     )
     kind: str = Field(
         description=(
-            'How the revision was created: '
-            f'{", ".join(REVISION_KINDS)}. Clients word the kind.'
+            f"How the revision was created: {', '.join(REVISION_KINDS)}. "
+            'Each client has its own text for the kind.'
         ),
         examples=['reverted']
     )
     source_revision: int | None = Field(
         default=None,
         description=(
-            'The revision this one copies: the revision a revert '
-            'restored, or the revision a save saved. Null for the '
-            'revisions a collection creates.'
+            'The revision this one copies, after a save or a revert. Null '
+            'for a revision that a collection created.'
         ),
         examples=[1]
     )
     changes: int = Field(
         description=(
-            'How many changes were made while this revision was '
-            'current. 0 means the revision was saved with no further '
-            'edits.'
+            'The number of changes made while this revision was current.'
         )
     )
     current: bool = Field(
@@ -620,49 +618,53 @@ class UncollectedEventView(ApiModel):
 
     id: str = Field(
         description=(
-            'The event\'s League Calendar identifier. An event added '
-            'to the run keeps this identifier.'
+            "The event's League Calendar ID. The event keeps this ID when "
+            'it is added to the run.'
         )
     )
     title: str | None = Field(
         default=None,
-        description='Event title, or null when it has none.'
+        description="The event's title, or null when it has none."
     )
     date: str | None = Field(
         default=None,
         description=(
-            'Day of the event as an ISO date, in the run\'s own zone, '
-            'or null when the calendar gave a value that could not be '
-            'read as one.'
+            "The event's date as an ISO date, in the run's time zone, or "
+            "null when the League Calendar's value is not a valid date."
         )
     )
     calendar_start: str | None = Field(
         default=None,
         description=(
-            'Start time on the calendar, or null for an all-day event.'
+            "The event's start time in the League Calendar, or null for "
+            'an all-day event.'
         )
     )
     calendar_end: str | None = Field(
         default=None,
-        description='End time on the calendar, or null for an all-day event.'
+        description=(
+            "The event's end time in the League Calendar, or null for an "
+            'all-day event.'
+        )
     )
     calendar_note: str | None = Field(
         default=None,
         description=(
-            'The event\'s League Calendar description, as text, or '
-            'null when the calendar has no notes or the event has '
-            'none. An event added to the run keeps this note.'
+            "The event's League Calendar description as text, or null "
+            'when the calendar does not keep descriptions or the event '
+            'has none. The event keeps this description when it is added '
+            'to the run.'
         ),
         examples=['Doors at 6 PM, Game at 7 PM']
     )
     addable: bool = Field(
         description=(
-            'Whether this event may be added to the run. True for an '
-            'event with the `search` reason until it is added.\n\nAn '
-            'added event stays in this list, and is not addable. '
-            'Reverting to revision 1 removes added events, and they '
-            'become addable again.\n\nNo event is addable on a run '
-            'that sent shifts to Amplify.'
+            'Whether you may add this event to the run. True for an event '
+            'with the `search` reason until it is added.\n\n'
+            'An added event remains in this list, but you may not add it '
+            'again. Reverting to revision 1 removes added events, and you '
+            'may then add them again.\n\n'
+            'You may not add events to a run that sent shifts to Amplify.'
         )
     )
 
@@ -680,7 +682,7 @@ class UncollectedGroupView(ApiModel):
         )
     )
     events: List[UncollectedEventView] = Field(
-        description='The events left out for this reason, earliest first.'
+        description='The events with this reason, earliest first.'
     )
 
 
@@ -697,8 +699,7 @@ class EditView(ApiModel):
     )
     log: List[LogEntryView] = Field(
         description=(
-            'The change log entries this request added, one per '
-            'operation.'
+            'The new change log entries, one for each operation.'
         )
     )
 
@@ -715,8 +716,7 @@ class CategoryView(ApiModel):
 
     key: str = Field(
         description=(
-            'The category\'s key. A `set_category` operation names the '
-            'category by this key.'
+            "The category's key, which `set_category` uses."
         ),
         examples=['adult_game']
     )
@@ -730,10 +730,10 @@ class CategoryView(ApiModel):
     )
     need_ids: List[str] = Field(
         description=(
-            'The Amplify need IDs an event in this category creates '
-            'shifts for, one shift each. An event with skating and '
-            'non-skating officials creates two shifts. Several '
-            'categories may share a need ID.'
+            "The category's Amplify need IDs. Each event creates one "
+            'shift for each need ID. An event with skating and '
+            'non-skating officials creates two shifts. More than one '
+            'category may have the same need ID.'
         ),
         examples=[['879609', '879610']]
     )
@@ -744,37 +744,35 @@ class CalendarView(ApiModel):
 
     key: str = Field(
         description=(
-            'The calendar\'s key. A collection request names the '
-            'calendar by this key.'
+            "The calendar's key, which collection requests use."
         ),
         examples=['practices']
     )
     search_terms: List[str] = Field(
         description=(
-            'The search terms for this calendar, one League Calendar '
-            'request each. A calendar with no search terms lists one '
-            'empty term, `""`. An empty term collects all events in '
-            'the date range. In a calendar with search terms, events '
-            'that do not match a search term are not collected, and '
-            'are uncollected with the `search` reason.'
+            'The search terms for this calendar. Each one is a separate '
+            'League Calendar request. A calendar with no search terms has '
+            'one empty term, `""`, which collects all events in the date '
+            'range. In a calendar with search terms, events that do not '
+            'match a search term are uncollected, with the `search` '
+            'reason.'
         ),
         examples=[['officials', 'scrimmage']]
     )
     notes: bool = Field(
         description=(
-            'Whether this calendar\'s event descriptions are kept with '
-            'their events. When true, each event in a run from this '
-            'calendar has a `calendarNote`, null for an event with no '
-            'description. When false, `calendarNote` is null on every '
-            'event.'
+            "Whether this calendar's event descriptions are kept. When "
+            'true, each event has a `calendarNote`, which is null for an '
+            'event with no description. When false, `calendarNote` is '
+            'null for every event.'
         ),
         examples=[True]
     )
     categories: List[CategoryView] = Field(
         description=(
-            'The categories a `set_category` operation may name for '
-            'this calendar. The fallback for a title with no match is '
-            'not included.'
+            'The categories that `set_category` may use for this '
+            'calendar. The category for events with no match is not '
+            'included.'
         )
     )
 
@@ -783,28 +781,28 @@ class UnmatchedTitleView(ApiModel):
     """ A title the data model did not match, and how often it was seen. """
 
     calendar: str = Field(
-        description='Which configured calendar it was seen in.',
+        description='The key of the calendar that has this title.',
         examples=['events']
     )
     title: str = Field(
-        description='The title, as the calendar gave it.',
+        description='The title, exactly as it is in the League Calendar.',
         examples=['Jet City vs Cherry City']
     )
     times_seen: int = Field(
         description=(
             'The number of runs the title appeared in, plus manually '
-            'recorded sightings. A run counts each title once, no '
-            'matter how many events have the title or how many times '
-            'the run is re-collected.'
+            'recorded sightings. A run counts each title once, no matter '
+            'how many events have the title or how many times the run is '
+            'collected again.'
         ),
         examples=[3]
     )
     first_seen: str = Field(
-        description='When the earliest sighting was recorded, UTC.',
+        description='When the title was first seen, as an ISO 8601 UTC time.',
         examples=['2026-08-01T17:04:11Z']
     )
     last_seen: str = Field(
-        description='When the most recent one was, UTC.',
+        description='When the title was last seen, as an ISO 8601 UTC time.',
         examples=['2026-09-01T16:58:02Z']
     )
 
@@ -814,16 +812,15 @@ class RetentionView(ApiModel):
 
     job_log_days: int = Field(
         description=(
-            'How long a job\'s event log is retained after the job '
+            "How long a job's event log is retained after the job "
             'finishes. The job itself remains.'
         ),
         examples=[90]
     )
     revision_days: int = Field(
         description=(
-            'How long a run may go unchanged before its revisions are '
-            'removed. The first revision and the current revision '
-            'remain.'
+            'How long revisions are retained after a run was last '
+            'changed. The first revision and the current revision remain.'
         ),
         examples=[90]
     )
@@ -842,7 +839,7 @@ class CredentialTestLimitView(ApiModel):
 
     attempts: int = Field(
         description=(
-            'Tests allowed per caller in each `windowSeconds` period.'
+            'The number of tests each caller may run in `windowSeconds`.'
         ),
         examples=[5]
     )
@@ -857,8 +854,8 @@ class ConfigView(ApiModel):
 
     timezone: str = Field(
         description=(
-            'The IANA time zone for dates in a date range that have no '
-            'UTC offset. Clients display dates in this zone.'
+            'The IANA time zone for dates with no UTC offset. Clients '
+            'display dates in this time zone.'
         ),
         examples=['America/Los_Angeles']
     )
@@ -882,21 +879,21 @@ class ConfigView(ApiModel):
     )
     calendars: List[CalendarView] = Field(
         description=(
-            'The calendars a run may be collected from, by key. '
-            'Calendar identifiers are not published.'
+            'The calendars you may collect a run from, by key. Their IDs '
+            'are not included.'
         )
     )
     retention: RetentionView = Field(
         description=(
-            'How long the service retains each type of run data. '
-            'Shifts sent to Amplify are retained indefinitely to '
-            'prevent duplicate shifts, and have no entry.'
+            'How long the service retains each type of run data. Shifts '
+            'sent to Amplify are not included, because they are retained '
+            'indefinitely to prevent duplicate shifts.'
         )
     )
     credential_test_limit: Optional[CredentialTestLimitView] = Field(
         default=None,
         description=(
-            'How often each credential may be tested through the '
-            'service. Null where testing is not rate-limited.'
+            'The rate limit for each credential test, or null when there '
+            'is none.'
         )
     )

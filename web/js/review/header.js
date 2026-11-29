@@ -2,7 +2,7 @@
  * actions.
  *
  * 'Collect again' opens the drawer, which shows the number of changes
- * that would be discarded.
+ * in the current revision.
  */
 
 import { changesNow } from './changelog.js';
@@ -23,19 +23,19 @@ const SENT_TAB = 'Sent';
 const NEW_RUN = 'Start a new run';
 
 /* The labels of the revision picker's buttons. */
-const SEAL = 'Save a revision now';
+const SEAL = 'Save a revision';
 const REVERT = 'Revert';
 
 /* The text below the list of revisions. */
 const ABOUT_REVISIONS = (
-  'Reverting restores an earlier revision as a new revision. Other '
+  'Reverting adds a new revision that copies an earlier one. Other '
   + 'revisions do not change.'
 );
 
 /* Shown instead when the run has sent shifts. */
 const ABOUT_SENT_REVISIONS = (
-  'This run sent shifts to Amplify, so its revisions are a record and '
-  + 'cannot be restored or saved.'
+  'This run sent shifts to Amplify. You may not save a revision or '
+  + 'revert to one.'
 );
 
 /** Return the sentence under the run label.
@@ -314,7 +314,7 @@ function tabs(state, onView) {
 
   return el(
     'div',
-    { class: 'seg', role: 'tablist', 'aria-label': 'What to look at' },
+    { class: 'seg', role: 'tablist', 'aria-label': 'Run views' },
     el(
       'button',
       {

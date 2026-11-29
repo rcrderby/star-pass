@@ -60,9 +60,9 @@ def per_window(seconds: float) -> str:
 # The message for a caller who exceeds the rate limit.  The
 # 'Retry-After' header has the time to wait.
 TOO_OFTEN = (
-    'Maximum test attempts exceeded '
-    f'({_defaults.CREDENTIAL_TEST_ATTEMPTS} per '
-    f'{per_window(_defaults.CREDENTIAL_TEST_WINDOW_SECONDS)}).'
+    f'You have used all {_defaults.CREDENTIAL_TEST_ATTEMPTS} tests allowed '
+    f'every {per_window(_defaults.CREDENTIAL_TEST_WINDOW_SECONDS)}. Try '
+    'again later.'
 )
 
 # The rate limits.  Each credential has its own limit.
@@ -106,17 +106,17 @@ def claim_or_refuse(
 
 @router.post(
     '/credentials/test',
-    summary='Test the Amplify credential this service is running on',
+    summary="Test the service's Amplify token",
     description=(
-        'Sends one read request to Amplify, and indicates whether or '
-        'not Amplify accepted the token. The token\'s last four '
-        'characters are visible in the response. To change the token, '
-        'edit its value in your `.env` file and restart '
-        '`star-pass`.\n\nA refused token is a result, not an '
-        'application error.\n\nThe API rate limits this test per '
-        'caller. A request over the limit receives a `429` with a '
-        '`Retry-After` header, and does not reach Amplify.\n\nStores '
-        'no data and takes no idempotency key.'
+        'Sends one read request to Amplify, and indicates whether or not '
+        "Amplify accepted the token. The token's last four characters are "
+        'visible in the response. To change the token, edit its value in '
+        'your `.env` file and restart `star-pass`.\n\n'
+        'A refused token is a result, not an application error.\n\n'
+        'The API rate limits this test for each caller. A request over '
+        'the limit receives a `429` response with a `Retry-After` header, '
+        'and is not sent to Amplify.\n\n'
+        'This request stores no data and does not use an idempotency key.'
     ),
     response_model=CredentialView
 )
@@ -150,20 +150,21 @@ async def test_credential(
 
 @router.post(
     '/credentials/calendar/test',
-    summary='Test the League Calendar key this service is running on',
+    summary="Test the service's League Calendar key",
     description=(
         'Reads one event from each configured calendar, and indicates '
-        'whether or not each read was successful. The key\'s last four '
-        'characters are visible in the response. To change the key, '
-        'edit its value in your `.env` file and restart '
-        '`star-pass`.\n\nEach calendar produces its own result because '
-        'Google\'s API may successfully authenticate a key and '
-        'determine the key is not authorized for a calendar. A refused '
-        'key is a result, not an error.\n\nThe API rate limits this '
-        'test per caller, separately from the Amplify test. A request '
-        'over the limit receives a `429` with a `Retry-After` header, '
-        'and does not reach Google.\n\nStores no data and takes no '
-        'idempotency key.'
+        "whether or not each read was successful. The key's last four "
+        'characters are visible in the response. To change the key, edit '
+        'its value in your `.env` file and restart `star-pass`.\n\n'
+        "Each calendar produces its own result because Google's API may "
+        'successfully authenticate a key and determine the key is not '
+        'authorized for a calendar. A refused key is a result, not an '
+        'application error.\n\n'
+        'The API rate limits this test for each caller, separately from '
+        'the Amplify test. A request over the limit receives a `429` '
+        'response with a `Retry-After` header, and is not sent to '
+        'Google.\n\n'
+        'This request stores no data and does not use an idempotency key.'
     ),
     response_model=CalendarCredentialView
 )

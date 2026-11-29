@@ -476,7 +476,7 @@ async def _handle_request_validation_error(
     return _answer(
         request=request,
         kind=VALIDATION_KIND,
-        reason='The request did not match the endpoint.',
+        reason='The request was not valid.',
         extra={'errors': errors}
     )
 

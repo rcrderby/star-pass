@@ -37,7 +37,7 @@ class TestShowingTheConfiguration:
         shown = capsys.readouterr().out
 
         assert status == 0
-        assert 'Timezone               UTC' in shown
+        assert 'Time zone              UTC' in shown
         assert 'Match threshold        55' in shown
 
     def test_a_window_of_one_day_says_day(
@@ -83,7 +83,7 @@ class TestShowingTheConfiguration:
             calendar={'key': 'events', 'searchTerms': ['']}
         )
 
-        assert row[_configuration.CALENDAR_HEADERS.index('SEARCHED FOR')] == (
+        assert row[_configuration.CALENDAR_HEADERS.index('SEARCH TERMS')] == (
             _configuration.EVERYTHING
         )
 

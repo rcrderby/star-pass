@@ -87,9 +87,8 @@ def local_now() -> datetime:
         timezone = ZoneInfo(LOCAL_TIMEZONE)
     except (ZoneInfoNotFoundError, ValueError) as error:
         message = (
-            f'LOCAL_TIMEZONE is not a known time zone: '
-            f'{LOCAL_TIMEZONE!r}.  Use an IANA name such as '
-            'America/Los_Angeles.'
+            f'LOCAL_TIMEZONE is not a known time zone: {LOCAL_TIMEZONE!r}. '
+            'Use an IANA name, such as America/Los_Angeles.'
         )
         logger.error(message)
         raise ValueError(message) from error

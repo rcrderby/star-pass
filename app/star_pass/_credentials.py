@@ -47,18 +47,17 @@ CALENDAR_CHECK_PARAMETERS = {
 
 # The message when there is no Amplify credential.
 NOT_CONFIGURED = (
-    f'No Amplify token. Configure the {CREDENTIAL_VARIABLE} environment '
-    'variable and restart the application.'
+    f'No Amplify token. Set {CREDENTIAL_VARIABLE} and restart star-pass.'
 )
 
 # The messages when there is no key, and when a calendar has no ID.
 CALENDAR_NOT_CONFIGURED = (
-    f'No League Calendar key. Configure the {CALENDAR_CREDENTIAL_VARIABLE} '
-    'environment variable and restart the application.'
+    f'No League Calendar key. Set {CALENDAR_CREDENTIAL_VARIABLE} and '
+    'restart star-pass.'
 )
 CALENDAR_ID_NOT_CONFIGURED = (
-    'This calendar has no ID. Set the appropriate environment variable '
-    'and restart the application.'
+    'This calendar has no ID. Set its environment variable and restart '
+    'star-pass.'
 )
 
 # Module logger
@@ -136,7 +135,7 @@ def check_credential(
             reason=str(error)
         )
 
-    message = f'The credential ending {shown} was accepted by Amplify'
+    message = f'Amplify accepted the token ending in {shown}'
     logger.info(message)
 
     return CredentialCheck(
@@ -293,9 +292,9 @@ def check_calendar_credential(
 
     accepted = sum(access.working for access in calendars)
     message = (
-        f'The League Calendar key ending {shown} was accepted by '
+        f'The League Calendar key ending in {shown} was accepted by '
         f'{accepted} of {len(calendars)} '
-        f'{"calendar" if len(calendars) == 1 else "calendars"}'
+        f"{'calendar' if len(calendars) == 1 else 'calendars'}"
     )
     logger.info(message)
 

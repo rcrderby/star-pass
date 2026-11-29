@@ -38,7 +38,7 @@ router = APIRouter(tags=[_defaults.API_TAG_SERVICE])
 
 @router.get(
     '/unmatched-titles',
-    summary='List titles the data model has not matched',
+    summary='List unmatched titles',
     description=(
         'One entry per title and calendar, newest to oldest, with the '
         'number of sightings and when the title was first and last '
@@ -78,16 +78,18 @@ async def list_unmatched_titles(
 @router.post(
     '/unmatched-titles',
     status_code=status.HTTP_201_CREATED,
-    summary='Record a title the data model did not match',
+    summary='Record an unmatched title',
     description=(
-        'Records one sighting of a title found outside a collection. '
-        'Collections record their own sightings.\n\nA title recorded '
-        'twice with no run is two sightings in one entry. A run counts '
-        'each title once, so a retry that names the same run adds no '
-        'sighting.\n\nAnswers with the updated entry.\n\nThe calendar '
-        'must be one the deployment configured. The run is optional. '
-        'Any unmatched titles from a run remain in the log after the '
-        'run is deleted.\n\nTakes no `Idempotency-Key`.'
+        'Records one sighting of a title that was not found by a '
+        'collection. Collections record their own sightings.\n\n'
+        'A title recorded twice with no run has two sightings in one '
+        'entry. A run counts each title once, so a retry with the same '
+        'run does not add a sighting.\n\n'
+        'Returns the updated entry.\n\n'
+        'The calendar must be configured. The run is optional. Any '
+        'unmatched titles from a run remain in the log after the run is '
+        'deleted.\n\n'
+        'This request does not use an idempotency key.'
     ),
     response_model=UnmatchedTitleView
 )

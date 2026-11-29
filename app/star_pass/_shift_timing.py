@@ -130,9 +130,9 @@ def shift_times(
 
     if minutes <= 0:
         message = (
-            f'"{title}" would create a shift ending no later than it '
-            f'starts ({minutes} minutes). The offsets on its category '
-            'are wrong for this event.'
+            f'"{title}" would create a shift with a length of {minutes} '
+            'minutes. A shift must end after it starts. Correct the '
+            'offsets for its category.'
         )
         logger.error(message)
         raise ValidationError(message)

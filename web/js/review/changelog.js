@@ -13,7 +13,7 @@ import { filled, phrase } from '../phrases.js';
 
 /* The message when there are no changes. */
 const NOTHING_YET = (
-  'This run has no changes. Your edits will display here.'
+  'This run has no changes. Your changes will display here.'
 );
 
 /* Shown instead when the run has sent shifts. */

@@ -17,7 +17,7 @@ const COPY = 'Copy';
 const COPIED = 'Copied';
 
 /* On the control that opens it, and the one that shuts it again. */
-const OPEN = 'The run id';
+const OPEN = 'Show the run ID';
 const CLOSE = 'Close';
 
 /** Return the control that opens a run's identifier, and the callout.

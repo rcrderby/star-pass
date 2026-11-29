@@ -44,7 +44,8 @@ UNEXPECTED_DETAIL = (
 # The message for a configuration error.  Do not store the error's
 # message, because the API returns it.  Write it only to the log.
 CONFIGURATION_DETAIL = (
-    'The service is misconfigured. The reason is in the service log.'
+    'The service is not configured correctly. The reason is in the '
+    'service log.'
 )
 
 # Module logger
@@ -385,7 +386,10 @@ class JobRunner:
 
         except ConfigurationError as error:
             # Write the reason only to the log, and not to the job.
-            message = f'Job {job_id} failed on the configuration: {error}'
+            message = (
+                f'Job ID {job_id} failed because of a configuration error: '
+                f'{error}'
+            )
             logger.error(message)
             jobs.finish(
                 job_id=job_id,
@@ -395,7 +399,7 @@ class JobRunner:
 
         except StarPassError as error:
             # This message is safe to store.  It is already redacted.
-            message = f'Job {job_id} failed: {error}'
+            message = f'Job ID {job_id} failed: {error}'
             logger.error(message)
             jobs.finish(
                 job_id=job_id,
@@ -406,7 +410,7 @@ class JobRunner:
         # Catch unexpected errors, so that the job does not stay
         # 'running'.  Do not store the error's message.
         except Exception as error:  # pylint: disable=broad-except
-            message = f'Job {job_id} failed unexpectedly: {error!r}'
+            message = f'Job ID {job_id} failed unexpectedly: {error!r}'
             logger.exception(message)
             jobs.finish(
                 job_id=job_id,

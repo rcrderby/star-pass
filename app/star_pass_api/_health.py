@@ -26,19 +26,21 @@ class Health(BaseModel):
     """ The service's status. """
 
     status: str = Field(
-        description='Always "ok": a reply at all is the health report.',
+        description=(
+            'Always "ok", because a response means that the service is '
+            'running.'
+        ),
         examples=[HEALTH_STATUS_OK]
     )
 
 
 @router.get(
     '/health',
-    summary='Report that the service is serving',
+    summary='Check that the service is running',
     description=(
-        'Answers without authentication, for a container runtime or a '
-        'proxy deciding whether to route to this process. It reports '
-        'that the process is serving and does not check the database '
-        'or any upstream service.'
+        'Does not require authentication, so that a container or a proxy '
+        'can use it. Does not check the database, Amplify, or the League '
+        'Calendar.'
     ),
     response_model=Health
 )

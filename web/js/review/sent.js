@@ -8,19 +8,18 @@ import { counted, lengthText, moment, shortDay } from '../format.js';
 
 /* Shown above the shifts. */
 const LEDE = (
-  'The shifts this run created in Amplify, as Amplify was given them. '
-  + 'A shift that was already in Amplify when the run was sent is not '
-  + 'listed, because this run did not create it.'
+  'The shifts this run created in Amplify. Shifts that were already '
+  + 'in Amplify are not included.'
 );
 
 /* Shown when the run created no shifts. */
 const NOTHING_SENT = (
-  'This run did not create any shifts in Amplify. Every shift it asked '
-  + 'for was already there.'
+  'This run did not create any shifts, because all of its shifts were '
+  + 'already in Amplify.'
 );
 
 /* Shown when a shift has no recorded volunteer count. */
-const SLOTS_UNKNOWN = 'slots not recorded';
+const SLOTS_UNKNOWN = 'volunteer count not recorded';
 
 /** Return one shift a run created, as a row.
  *
@@ -48,7 +47,7 @@ function sentRow(shift, timeZone) {
       class: shift.slots === null ? 'muted note' : 'mono note',
       text: shift.slots === null
         ? SLOTS_UNKNOWN
-        : counted(shift.slots, 'slot')
+        : counted(shift.slots, 'volunteer')
     }),
     el('span', {
       class: 'uncollected-seen muted note',

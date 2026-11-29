@@ -57,8 +57,8 @@ class PreviewRowView(ApiModel):
     title: str | None = Field(
         default=None,
         description=(
-            'The opportunity\'s title, or null when the collection did '
-            'not read a title for this need ID.'
+            "The opportunity's title, or null when the collection did not "
+            'read one.'
         )
     )
     will_create: int = Field(
@@ -83,17 +83,16 @@ class PreviewRowView(ApiModel):
     first_date: str | None = Field(
         default=None,
         description=(
-            'Earliest day a shift would be created on, or null when '
-            'none would be.'
+            'The first date a shift would be created on, or null when '
+            'there are none.'
         )
     )
     last_date: str | None = Field(
         default=None,
         description=(
-            'Latest day a shift would be created on, or null when '
-            'none would be. Of the shifts that would be created, not '
-            'of every event under this opportunity: these are the days '
-            'about to arrive in Amplify.'
+            'The last date a shift would be created on, or null when '
+            'there are none. Includes only the shifts that would be '
+            'created.'
         )
     )
 
@@ -105,17 +104,17 @@ class SkippedShiftView(ApiModel):
 
     need_id: str = Field(
         description=(
-            'Opportunity the shift would have been created under.'
+            'The Amplify need ID for the shift.'
         )
     )
     date: str = Field(
-        description='Day it falls on, as an ISO date.'
+        description="The shift's date, as an ISO date."
     )
     shift_start: str = Field(
-        description='Time of day it starts.'
+        description="The shift's start time."
     )
     shift_end: str = Field(
-        description='Time of day it ends.'
+        description="The shift's end time."
     )
 
 
@@ -123,11 +122,11 @@ class BlockerView(ApiModel):
     """ One reason an event cannot become a shift. """
 
     event_id: str = Field(
-        description='Event that cannot be sent.'
+        description='The title of the event that cannot be sent.'
     )
     reason: str = Field(
         description=(
-            f'Why: {", ".join(BLOCKER_REASONS)}. An event with two '
+            f"The reason: {', '.join(BLOCKER_REASONS)}. An event with two "
             'reasons is listed twice.'
         )
     )
@@ -150,12 +149,11 @@ class PreviewView(ApiModel):
     )
     rows: List[PreviewRowView] = Field(
         description=(
-            'One row per opportunity the revision creates shifts for, '
-            'by title, and by need ID when Amplify gave no title or '
-            'two opportunities share one. In the order a client '
-            'displays them. An opportunity with no shifts in the '
-            'revision has no row. An opportunity whose shifts are all '
-            'in Amplify keeps its row.'
+            'One row for each opportunity with shifts in the revision, '
+            'including opportunities whose shifts are all in Amplify. The '
+            'rows are in order of title, and then need ID. A row with no '
+            'title uses its need ID. Clients display the rows in this '
+            'order.'
         )
     )
     skipped: List[SkippedShiftView] = Field(
@@ -167,6 +165,6 @@ class PreviewView(ApiModel):
     blockers: List[BlockerView] = Field(
         description=(
             'Every reason an event cannot be sent, in the order the '
-            'events are shown.'
+            'events are displayed.'
         )
     )

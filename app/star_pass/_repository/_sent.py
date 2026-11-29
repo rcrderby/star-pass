@@ -120,7 +120,7 @@ class SentShiftRepository(Repository):
 
         if len(wanted) != len(identities):
             raise ValueError(
-                f'{len(wanted)} slot counts were supplied for '
+                f'{len(wanted)} volunteer counts were provided for '
                 f'{len(identities)} shifts.'
             )
 

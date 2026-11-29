@@ -364,7 +364,7 @@ class EventRepository(Repository):
         require_row(
             cursor=cursor,
             message=(
-                f'Revision {revision} of run "{run_id}" has no event '
+                f'Revision {revision} of run ID {run_id} has no event '
                 f'"{event_id}".'
             )
         )

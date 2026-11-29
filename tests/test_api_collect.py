@@ -322,7 +322,7 @@ class TestCollectingARunAgain:
         response = again()
 
         assert response.status_code == 409
-        assert 'working on it' in response.json()['detail']
+        assert 'has an active job' in response.json()['detail']
         assert collected == [run_id]
 
     def test_the_run_says_it_is_being_collected_again(

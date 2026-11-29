@@ -19,7 +19,7 @@ from ._render import counted, labelled, NOTHING, table
 # The columns for a calendar.
 CALENDAR_HEADERS = (
     'CALENDAR',
-    'SEARCHED FOR'
+    'SEARCH TERMS'
 )
 
 # The text for a calendar with an empty search term.
@@ -54,7 +54,7 @@ NOT_WORKING = 'not working'
 CALENDAR_LABEL = '{calendar} calendar'
 
 # The text for a credential's last four characters.
-ENDING = 'ending {last_four}'
+ENDING = 'ending in {last_four}'
 
 # The columns for an unmatched title.
 UNMATCHED_HEADERS = (
@@ -66,7 +66,7 @@ UNMATCHED_HEADERS = (
 
 # The message when there are no unmatched titles.
 NOTHING_UNMATCHED = (
-    'No unmatched titles recorded.'
+    'There are no unmatched titles.'
 )
 
 
@@ -147,7 +147,7 @@ def config_text(
         (
             labelled(
                 pairs=(
-                    ('Timezone', answer['timezone']),
+                    ('Time zone', answer['timezone']),
                     ('Match threshold', str(answer['matchThreshold'])),
                     (
                         'Filtered event titles',

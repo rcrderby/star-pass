@@ -39,40 +39,39 @@ import { notedKey, uncollectedView } from './uncollected.js';
 /* The text above the table, which depends on whether any role has an
  * offset. */
 const TIMES_MATCH = (
-  'Shift times match League Calendar times. Edit shift opportunities, '
-  + 'start and end times, or available slots; changes save as you '
-  + 'make them.'
+  'Shift times match League Calendar times. You may edit each shift\'s '
+  + 'opportunity, start and end times, and volunteer count. Changes '
+  + 'are saved automatically.'
 );
 const TIMES_OFFSET = (
-  'Shift times are set deliberately earlier or later than the League '
-  + 'Calendar times, by the amount each opportunity calls for. The '
-  + 'note under each time says what that opportunity\'s setting is, '
-  + 'and it stays put when you edit a time. Changes save as you make '
-  + 'them.'
+  'Some shift times are earlier or later than the League Calendar '
+  + 'times. The note below each time shows the opportunity\'s setting, '
+  + 'and does not change when you edit the time. Changes are saved '
+  + 'automatically.'
 );
 
 /* Shown instead of the editing hint when the run has sent shifts. */
 const LOCKED = (
-  'This run sent shifts to Amplify, so its events cannot be changed. '
-  + 'The Sent tab lists the shifts Amplify was given. The change log '
-  + 'lists what was changed before the send.'
+  'This run sent shifts to Amplify, and its events may not be changed. '
+  + 'The Sent tab lists the shifts this run created. The change log '
+  + 'lists the changes made before the send.'
 );
 
 /* The message when the table is wider than the window. */
 const WIDER_THAN_WINDOW = (
-  'The table is wider than the window. Scroll sideways for length and '
-  + 'slots.'
+  'The table is wider than the window. Scroll sideways to view every '
+  + 'column.'
 );
 
 /* The message when the search or filters hide every event. */
 const NOTHING_MATCHES = (
-  'No event in this run matches what you are looking for.'
+  'No events in this run match your search and filters.'
 );
 
 /* The message when the run has no events. */
 const HOLDS_NOTHING = (
-  'This run has no events. Events excluded from this collection are in '
-  + 'the "Not Collected" tab.'
+  'This run has no events. Events that were not collected are in the '
+  + '"Not Collected" tab.'
 );
 
 /* The label of the select-all button, which selects only the events
@@ -89,16 +88,16 @@ export const UNCOLLECTED_VIEW = 'uncollected';
 export const SENT_VIEW = 'sent';
 
 /* The messages for actions that failed. */
-const NOT_CHANGED = 'That change was not made.';
-const NOT_NOTED = 'That title was not noted.';
-const NOT_READ = 'What this run left out could not be read.';
-const NOT_READ_SENT = 'What this run sent could not be read.';
-const NOT_SEALED = 'That revision was not saved.';
-const NOT_REVERTED = 'This run was not taken back.';
+const NOT_CHANGED = 'The change was not saved.';
+const NOT_NOTED = 'The title was not noted.';
+const NOT_READ = 'The uncollected events could not be read.';
+const NOT_READ_SENT = 'The sent shifts could not be read.';
+const NOT_SEALED = 'The revision was not saved.';
+const NOT_REVERTED = 'The run was not reverted.';
 
 /* The messages while a tab's data loads. */
-const READING = 'Reading what this run left out';
-const READING_SENT = 'Reading what this run sent';
+const READING = 'Reading the uncollected events';
+const READING_SENT = 'Reading the sent shifts';
 
 /* The label of the retry button. */
 const TRY_AGAIN = 'Try again';
@@ -190,8 +189,8 @@ function toolbar(state, shown, handlers) {
     class: 'input search-field',
     type: 'search',
     value: state.search,
-    placeholder: 'Search calendar event names',
-    'aria-label': 'Search calendar event names',
+    placeholder: 'Search event titles',
+    'aria-label': 'Search event titles',
     oninput: (event) => handlers.onSearch(event.target.value)
   });
 

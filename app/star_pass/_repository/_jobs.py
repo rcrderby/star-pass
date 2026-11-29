@@ -148,7 +148,7 @@ class JobRepository(Repository):
         require_one_of(
             value=held_by,
             allowed=JOB_HOLDERS,
-            description='something that can hold a job'
+            description='a process that runs jobs'
         )
 
         job_id = uuid4().hex
@@ -171,7 +171,7 @@ class JobRepository(Repository):
             )
         )
 
-        message = f'Queued {kind} job {job_id} for run {run_id}'
+        message = f'Queued {kind} job ID {job_id} for run ID {run_id}'
         logger.debug(message)
 
         return Job(
@@ -282,8 +282,8 @@ class JobRepository(Repository):
         require_row(
             cursor=cursor,
             message=(
-                f'Job "{job_id}" cannot be started: there is no such '
-                'job, or it is not queued.'
+                f'Job ID {job_id} cannot be started. It does not exist or '
+                'is not queued.'
             )
         )
 
@@ -324,7 +324,7 @@ class JobRepository(Repository):
         require_one_of(
             value=status,
             allowed=JOB_STATUSES_FINISHED,
-            description='a status a job finishes in'
+            description='a final job status'
         )
 
         cursor = execute(
@@ -345,8 +345,8 @@ class JobRepository(Repository):
         require_row(
             cursor=cursor,
             message=(
-                f'Job "{job_id}" cannot be finished: there is no such '
-                'job, or it is not running.'
+                f'Job ID {job_id} cannot be finished. It does not exist or '
+                'is not running.'
             )
         )
 
@@ -386,7 +386,7 @@ class JobRepository(Repository):
         require_one_of(
             value=held_by,
             allowed=JOB_HOLDERS,
-            description='something that can hold a job'
+            description='a process that runs jobs'
         )
 
         # SQLite needs a placeholder for each value in an 'IN' list.
@@ -453,7 +453,7 @@ class JobRepository(Repository):
         require_one_of(
             value=held_by,
             allowed=JOB_HOLDERS,
-            description='something that can hold a job'
+            description='a process that runs jobs'
         )
 
         cursor = execute(
@@ -474,8 +474,8 @@ class JobRepository(Repository):
         require_row(
             cursor=cursor,
             message=(
-                f'Job "{job_id}" cannot be resumed: there is no such '
-                'job, or it is not one that was interrupted.'
+                f'Job ID {job_id} cannot be resumed. It does not exist or '
+                'was not interrupted.'
             )
         )
 

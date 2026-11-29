@@ -250,7 +250,7 @@ class RunRepository(Repository):
             )
         )
 
-        message = f'Created run {run_id} for calendar "{calendar}"'
+        message = f'Created run ID {run_id} for the "{calendar}" calendar'
         logger.debug(message)
 
         # A new run has no revisions, counts, or jobs.
@@ -414,7 +414,7 @@ class RunRepository(Repository):
         require_one_of(
             value=status,
             allowed=RUN_STATUSES_SENT,
-            description='a status meaning shifts reached Amplify'
+            description='a sent or partly sent run status'
         )
 
         return self.set_status(

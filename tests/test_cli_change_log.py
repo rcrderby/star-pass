@@ -100,7 +100,9 @@ class TestWhatALineSays:
             entry=an_entry(action=OP_NUDGE, minutes=30)
         )
 
-        assert line == 'Moved "Adult Scrimmages" 30 minutes later.'
+        assert line == (
+            'Moved the shift times for "Adult Scrimmages" 30 minutes later.'
+        )
 
     def test_a_nudge_earlier_says_earlier_and_drops_the_sign(
         self
@@ -109,14 +111,18 @@ class TestWhatALineSays:
             entry=an_entry(action=OP_NUDGE, minutes=-15)
         )
 
-        assert line == 'Moved "Adult Scrimmages" 15 minutes earlier.'
+        assert line == (
+            'Moved the shift times for "Adult Scrimmages" 15 minutes earlier.'
+        )
 
     def test_a_nudge_of_one_minute_says_minute(self) -> None:
         line = _render.log_words(
             entry=an_entry(action=OP_NUDGE, minutes=1)
         )
 
-        assert line == 'Moved "Adult Scrimmages" 1 minute later.'
+        assert line == (
+            'Moved the shift times for "Adult Scrimmages" 1 minute later.'
+        )
 
     def test_a_category_is_shown_by_the_key_the_run_names_it_by(
         self
@@ -142,8 +148,8 @@ class TestWhatALineSays:
         )
 
         assert line == (
-            'Set 4 volunteers wanted on "Adult Scrimmages" for '
-            'opportunity 905196.'
+            'Set 4 volunteers for "Adult Scrimmages" in opportunity '
+            '905196.'
         )
 
     def test_one_slot_says_volunteer(self) -> None:
@@ -152,8 +158,8 @@ class TestWhatALineSays:
         )
 
         assert line == (
-            'Set 1 volunteer wanted on "Adult Scrimmages" for '
-            'opportunity 905196.'
+            'Set 1 volunteer for "Adult Scrimmages" in opportunity '
+            '905196.'
         )
 
     def test_an_action_with_no_wording_is_shown_as_itself(self) -> None:
@@ -174,4 +180,6 @@ class TestARunShowsItsLog:
         shown = capsys.readouterr().out
 
         assert 'CHANGE LOG' in shown
-        assert 'Moved "Adult Scrimmages" 30 minutes later.' in shown
+        assert (
+            'Moved the shift times for "Adult Scrimmages" 30 minutes later.'
+        ) in shown

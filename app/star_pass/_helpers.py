@@ -66,8 +66,8 @@ def amplify_headers() -> Dict[str, str]:
 
     if not credential:
         message = (
-            'AMPLIFY_TOKEN is not set. Add it to the .env file at the '
-            'repository root (see .env.example).'
+            'AMPLIFY_TOKEN is not set. Set it and restart star-pass. See '
+            '.env.example.'
         )
         logger.error(message)
         raise ConfigurationError(message)
@@ -364,7 +364,7 @@ class Helpers:
 
         # Report a 'gcal_name' the configuration does not name
         except KeyError as error:
-            message = f'"{gcal_name}" is not a valid calendar name'
+            message = f'"{gcal_name}" is not a configured calendar.'
             logger.error(message)
             raise ConfigurationError(message) from error
 
@@ -427,8 +427,8 @@ class Helpers:
         if category not in categories:
             known = ', '.join(sorted(categories))
             message = (
-                f'The "{gcal_name}" calendar has no "{category}" '
-                f'category. It defines: {known}.'
+                f'The "{gcal_name}" calendar has no "{category}" category. '
+                f'Use one of: {known}.'
             )
             logger.error(message)
             raise ValidationError(message)
@@ -764,7 +764,7 @@ class Helpers:
             # Redact any secrets before logging
             detail = self.redact_secrets(repr(error))
             message = (
-                'The request returned a bad status code '
+                'The request returned an error status code '
                 f'({response.status_code}): {detail}'
             )
             logger.error(message)
@@ -846,9 +846,8 @@ def require_env_vars(
             else 'these environment variables'
         )
         message = (
-            f'Missing {", ".join(missing)}. Configure {variables} in '
-            'your .env file and restart the application. See '
-            '.env.example.'
+            f"Missing {', '.join(missing)}. Set {variables} and restart "
+            'star-pass. See .env.example.'
         )
         logger.error(message)
         raise ConfigurationError(message)

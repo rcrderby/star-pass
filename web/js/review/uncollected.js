@@ -18,23 +18,23 @@ import { phrase } from '../phrases.js';
 
 /* The text above the groups. */
 const LEDE = (
-  'These events will not become volunteer shifts. You may manually add '
-  + 'events that do not match a search term to the run.'
+  'These events will not create volunteer shifts. You may add events '
+  + 'that did not match a search term to the run.'
 );
 
 /* The message when every event was collected. */
 const NOTHING_LEFT_OUT = (
-  'The search collected all events within the date range. Each event '
-  + 'is in the "Shifts to Create" tab.'
+  'The run collected all events in its date range. Each event is in '
+  + 'the "Shifts to Create" tab.'
 );
 
 /* The heading and text for the unmatched titles. */
 const NOTED_HEADING = 'Noted for the Data Model';
 const NOTED_NOTE = (
-  'These events are recorded for the next update of the data model.'
+  'These titles do not match the data model.'
 );
 const NOTHING_NOTED = (
-  'No title has been noted yet, and no collection has found one.'
+  'There are no unmatched titles.'
 );
 
 /* The labels of a row's buttons. */
@@ -232,7 +232,7 @@ function notedRow(entry, timeZone) {
     el('span', {
       class: 'uncollected-seen mono muted note',
       text: `${seen} sighting${seen === 1 ? '' : 's'},`
-        + ` most recent ${moment(entry.lastSeen, timeZone)}`
+        + ` last seen ${moment(entry.lastSeen, timeZone)}`
     })
   );
 }

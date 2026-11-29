@@ -241,8 +241,7 @@ class TestSendReport:
         reporter.sending_started(opportunities=3)
 
         assert capsys.readouterr().out == (
-            '\nSending shift data to Amplify, across 3 '
-            'opportunities...\n'
+            '\nSending shifts to Amplify for 3 opportunities...\n'
         )
 
     def test_one_opportunity_is_singular(self, reporter_class, capsys):
@@ -250,8 +249,7 @@ class TestSendReport:
         reporter.sending_started(opportunities=1)
 
         assert capsys.readouterr().out == (
-            '\nSending shift data to Amplify, across 1 '
-            'opportunity...\n'
+            '\nSending shifts to Amplify for 1 opportunity...\n'
         )
 
     def test_an_unknown_verbosity_shows_the_least(

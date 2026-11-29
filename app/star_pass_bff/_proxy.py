@@ -53,20 +53,20 @@ STREAM_MEDIA_TYPE = 'text/event-stream'
 # The message for a write that fails the CSRF or origin check.  It does
 # not say which check failed.
 NOT_OURS = (
-    'This request did not come from the star-pass page in this '
-    'browser session. Reload the page to try again.'
+    'This request did not come from the star-pass web UI in this browser '
+    'session. Reload the page and try again.'
 )
 
 # The maximum size of a request body, in bytes.
 MAX_BODY_BYTES = 1024 * 1024
 
 TOO_LARGE = (
-    'That request is larger than this service accepts.'
+    'This request is larger than the frontend accepts.'
 )
 
 NO_SESSION = (
-    'The browser has no star-pass session. Reload the page to try '
-    'again.'
+    'This browser does not have a star-pass session. Reload the page and '
+    'try again.'
 )
 
 
@@ -121,7 +121,7 @@ async def proxied(
         # Do not include the API's address in the response.
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
-            detail='The star-pass API could not be reached.'
+            detail='The frontend could not reach the star-pass API.'
         ) from error
 
     return await _answered(answer=answer)

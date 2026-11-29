@@ -152,8 +152,8 @@ class TestAskingTooOften:
         asked_too_often: Any
     ) -> None:
         assert asked_too_often.json()['detail'] == (
-            'Maximum test attempts exceeded '
-            f'({_defaults.CREDENTIAL_TEST_ATTEMPTS} per minute).'
+            f'You have used all {_defaults.CREDENTIAL_TEST_ATTEMPTS} '
+            'tests allowed every minute. Try again later.'
         )
 
     @pytest.mark.parametrize(

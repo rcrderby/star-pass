@@ -94,9 +94,8 @@ def already_working(
     """
 
     return (
-        f'Run "{run_id}" already has job "{job_id}" working on it. '
-        'Wait for it to finish, or read the job to see how far it '
-        'has got.'
+        f'Run ID {run_id} has an active job: job ID {job_id}. Wait for the '
+        'job to finish, then try again.'
     )
 
 
@@ -184,10 +183,9 @@ def has_moved(
     changes = 'change' if changed == 1 else 'changes'
 
     return (
-        f'Run "{run_id}" has {changed} {changes}, not the '
-        f'{expected} this request expected. It has been edited since '
-        'the number you were shown was read. Read the run again and '
-        'confirm against what it says now.'
+        f'Run ID {run_id} has {changed} {changes}, not the {expected} in '
+        'this request. The run changed after the number was read. Read '
+        'the run again and confirm the new number.'
     )
 
 
@@ -450,8 +448,8 @@ def key_used_differently(
     """
 
     return (
-        f'This request does not match the earlier send of run ID '
-        f'{run_id} with the same key. Send again with a new key.'
+        f'This request does not match an earlier send of run ID {run_id} '
+        'with the same key. Send again with a new key.'
     )
 
 
@@ -527,8 +525,7 @@ def sent_and_kept(
     """
 
     return (
-        f'Run ID {run_id} sent shifts to Amplify. You may delete runs '
-        'that have not been sent to Amplify.'
+        f'Run ID {run_id} sent shifts to Amplify and may not be deleted.'
     )
 
 

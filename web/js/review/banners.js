@@ -82,7 +82,7 @@ function seeWhatHappened(onSee) {
     'button',
     { type: 'button', class: 'btn btn-primary', onclick: onSee },
     icon('arrow-right'),
-    'See what happened'
+    'Review the job'
   );
 }
 
@@ -96,7 +96,7 @@ function seeWhatWasSent(onSee) {
     'button',
     { type: 'button', class: 'btn btn-secondary', onclick: onSee },
     icon('arrow-right'),
-    'See what was sent'
+    'View sent shifts'
   );
 }
 
@@ -125,9 +125,8 @@ export function reviewBanners(state, handlers) {
     banners.push(banner({
       tone: ALERT,
       glyph: 'warning-circle',
-      words: 'The service stopped while this run had work in hand. '
-        + 'What it had done by then is worth looking at before '
-        + 'anything else is asked of the run.',
+      words: 'The service stopped during a job for this run. Review '
+        + 'the job before you change or send the run.',
       action: seeWhatHappened(handlers.onSeeInterrupted)
     }));
   }
@@ -149,9 +148,9 @@ export function reviewBanners(state, handlers) {
     banners.push(banner({
       tone: ACCENT,
       glyph: 'circle-half-tilt',
-      words: 'Some shifts in this run reached Amplify before the send '
-        + 'stopped. The run can\'t be changed. Finishing the send '
-        + 'creates only the missing shifts.',
+      words: 'Some shifts in this run were sent to Amplify before the '
+        + 'send stopped. This run may not be changed. Finishing the '
+        + 'send creates only the missing shifts.',
       action: seeWhatWasSent(handlers.onSeeSent)
     }));
   }
@@ -160,7 +159,7 @@ export function reviewBanners(state, handlers) {
     banners.push(banner({
       tone: ACCENT,
       glyph: 'check-circle',
-      words: 'This run was sent to Amplify and can\'t be changed. To '
+      words: 'This run was sent to Amplify and may not be changed. To '
         + 'correct something, start a new run.',
       action: seeWhatWasSent(handlers.onSeeSent)
     }));
@@ -194,7 +193,7 @@ export function reviewBanners(state, handlers) {
       glyph: 'magic-wand',
       words: `${fuzzy.length} event`
         + `${fuzzy.length === 1 ? ' was' : 's were'} matched by `
-        + 'similarity, not by a keyword',
+        + 'similarity, not by a keyword.',
       action: showOnlyThese(filters.fuzzy, handlers.onToggleFuzzy)
     }));
   }

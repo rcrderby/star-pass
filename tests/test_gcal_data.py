@@ -295,7 +295,7 @@ class TestACalendarWithoutAnIdentifier:
         with pytest.raises(ConfigurationError) as error:
             gcal._calendar_settings()
 
-        assert 'leading slash' in str(error.value)
+        assert 'Remove the first slash' in str(error.value)
 
 
 class TestTheAddressRead:

@@ -166,9 +166,9 @@ def _identity(
 
     if ends is None:
         message = (
-            f'Opportunity {need_id} has a shift with unreadable times: '
-            f'{shift.get("start")!r} to {shift.get("end")!r}. It is not '
-            'included in this run.'
+            f'Opportunity {need_id} has a shift with times that cannot be '
+            f"read: {shift.get('start')!r} to {shift.get('end')!r}. The "
+            'shift is not included.'
         )
         logger.warning(message)
 

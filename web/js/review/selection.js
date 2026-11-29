@@ -18,8 +18,8 @@ const NUDGE_MINUTES = 15;
 
 /* The message when the selected events have no opportunity in common. */
 const NO_SHARED_ROLE = (
-  'These rows do not have a common opportunity. To set the volunteer '
-  + 'count, select rows that share an opportunity.'
+  'These events do not share an opportunity. To set the volunteer '
+  + 'count, select events that share one.'
 );
 
 /** Return the events the selection names.
@@ -90,7 +90,7 @@ function slotsControls(shared, opportunities, busy, onSetSlots) {
       class: 'input slots-role',
       disabled: busy || none,
       title: none ? NO_SHARED_ROLE : null,
-      'aria-label': 'Opportunity to set the volunteer count for'
+      'aria-label': 'Opportunity for the volunteer count'
     },
     none
       ? el('option', { value: '', text: 'No shared opportunity' })
@@ -110,7 +110,7 @@ function slotsControls(shared, opportunities, busy, onSetSlots) {
     inputMode: 'numeric',
     disabled: busy || none,
     placeholder: '0',
-    'aria-label': 'Volunteer count for selected rows',
+    'aria-label': 'Volunteer count for the selected events',
     onchange: (event) => {
       const count = Number(event.target.value);
 
@@ -128,7 +128,7 @@ function slotsControls(shared, opportunities, busy, onSetSlots) {
     { class: 'slots-group' },
     chooser(role),
     wanted,
-    el('span', { class: 'muted micro', text: 'slots' })
+    el('span', { class: 'muted micro', text: 'volunteers' })
   );
 }
 
@@ -216,11 +216,11 @@ export function selectionToolbar(state, context, handlers, hidden = 0) {
         type: 'button',
         class: 'btn btn-secondary',
         disabled: busy,
-        title: 'Put every role back to the slots its category asked for',
+        title: 'Reset the volunteer counts to the defaults',
         onclick: handlers.onResetSlots
       },
       icon('arrow-counter-clockwise'),
-      'Default slots'
+      'Reset volunteers'
     ),
     el(
       'button',
@@ -229,13 +229,13 @@ export function selectionToolbar(state, context, handlers, hidden = 0) {
         class: 'btn btn-secondary',
         disabled: busy || undoing === 0,
         title: undoing === 0
-          ? 'The selected rows have no edits'
+          ? 'The selected events have no changes'
           : 'Restore the collected opportunity, shift times, and '
-            + `volunteer count for ${counted(undoing, 'row')}`,
+            + `volunteer count for ${counted(undoing, 'event')}`,
         onclick: handlers.onUndo
       },
       icon('arrow-counter-clockwise'),
-      'Undo edits'
+      'Undo changes'
     ),
     el(
       'button',

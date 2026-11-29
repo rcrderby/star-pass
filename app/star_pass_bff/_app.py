@@ -163,7 +163,7 @@ def create_app() -> FastAPI:
     check_configuration()
 
     api = FastAPI(
-        title='star-pass front end',
+        title='star-pass frontend',
         # This service does not publish an API specification.
         openapi_url=None,
         lifespan=_lifespan

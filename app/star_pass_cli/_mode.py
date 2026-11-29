@@ -75,9 +75,8 @@ def client_for(
 
     if not token:
         message = (
-            f'{API_TOKEN_VARIABLE} is not set, and {url} will not '
-            'answer without it. Set it, or leave the service address '
-            'unset to read the local database instead.'
+            f'{API_TOKEN_VARIABLE} is not set, and {url} requires it. Set '
+            'it, or remove the API address to use the local database.'
         )
         logger.error(message)
         raise ConfigurationError(message)

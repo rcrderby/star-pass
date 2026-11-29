@@ -213,7 +213,10 @@ class GCALData:
         # None, because [''] is valid.
         if not gcal_id or query_strings is None:
             # Log an error message and exit
-            message = f'Invalid League Calendar data for "{self.gcal_name}"'
+            message = (
+                f'The "{self.gcal_name}" calendar is not configured '
+                'correctly.'
+            )
             logger.error(message)
             raise ConfigurationError(message)
 
@@ -222,7 +225,7 @@ class GCALData:
         if gcal_id.startswith('/'):
             message = (
                 f'The League Calendar ID for "{self.gcal_name}" starts '
-                'with "/". Remove the leading slash.'
+                'with "/". Remove the first slash.'
             )
             logger.error(message)
             raise ConfigurationError(message)

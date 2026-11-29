@@ -6,7 +6,7 @@
         "description": "The uncollected event to add to the run. ",
         "properties": {
           "uncollectedId": {
-            "description": "Identifier of the event to add, from the run's uncollected list. Only an event whose `addable` is true may be added.",
+            "description": "The ID of the event to add, from the run's uncollected list. You may only add an event whose `addable` is true.",
             "examples": [
               "1a2b3c4d5e6f7g8h9i0j"
             ],
@@ -26,12 +26,12 @@
         "description": "One reason an event cannot become a shift. ",
         "properties": {
           "eventId": {
-            "description": "Event that cannot be sent.",
+            "description": "The title of the event that cannot be sent.",
             "title": "Eventid",
             "type": "string"
           },
           "reason": {
-            "description": "Why: no_opportunity, ends_before_start, no_slots. An event with two reasons is listed twice.",
+            "description": "The reason: no_opportunity, ends_before_start, no_slots. An event with two reasons is listed twice.",
             "title": "Reason",
             "type": "string"
           }
@@ -47,7 +47,7 @@
         "description": "The result of the League Calendar key test for one calendar. ",
         "properties": {
           "calendar": {
-            "description": "Which configured calendar was read.",
+            "description": "The calendar's key.",
             "examples": [
               "events"
             ],
@@ -63,14 +63,14 @@
                 "type": "null"
               }
             ],
-            "description": "Why the read did not succeed, written for a person. Absent when it did.",
+            "description": "Why the read was not successful, or null when it was.",
             "examples": [
               null
             ],
             "title": "Reason"
           },
           "working": {
-            "description": "Whether a read of it carrying the key succeeded.",
+            "description": "Whether the service read this calendar with its key.",
             "examples": [
               true
             ],
@@ -89,7 +89,7 @@
         "description": "The result of the League Calendar key test. ",
         "properties": {
           "calendars": {
-            "description": "What each configured calendar answered, in the order they are configured. Empty when no calendar was read.",
+            "description": "The result for each configured calendar, in configuration order. Empty when no calendar was read.",
             "items": {
               "$ref": "#/components/schemas/CalendarAccessView"
             },
@@ -105,7 +105,7 @@
                 "type": "null"
               }
             ],
-            "description": "The key's last four characters. The key itself is not visible. Absent when no key is configured.",
+            "description": "The key's last four characters, or null when no key is configured. The full key is not visible.",
             "examples": [
               "9c1e"
             ],
@@ -120,14 +120,14 @@
                 "type": "null"
               }
             ],
-            "description": "Why no calendar was read, written for a person. Absent when the calendars were read, and each one's own reason is under calendars.",
+            "description": "Why no calendar was read, or null when the calendars were read. Each calendar's own reason is under `calendars`.",
             "examples": [
               null
             ],
             "title": "Reason"
           },
           "working": {
-            "description": "Whether every configured calendar accepted a read carrying the key this service is running on. False also covers a key that is not configured at all, and the reason says which.",
+            "description": "Whether the service read every configured calendar with its key. False if a read was not successful or no key is configured.",
             "examples": [
               true
             ],
@@ -146,7 +146,7 @@
         "description": "One calendar a run may be collected from. ",
         "properties": {
           "categories": {
-            "description": "The categories a `set_category` operation may name for this calendar. The fallback for a title with no match is not included.",
+            "description": "The categories that `set_category` may use for this calendar. The category for events with no match is not included.",
             "items": {
               "$ref": "#/components/schemas/CategoryView"
             },
@@ -154,7 +154,7 @@
             "type": "array"
           },
           "key": {
-            "description": "The calendar's key. A collection request names the calendar by this key.",
+            "description": "The calendar's key, which collection requests use.",
             "examples": [
               "practices"
             ],
@@ -162,7 +162,7 @@
             "type": "string"
           },
           "notes": {
-            "description": "Whether this calendar's event descriptions are kept with their events. When true, each event in a run from this calendar has a `calendarNote`, null for an event with no description. When false, `calendarNote` is null on every event.",
+            "description": "Whether this calendar's event descriptions are kept. When true, each event has a `calendarNote`, which is null for an event with no description. When false, `calendarNote` is null for every event.",
             "examples": [
               true
             ],
@@ -170,7 +170,7 @@
             "type": "boolean"
           },
           "searchTerms": {
-            "description": "The search terms for this calendar, one League Calendar request each. A calendar with no search terms lists one empty term, `\"\"`. An empty term collects all events in the date range. In a calendar with search terms, events that do not match a search term are not collected, and are uncollected with the `search` reason.",
+            "description": "The search terms for this calendar. Each one is a separate League Calendar request. A calendar with no search terms has one empty term, `\"\"`, which collects all events in the date range. In a calendar with search terms, events that do not match a search term are uncollected, with the `search` reason.",
             "examples": [
               [
                 "officials",
@@ -197,7 +197,7 @@
         "description": "One data model category a calendar offers.\n\nA reviewer chooses from these to assign an event's opportunity.\nAn edit sends the category's key. The label is the data model's\nname for the category. Clients display the Amplify titles for\nits need IDs.",
         "properties": {
           "key": {
-            "description": "The category's key. A `set_category` operation names the category by this key.",
+            "description": "The category's key, which `set_category` uses.",
             "examples": [
               "adult_game"
             ],
@@ -213,7 +213,7 @@
             "type": "string"
           },
           "needIds": {
-            "description": "The Amplify need IDs an event in this category creates shifts for, one shift each. An event with skating and non-skating officials creates two shifts. Several categories may share a need ID.",
+            "description": "The category's Amplify need IDs. Each event creates one shift for each need ID. An event with skating and non-skating officials creates two shifts. More than one category may have the same need ID.",
             "examples": [
               [
                 "879609",
@@ -240,7 +240,7 @@
         "description": "The calendar and date range to collect. ",
         "properties": {
           "calendar": {
-            "description": "The configured calendar to read. `GET /v1/config` lists the configured calendars. A calendar that is not configured is refused, and the refusal lists the configured calendars.",
+            "description": "The configured calendar to read. `GET /v1/config` lists the configured calendars. Other calendars are refused, and the error lists the configured calendars.",
             "examples": [
               "events"
             ],
@@ -250,7 +250,7 @@
           },
           "window": {
             "$ref": "#/components/schemas/WindowRequest",
-            "description": "The days to cover."
+            "description": "The date range to collect."
           }
         },
         "required": [
@@ -264,7 +264,7 @@
         "description": "The settings the service read from its environment at startup. ",
         "properties": {
           "calendars": {
-            "description": "The calendars a run may be collected from, by key. Calendar identifiers are not published.",
+            "description": "The calendars you may collect a run from, by key. Their IDs are not included.",
             "items": {
               "$ref": "#/components/schemas/CalendarView"
             },
@@ -280,7 +280,7 @@
                 "type": "null"
               }
             ],
-            "description": "How often each credential may be tested through the service. Null where testing is not rate-limited."
+            "description": "The rate limit for each credential test, or null when there is none."
           },
           "excludedTitleTerms": {
             "description": "Filtered terms. An event whose title contains a filtered term is not collected. It is uncollected with the `excluded` reason, and may not be added to a run.",
@@ -306,10 +306,10 @@
           },
           "retention": {
             "$ref": "#/components/schemas/RetentionView",
-            "description": "How long the service retains each type of run data. Shifts sent to Amplify are retained indefinitely to prevent duplicate shifts, and have no entry."
+            "description": "How long the service retains each type of run data. Shifts sent to Amplify are not included, because they are retained indefinitely to prevent duplicate shifts."
           },
           "timezone": {
-            "description": "The IANA time zone for dates in a date range that have no UTC offset. Clients display dates in this zone.",
+            "description": "The IANA time zone for dates with no UTC offset. Clients display dates in this time zone.",
             "examples": [
               "America/Los_Angeles"
             ],
@@ -331,7 +331,7 @@
         "description": "How often each credential may be tested. ",
         "properties": {
           "attempts": {
-            "description": "Tests allowed per caller in each `windowSeconds` period.",
+            "description": "The number of tests each caller may run in `windowSeconds`.",
             "examples": [
               5
             ],
@@ -366,7 +366,7 @@
                 "type": "null"
               }
             ],
-            "description": "The token's last four characters. The token itself is not visible. Absent when no token is configured.",
+            "description": "The token's last four characters, or null when no token is configured. The full token is not visible.",
             "examples": [
               "4f2a"
             ],
@@ -381,14 +381,14 @@
                 "type": "null"
               }
             ],
-            "description": "Why the credential did not work, written for a person. Absent when it did.",
+            "description": "Why the token did not work, or null when it did.",
             "examples": [
               null
             ],
             "title": "Reason"
           },
           "working": {
-            "description": "Whether Amplify accepted a request carrying the credential this service is running on. False also covers a credential that is not configured at all, and the reason says which.",
+            "description": "Whether Amplify accepted the service's token. False if the token was refused or is not configured.",
             "examples": [
               true
             ],
@@ -407,7 +407,7 @@
         "description": "One user action, as a list of operations. ",
         "properties": {
           "operations": {
-            "description": "The operations, in order. Each sees the result of the previous operation.\n\nThe service applies the entire list or none of it. If an operation would leave an event unable to become a correct shift, the service refuses the request and writes no changes.",
+            "description": "The operations, in order. Each operation uses the result of the one before it.\n\nThe service applies all of the operations or none of them. If an operation would leave an event unable to become a correct shift, the service refuses the request and writes no changes.",
             "items": {
               "$ref": "#/components/schemas/EventOperationRequest"
             },
@@ -435,7 +435,7 @@
             "type": "array"
           },
           "log": {
-            "description": "The change log entries this request added, one per operation.",
+            "description": "The new change log entries, one for each operation.",
             "items": {
               "$ref": "#/components/schemas/LogEntryView"
             },
@@ -464,7 +464,7 @@
                 "type": "null"
               }
             ],
-            "description": "Category to set, for `set_category`.",
+            "description": "The category to set, for `set_category`.",
             "examples": [
               "adult_game"
             ],
@@ -496,7 +496,7 @@
                 "type": "null"
               }
             ],
-            "description": "How far to move both shift times, for `nudge`. Negative moves the shift earlier.",
+            "description": "The number of minutes to move both shift times, for `nudge`. A negative number moves the shift earlier.",
             "examples": [
               -15
             ],
@@ -512,7 +512,7 @@
                 "type": "null"
               }
             ],
-            "description": "The need ID of the role to set, for `set_slots`. Each role of an event has its own volunteer count.",
+            "description": "The need ID to set the volunteer count for, for `set_slots`. Each opportunity of an event has its own volunteer count.",
             "examples": [
               "879609"
             ],
@@ -537,7 +537,7 @@
                 "type": "null"
               }
             ],
-            "description": "Volunteers wanted, for `set_slots`.",
+            "description": "The volunteer count, for `set_slots`.",
             "examples": [
               4
             ],
@@ -553,7 +553,7 @@
                 "type": "null"
               }
             ],
-            "description": "Time of day to set, for `set_start` and `set_end`, as `HH:MM` in the league's own zone.",
+            "description": "The time to set, for `set_start` and `set_end`, as `HH:MM` in the league's time zone.",
             "examples": [
               "18:15"
             ],
@@ -571,12 +571,12 @@
         "description": "One opportunity an event creates a shift for, and the shift's\ntiming. Two events may create shifts for the same opportunity\nwith different offsets.",
         "properties": {
           "defaultSlots": {
-            "description": "Volunteers the category asked for, before any edit.",
+            "description": "The category's volunteer count, before any edits.",
             "title": "Defaultslots",
             "type": "integer"
           },
           "edited": {
-            "description": "Whether a person changed the volunteer count from `defaultSlots`.",
+            "description": "Whether a user changed the volunteer count from `defaultSlots`.",
             "title": "Edited",
             "type": "boolean"
           },
@@ -589,7 +589,7 @@
                 "type": "null"
               }
             ],
-            "description": "Longest shift the opportunity accepts, in minutes, or null when it sets no maximum.",
+            "description": "The maximum length of a shift in minutes, or null when the opportunity has no maximum.",
             "title": "Maxlength"
           },
           "needId": {
@@ -598,17 +598,17 @@
             "type": "string"
           },
           "offsetEnd": {
-            "description": "Minutes added to the event's end to reach the shift's.",
+            "description": "The number of minutes added to the event's end time to set the shift's end time.",
             "title": "Offsetend",
             "type": "integer"
           },
           "offsetStart": {
-            "description": "Minutes added to the event's start to reach the shift's.",
+            "description": "The number of minutes added to the event's start time to set the shift's start time.",
             "title": "Offsetstart",
             "type": "integer"
           },
           "slots": {
-            "description": "Volunteers wanted.",
+            "description": "The volunteer count.",
             "title": "Slots",
             "type": "integer"
           }
@@ -638,7 +638,7 @@
             "type": "boolean"
           },
           "calendarEnd": {
-            "description": "End time on the calendar, in the run's zone.",
+            "description": "The event's end time in the League Calendar, in the run's time zone.",
             "title": "Calendarend",
             "type": "string"
           },
@@ -651,14 +651,14 @@
                 "type": "null"
               }
             ],
-            "description": "The event's League Calendar description, as text, or null when the calendar has no notes or the event has none. HTML is converted to text. Up to 1,000 characters. An event collected before schema version 11 has no note until its run is collected again.",
+            "description": "The event's League Calendar description as text, or null when the calendar does not keep descriptions or the event has none. HTML is converted to text. The maximum length is 1,000 characters. An event collected before schema version 11 has no description until its run is collected again.",
             "examples": [
               "Doors at 6 PM, Game at 7 PM"
             ],
             "title": "Calendarnote"
           },
           "calendarStart": {
-            "description": "Start time on the calendar, in the run's zone.",
+            "description": "The event's start time in the League Calendar, in the run's time zone.",
             "title": "Calendarstart",
             "type": "string"
           },
@@ -683,11 +683,11 @@
                 "type": "null"
               }
             ],
-            "description": "The data model category the title matched, or null when the title matched no category.",
+            "description": "The data model category the title matched, or null when it matched none.",
             "title": "Category"
           },
           "date": {
-            "description": "Day of the event, as an ISO date.",
+            "description": "The event's date, as an ISO date.",
             "title": "Date",
             "type": "string"
           },
@@ -700,16 +700,16 @@
                 "type": "null"
               }
             ],
-            "description": "Identifier of an earlier event in this revision that would create the same shift, or null. The same shift means the same need ID, date, start, and end. Two events at the same time under different opportunities are two shifts.",
+            "description": "The ID of an earlier event in this revision that would create the same shift, or null. The same shift has the same need ID, date, start time, and end time. Two events at the same time with different opportunities are two shifts.",
             "title": "Duplicateof"
           },
           "edited": {
-            "description": "Whether undoing this event's changes would change it. True when its shift times differ from its calendar times plus the category's offsets, or when a person set a role's volunteer count. False when the undo would be refused, such as when the data model does not have the event's category.",
+            "description": "Whether an undo would change this event. True when its shift times differ from its League Calendar times plus the category's offsets, or when a user changed a volunteer count. False when the undo would be refused, such as when the data model does not have the event's category.",
             "title": "Edited",
             "type": "boolean"
           },
           "id": {
-            "description": "Identifier, unique within the revision.",
+            "description": "The event's ID, which is unique in the revision.",
             "title": "Id",
             "type": "string"
           },
@@ -730,7 +730,7 @@
             "description": "How the title matched its category, or null for a manually added event or a title with no match. Stored at collection."
           },
           "mayUnassign": {
-            "description": "Whether the event's opportunity may be removed. True only when the collection matched no category for the event. To create no shift for a matched event, remove it from the run.",
+            "description": "Whether you may remove the event's opportunity. True only when the event's title matched no category at collection. To create no shift for a matched event, remove it from the run.",
             "title": "Mayunassign",
             "type": "boolean"
           },
@@ -743,17 +743,17 @@
             "type": "array"
           },
           "shiftEnd": {
-            "description": "End time of the shift to create.",
+            "description": "The shift's end time.",
             "title": "Shiftend",
             "type": "string"
           },
           "shiftStart": {
-            "description": "Start time of the shift to create: the calendar start time plus the opportunity's offset.",
+            "description": "The shift's start time: the event's start time plus the opportunity's offset.",
             "title": "Shiftstart",
             "type": "string"
           },
           "title": {
-            "description": "Event title, as the calendar gave it.",
+            "description": "The event's title, exactly as it is in the League Calendar.",
             "title": "Title",
             "type": "string"
           }
@@ -780,7 +780,7 @@
         "description": "The service's status. ",
         "properties": {
           "status": {
-            "description": "Always \"ok\": a reply at all is the health report.",
+            "description": "Always \"ok\", because a response means that the service is running.",
             "examples": [
               "ok"
             ],
@@ -798,7 +798,7 @@
         "description": "A job that collects or sends a run. ",
         "properties": {
           "createdAt": {
-            "description": "When it was asked for, as an ISO-8601 UTC time.",
+            "description": "When the job was created, as an ISO 8601 UTC time.",
             "title": "Createdat",
             "type": "string"
           },
@@ -811,7 +811,7 @@
                 "type": "null"
               }
             ],
-            "description": "Why the job failed, when the reason is one a caller can act on. For an unexpected failure, the reason is in the service log.",
+            "description": "Why the job failed, when a user can correct the problem. For an unexpected failure, the reason is in the service log.",
             "title": "Detail"
           },
           "finishedAt": {
@@ -823,21 +823,21 @@
                 "type": "null"
               }
             ],
-            "description": "When it stopped, or null while it has not.",
+            "description": "When the job ended, or null if it has not ended.",
             "title": "Finishedat"
           },
           "id": {
-            "description": "Identifier the job is addressed by.",
+            "description": "The job's ID.",
             "title": "Id",
             "type": "string"
           },
           "kind": {
-            "description": "What it is doing: collect, recollect, send.",
+            "description": "The kind of job: collect, recollect, send.",
             "title": "Kind",
             "type": "string"
           },
           "runId": {
-            "description": "Run the job is working on.",
+            "description": "The ID of the job's run.",
             "title": "Runid",
             "type": "string"
           },
@@ -850,7 +850,7 @@
                 "type": "null"
               }
             ],
-            "description": "When it began, or null while it is queued.",
+            "description": "When the job started, or null while it is queued.",
             "title": "Startedat"
           },
           "status": {
@@ -873,7 +873,7 @@
         "description": "One line of a run's change log. ",
         "properties": {
           "action": {
-            "description": "The action. One of the edit operations, or `added` for an event added from the uncollected list. Clients word the action.",
+            "description": "The action: one of the edit operations, or `added` for an event added from the uncollected list. Each client has its own text for the action.",
             "examples": [
               "set_category"
             ],
@@ -889,19 +889,19 @@
                 "type": "null"
               }
             ],
-            "description": "The category key a `set_category` assigned, or null for other actions. `GET /v1/config` lists each category's label.",
+            "description": "The category key that `set_category` set, or null for other actions. `GET /v1/config` lists each category's label.",
             "examples": [
               "junior_scrimmage"
             ],
             "title": "Category"
           },
           "id": {
-            "description": "Identifier, ascending in the order entries were written.",
+            "description": "The entry's ID. Later entries have higher IDs.",
             "title": "Id",
             "type": "integer"
           },
           "loggedAt": {
-            "description": "When the change was made, as an ISO-8601 UTC time.",
+            "description": "When the change was made, as an ISO 8601 UTC time.",
             "title": "Loggedat",
             "type": "string"
           },
@@ -914,7 +914,7 @@
                 "type": "null"
               }
             ],
-            "description": "How many minutes a `nudge` moved the shifts, negative for earlier, or null for other actions.",
+            "description": "The number of minutes that `nudge` moved the shifts, or null for other actions. A negative number moved them earlier.",
             "examples": [
               -15
             ],
@@ -929,19 +929,19 @@
                 "type": "null"
               }
             ],
-            "description": "The need ID a `set_slots` applied to, or null for other actions.",
+            "description": "The need ID that `set_slots` changed, or null for other actions.",
             "examples": [
               "905196"
             ],
             "title": "Needid"
           },
           "principalId": {
-            "description": "Who made it. One value while the credential is a static token, and a real subject once an identity provider issues one, with no change to what records it.",
+            "description": "The ID of the user who made the change. All API users have the same ID.",
             "title": "Principalid",
             "type": "string"
           },
           "revision": {
-            "description": "Revision that was current when the change was made.",
+            "description": "The current revision when the change was made.",
             "title": "Revision",
             "type": "integer"
           },
@@ -954,7 +954,7 @@
                 "type": "null"
               }
             ],
-            "description": "The time a `set_start` or `set_end` set, as `HH:MM` in the league's own zone, or null for every other action.",
+            "description": "The time that `set_start` or `set_end` set, as `HH:MM` in the league's time zone, or null for other actions.",
             "examples": [
               "18:15"
             ],
@@ -969,7 +969,7 @@
                 "type": "null"
               }
             ],
-            "description": "How many volunteers a `set_slots` asked for, or null for every other action.",
+            "description": "The volunteer count that `set_slots` set, or null for other actions.",
             "examples": [
               4
             ],
@@ -984,14 +984,14 @@
                 "type": "null"
               }
             ],
-            "description": "Title of the event the action applied to, or null when it applied to more than one. Read with `subjectCount`.",
+            "description": "The title of the changed event, or null when the action changed more than one event. Use this with `subjectCount`.",
             "examples": [
               "Adult Scrimmages"
             ],
             "title": "Subject"
           },
           "subjectCount": {
-            "description": "How many events it named.",
+            "description": "The number of events the action changed.",
             "examples": [
               1
             ],
@@ -1026,7 +1026,7 @@
             "title": "Keyword"
           },
           "kind": {
-            "description": "How it matched: \"keyword\" for an alias whose words all appear in the title, or \"fuzzy\" for the fallback.",
+            "description": "How the title matched: \"keyword\" when it contains all of the words in an alias, or \"fuzzy\" when it is similar to one.",
             "title": "Kind",
             "type": "string"
           },
@@ -1039,7 +1039,7 @@
                 "type": "null"
               }
             ],
-            "description": "Similarity score from 0 to 100, or null for a keyword match.",
+            "description": "The similarity score from 0 to 100, or null for a keyword match.",
             "title": "Score"
           }
         },
@@ -1053,17 +1053,17 @@
         "description": "An Amplify opportunity a run creates shifts for, as Amplify\ndescribes it. Each event's role sets the shift's timing.",
         "properties": {
           "needId": {
-            "description": "Amplify need ID.",
+            "description": "The Amplify need ID.",
             "title": "Needid",
             "type": "string"
           },
           "title": {
-            "description": "Amplify opportunity title, as displayed.",
+            "description": "The opportunity's title in Amplify.",
             "title": "Title",
             "type": "string"
           },
           "url": {
-            "description": "Public address of the opportunity.",
+            "description": "The opportunity's public URL.",
             "title": "Url",
             "type": "string"
           }
@@ -1093,7 +1093,7 @@
                 "type": "null"
               }
             ],
-            "description": "Earliest day a shift would be created on, or null when none would be.",
+            "description": "The first date a shift would be created on, or null when there are none.",
             "title": "Firstdate"
           },
           "lastDate": {
@@ -1105,7 +1105,7 @@
                 "type": "null"
               }
             ],
-            "description": "Latest day a shift would be created on, or null when none would be. Of the shifts that would be created, not of every event under this opportunity: these are the days about to arrive in Amplify.",
+            "description": "The last date a shift would be created on, or null when there are none. Includes only the shifts that would be created.",
             "title": "Lastdate"
           },
           "needId": {
@@ -1127,7 +1127,7 @@
                 "type": "null"
               }
             ],
-            "description": "The opportunity's title, or null when the collection did not read a title for this need ID.",
+            "description": "The opportunity's title, or null when the collection did not read one.",
             "title": "Title"
           },
           "willCreate": {
@@ -1182,7 +1182,7 @@
         "description": "What sending the current revision would create, grouped by\nAmplify opportunity. Several categories may share one\nopportunity.\n\nThe service reads every opportunity from Amplify to answer. The\ntotals do not include shifts already in Amplify. A send checks\nAmplify again before it writes.",
         "properties": {
           "blockers": {
-            "description": "Every reason an event cannot be sent, in the order the events are shown.",
+            "description": "Every reason an event cannot be sent, in the order the events are displayed.",
             "items": {
               "$ref": "#/components/schemas/BlockerView"
             },
@@ -1190,7 +1190,7 @@
             "type": "array"
           },
           "rows": {
-            "description": "One row per opportunity the revision creates shifts for, by title, and by need ID when Amplify gave no title or two opportunities share one. In the order a client displays them. An opportunity with no shifts in the revision has no row. An opportunity whose shifts are all in Amplify keeps its row.",
+            "description": "One row for each opportunity with shifts in the revision, including opportunities whose shifts are all in Amplify. The rows are in order of title, and then need ID. A row with no title uses its need ID. Clients display the rows in this order.",
             "items": {
               "$ref": "#/components/schemas/PreviewRowView"
             },
@@ -1221,10 +1221,10 @@
       },
       "RecollectRequest": {
         "additionalProperties": false,
-        "description": "The number of changes collecting the run again discards. ",
+        "description": "The number of changes in the current revision. ",
         "properties": {
           "expectedChangeCount": {
-            "description": "The number of changes collecting the run again discards, as `GET /v1/runs/{run_id}/revisions` reports for the current revision. Collecting a run again discards any changes made to it since it was collected.\n\nIf the number does not match, the run is not collected again. Read the revisions again, then send the current number.",
+            "description": "The number of changes `GET /v1/runs/{run_id}/revisions` reports for the current revision. Collecting a run again adds a new revision that does not include these changes. Earlier revisions do not change, and you may revert to one.\n\nIf the number does not match, the run is not collected again. Read the revisions again, then send the current number.",
             "examples": [
               0
             ],
@@ -1251,7 +1251,7 @@
             "type": "integer"
           },
           "revisionDays": {
-            "description": "How long a run may go unchanged before its revisions are removed. The first revision and the current revision remain.",
+            "description": "How long revisions are retained after a run was last changed. The first revision and the current revision remain.",
             "examples": [
               90
             ],
@@ -1279,12 +1279,12 @@
         "description": "One numbered version of a run's events. ",
         "properties": {
           "changes": {
-            "description": "How many changes were made while this revision was current. 0 means the revision was saved with no further edits.",
+            "description": "The number of changes made while this revision was current.",
             "title": "Changes",
             "type": "integer"
           },
           "createdAt": {
-            "description": "When it was created, as an ISO-8601 UTC time.",
+            "description": "When the revision was created, as an ISO 8601 UTC time.",
             "title": "Createdat",
             "type": "string"
           },
@@ -1294,7 +1294,7 @@
             "type": "boolean"
           },
           "kind": {
-            "description": "How the revision was created: collected, recollected, continued, reverted. Clients word the kind.",
+            "description": "How the revision was created: collected, recollected, continued, reverted. Each client has its own text for the kind.",
             "examples": [
               "reverted"
             ],
@@ -1302,7 +1302,7 @@
             "type": "string"
           },
           "number": {
-            "description": "Position in the run's history, from one.",
+            "description": "The revision's number, which starts at 1.",
             "title": "Number",
             "type": "integer"
           },
@@ -1315,7 +1315,7 @@
                 "type": "null"
               }
             ],
-            "description": "The revision this one copies: the revision a revert restored, or the revision a save saved. Null for the revisions a collection creates.",
+            "description": "The revision this one copies, after a save or a revert. Null for a revision that a collection created.",
             "examples": [
               1
             ],
@@ -1341,17 +1341,17 @@
             "type": "integer"
           },
           "shifts": {
-            "description": "Shifts a send would create, counted per role. An event with skating and non-skating officials creates two shifts.",
+            "description": "Shifts a send would create, one for each opportunity of each event. An event with skating and non-skating officials creates two shifts.",
             "title": "Shifts",
             "type": "integer"
           },
           "uncollected": {
-            "description": "Events in the run's date range that are not in the run. Counted over the run, not the current revision. Editing events does not change this count.",
+            "description": "Events in the run's date range that are not in the run. This count is for the run, not the current revision. Editing events does not change it.",
             "title": "Uncollected",
             "type": "integer"
           },
           "unmatched": {
-            "description": "Events that would create no shift, and block the send. An event has no opportunity when its title matched no category, or its category has no need ID.",
+            "description": "Events that would create no shift. These events block the send. An event has no opportunity when its title matches no category, or its category has no need ID.",
             "title": "Unmatched",
             "type": "integer"
           }
@@ -1377,16 +1377,16 @@
                 "type": "null"
               }
             ],
-            "description": "Identifier of the job working on this run, or null. To follow it, read the job or its event stream.",
+            "description": "The ID of the run's active job, or null. To follow it, read the job or its event stream.",
             "title": "Activejobid"
           },
           "calendar": {
-            "description": "Which configured calendar was collected.",
+            "description": "The key of the run's calendar.",
             "title": "Calendar",
             "type": "string"
           },
           "collectedAt": {
-            "description": "When it was created, as an ISO-8601 UTC time.",
+            "description": "When the run was collected, as an ISO 8601 UTC time.",
             "title": "Collectedat",
             "type": "string"
           },
@@ -1395,7 +1395,7 @@
             "description": "The current revision's counts."
           },
           "currentRevision": {
-            "description": "Number of the revision now being edited, or 0 before the first one exists.",
+            "description": "The number of the revision being edited, or 0 when the run has no revisions.",
             "title": "Currentrevision",
             "type": "integer"
           },
@@ -1408,7 +1408,7 @@
             "type": "array"
           },
           "id": {
-            "description": "The run's identifier, created by the service.",
+            "description": "The run's ID.",
             "title": "Id",
             "type": "string"
           },
@@ -1421,11 +1421,11 @@
                 "type": "null"
               }
             ],
-            "description": "Identifier of the run's most recent job when it was interrupted, and null otherwise. A job is interrupted when the process running it stops before the job ends. You may resume it with `POST /v1/jobs/{job_id}/resume`.",
+            "description": "The ID of the run's most recent job when it was interrupted, or null. A job is interrupted when the process running it stops before the job ends. You may resume it with `POST /v1/jobs/{job_id}/resume`.",
             "title": "Interruptedjobid"
           },
           "log": {
-            "description": "Every change made to the run, oldest first.",
+            "description": "Every change made to the run, oldest to newest.",
             "items": {
               "$ref": "#/components/schemas/LogEntryView"
             },
@@ -1433,17 +1433,17 @@
             "type": "array"
           },
           "mayChange": {
-            "description": "Whether this run's events may be changed: edited, added to, sealed, or reverted. False once any of its shifts reached Amplify, partly or fully.",
+            "description": "Whether you may change the run: edit or add events, save a revision, or revert to one. False after any of its shifts were sent to Amplify.",
             "title": "Maychange",
             "type": "boolean"
           },
           "mayDelete": {
-            "description": "Whether this run may be deleted. False while the run is collecting events or sending shifts to Amplify, and after it sent shifts to Amplify.",
+            "description": "Whether you may delete the run. False while the run is collecting events or sending shifts to Amplify, and after it sent shifts to Amplify.",
             "title": "Maydelete",
             "type": "boolean"
           },
           "maySend": {
-            "description": "Whether the run's status allows a send. False while the run has an active job or is collecting events, after its collection failed, and after it was fully sent. True for a partly sent run. The preview reports events that block a send.",
+            "description": "Whether the run's status allows a send. False while the run has an active job or is collecting events, after its collection failed, and after it was fully sent. True for a partly sent run. The preview reports the events that block a send.",
             "title": "Maysend",
             "type": "boolean"
           },
@@ -1469,7 +1469,7 @@
                 "type": "null"
               }
             ],
-            "description": "When its shifts reached Amplify, or null while they have not.",
+            "description": "When a send last updated the run's status, as an ISO 8601 UTC time, or null if no send has updated it. A run may be sent with no new shifts, when Amplify already has all of them.",
             "title": "Sentat"
           },
           "status": {
@@ -1479,7 +1479,7 @@
           },
           "window": {
             "$ref": "#/components/schemas/WindowView",
-            "description": "The days the run covers."
+            "description": "The run's date range."
           }
         },
         "required": [
@@ -1513,16 +1513,16 @@
                 "type": "null"
               }
             ],
-            "description": "Identifier of the job working on this run, or null. To follow it, read the job or its event stream.",
+            "description": "The ID of the run's active job, or null. To follow it, read the job or its event stream.",
             "title": "Activejobid"
           },
           "calendar": {
-            "description": "Which configured calendar was collected.",
+            "description": "The key of the run's calendar.",
             "title": "Calendar",
             "type": "string"
           },
           "collectedAt": {
-            "description": "When it was created, as an ISO-8601 UTC time.",
+            "description": "When the run was collected, as an ISO 8601 UTC time.",
             "title": "Collectedat",
             "type": "string"
           },
@@ -1531,12 +1531,12 @@
             "description": "The current revision's counts."
           },
           "currentRevision": {
-            "description": "Number of the revision now being edited, or 0 before the first one exists.",
+            "description": "The number of the revision being edited, or 0 when the run has no revisions.",
             "title": "Currentrevision",
             "type": "integer"
           },
           "id": {
-            "description": "The run's identifier, created by the service.",
+            "description": "The run's ID.",
             "title": "Id",
             "type": "string"
           },
@@ -1549,21 +1549,21 @@
                 "type": "null"
               }
             ],
-            "description": "Identifier of the run's most recent job when it was interrupted, and null otherwise. A job is interrupted when the process running it stops before the job ends. You may resume it with `POST /v1/jobs/{job_id}/resume`.",
+            "description": "The ID of the run's most recent job when it was interrupted, or null. A job is interrupted when the process running it stops before the job ends. You may resume it with `POST /v1/jobs/{job_id}/resume`.",
             "title": "Interruptedjobid"
           },
           "mayChange": {
-            "description": "Whether this run's events may be changed: edited, added to, sealed, or reverted. False once any of its shifts reached Amplify, partly or fully.",
+            "description": "Whether you may change the run: edit or add events, save a revision, or revert to one. False after any of its shifts were sent to Amplify.",
             "title": "Maychange",
             "type": "boolean"
           },
           "mayDelete": {
-            "description": "Whether this run may be deleted. False while the run is collecting events or sending shifts to Amplify, and after it sent shifts to Amplify.",
+            "description": "Whether you may delete the run. False while the run is collecting events or sending shifts to Amplify, and after it sent shifts to Amplify.",
             "title": "Maydelete",
             "type": "boolean"
           },
           "maySend": {
-            "description": "Whether the run's status allows a send. False while the run has an active job or is collecting events, after its collection failed, and after it was fully sent. True for a partly sent run. The preview reports events that block a send.",
+            "description": "Whether the run's status allows a send. False while the run has an active job or is collecting events, after its collection failed, and after it was fully sent. True for a partly sent run. The preview reports the events that block a send.",
             "title": "Maysend",
             "type": "boolean"
           },
@@ -1581,7 +1581,7 @@
                 "type": "null"
               }
             ],
-            "description": "When its shifts reached Amplify, or null while they have not.",
+            "description": "When a send last updated the run's status, as an ISO 8601 UTC time, or null if no send has updated it. A run may be sent with no new shifts, when Amplify already has all of them.",
             "title": "Sentat"
           },
           "status": {
@@ -1591,7 +1591,7 @@
           },
           "window": {
             "$ref": "#/components/schemas/WindowView",
-            "description": "The days the run covers."
+            "description": "The run's date range."
           }
         },
         "required": [
@@ -1634,7 +1634,7 @@
         "description": "The shifts a run created under one Amplify opportunity. ",
         "properties": {
           "needId": {
-            "description": "The Amplify need ID the shifts were created under.",
+            "description": "The Amplify need ID for the shifts.",
             "title": "Needid",
             "type": "string"
           },
@@ -1670,7 +1670,7 @@
         "description": "One shift a run created in Amplify. ",
         "properties": {
           "date": {
-            "description": "Day of the shift, as an ISO date.",
+            "description": "The shift's date, as an ISO date.",
             "title": "Date",
             "type": "string"
           },
@@ -1680,22 +1680,22 @@
             "type": "integer"
           },
           "sentAt": {
-            "description": "When the shift was created in Amplify, as an ISO-8601 UTC timestamp.",
+            "description": "When the shift was created in Amplify, as an ISO 8601 UTC time.",
             "title": "Sentat",
             "type": "string"
           },
           "sentBy": {
-            "description": "Identifier of whoever sent the shift.",
+            "description": "The ID of the user who sent the shift.",
             "title": "Sentby",
             "type": "string"
           },
           "shiftEnd": {
-            "description": "End time of the shift, as sent to Amplify.",
+            "description": "The shift's end time, as sent to Amplify.",
             "title": "Shiftend",
             "type": "string"
           },
           "shiftStart": {
-            "description": "Start time of the shift, as sent to Amplify.",
+            "description": "The shift's start time, as sent to Amplify.",
             "title": "Shiftstart",
             "type": "string"
           },
@@ -1708,7 +1708,7 @@
                 "type": "null"
               }
             ],
-            "description": "Volunteer count sent with the shift, or null when it was not recorded.",
+            "description": "The volunteer count sent with the shift, or null when it was not recorded.",
             "title": "Slots"
           }
         },
@@ -1727,22 +1727,22 @@
         "description": "One shift in the revision that Amplify already has. Each skipped\nshift is listed by date and time.",
         "properties": {
           "date": {
-            "description": "Day it falls on, as an ISO date.",
+            "description": "The shift's date, as an ISO date.",
             "title": "Date",
             "type": "string"
           },
           "needId": {
-            "description": "Opportunity the shift would have been created under.",
+            "description": "The Amplify need ID for the shift.",
             "title": "Needid",
             "type": "string"
           },
           "shiftEnd": {
-            "description": "Time of day it ends.",
+            "description": "The shift's end time.",
             "title": "Shiftend",
             "type": "string"
           },
           "shiftStart": {
-            "description": "Time of day it starts.",
+            "description": "The shift's start time.",
             "title": "Shiftstart",
             "type": "string"
           }
@@ -1760,7 +1760,7 @@
         "description": "One event in the run's date range that is not in the run. ",
         "properties": {
           "addable": {
-            "description": "Whether this event may be added to the run. True for an event with the `search` reason until it is added.\n\nAn added event stays in this list, and is not addable. Reverting to revision 1 removes added events, and they become addable again.\n\nNo event is addable on a run that sent shifts to Amplify.",
+            "description": "Whether you may add this event to the run. True for an event with the `search` reason until it is added.\n\nAn added event remains in this list, but you may not add it again. Reverting to revision 1 removes added events, and you may then add them again.\n\nYou may not add events to a run that sent shifts to Amplify.",
             "title": "Addable",
             "type": "boolean"
           },
@@ -1773,7 +1773,7 @@
                 "type": "null"
               }
             ],
-            "description": "End time on the calendar, or null for an all-day event.",
+            "description": "The event's end time in the League Calendar, or null for an all-day event.",
             "title": "Calendarend"
           },
           "calendarNote": {
@@ -1785,7 +1785,7 @@
                 "type": "null"
               }
             ],
-            "description": "The event's League Calendar description, as text, or null when the calendar has no notes or the event has none. An event added to the run keeps this note.",
+            "description": "The event's League Calendar description as text, or null when the calendar does not keep descriptions or the event has none. The event keeps this description when it is added to the run.",
             "examples": [
               "Doors at 6 PM, Game at 7 PM"
             ],
@@ -1800,7 +1800,7 @@
                 "type": "null"
               }
             ],
-            "description": "Start time on the calendar, or null for an all-day event.",
+            "description": "The event's start time in the League Calendar, or null for an all-day event.",
             "title": "Calendarstart"
           },
           "date": {
@@ -1812,11 +1812,11 @@
                 "type": "null"
               }
             ],
-            "description": "Day of the event as an ISO date, in the run's own zone, or null when the calendar gave a value that could not be read as one.",
+            "description": "The event's date as an ISO date, in the run's time zone, or null when the League Calendar's value is not a valid date.",
             "title": "Date"
           },
           "id": {
-            "description": "The event's League Calendar identifier. An event added to the run keeps this identifier.",
+            "description": "The event's League Calendar ID. The event keeps this ID when it is added to the run.",
             "title": "Id",
             "type": "string"
           },
@@ -1829,7 +1829,7 @@
                 "type": "null"
               }
             ],
-            "description": "Event title, or null when it has none.",
+            "description": "The event's title, or null when it has none.",
             "title": "Title"
           }
         },
@@ -1844,7 +1844,7 @@
         "description": "The uncollected events in a run's date range, grouped by reason. ",
         "properties": {
           "events": {
-            "description": "The events left out for this reason, earliest first.",
+            "description": "The events with this reason, earliest first.",
             "items": {
               "$ref": "#/components/schemas/UncollectedEventView"
             },
@@ -1894,7 +1894,7 @@
             "title": "Runid"
           },
           "title": {
-            "description": "The title, exactly as the calendar gave it.",
+            "description": "The title, exactly as it is in the League Calendar.",
             "examples": [
               "Jet City vs Cherry City"
             ],
@@ -1915,7 +1915,7 @@
         "description": "A title the data model did not match, and how often it was seen. ",
         "properties": {
           "calendar": {
-            "description": "Which configured calendar it was seen in.",
+            "description": "The key of the calendar that has this title.",
             "examples": [
               "events"
             ],
@@ -1923,7 +1923,7 @@
             "type": "string"
           },
           "firstSeen": {
-            "description": "When the earliest sighting was recorded, UTC.",
+            "description": "When the title was first seen, as an ISO 8601 UTC time.",
             "examples": [
               "2026-08-01T17:04:11Z"
             ],
@@ -1931,7 +1931,7 @@
             "type": "string"
           },
           "lastSeen": {
-            "description": "When the most recent one was, UTC.",
+            "description": "When the title was last seen, as an ISO 8601 UTC time.",
             "examples": [
               "2026-09-01T16:58:02Z"
             ],
@@ -1939,7 +1939,7 @@
             "type": "string"
           },
           "timesSeen": {
-            "description": "The number of runs the title appeared in, plus manually recorded sightings. A run counts each title once, no matter how many events have the title or how many times the run is re-collected.",
+            "description": "The number of runs the title appeared in, plus manually recorded sightings. A run counts each title once, no matter how many events have the title or how many times the run is collected again.",
             "examples": [
               3
             ],
@@ -1947,7 +1947,7 @@
             "type": "integer"
           },
           "title": {
-            "description": "The title, as the calendar gave it.",
+            "description": "The title, exactly as it is in the League Calendar.",
             "examples": [
               "Jet City vs Cherry City"
             ],
@@ -1969,7 +1969,7 @@
         "description": "The running version of the application. ",
         "properties": {
           "version": {
-            "description": "The star-pass release this service is running.",
+            "description": "The service's `star-pass` version.",
             "examples": [
               "2.3.0"
             ],
@@ -1988,7 +1988,7 @@
         "description": "The days a collection covers. The service reads the dates in its\nown time zone.",
         "properties": {
           "end": {
-            "description": "Day after the last day to cover, as an ISO date. A one-day date range is two consecutive dates. The date range has no length limit.",
+            "description": "The day after the last day of the date range, as an ISO date. A one-day date range is two consecutive dates. The date range has no length limit.",
             "examples": [
               "2026-10-01"
             ],
@@ -1997,7 +1997,7 @@
             "type": "string"
           },
           "start": {
-            "description": "First day to cover, as an ISO date. Read in the server's time zone.",
+            "description": "The first day of the date range, as an ISO date, in the service's time zone.",
             "examples": [
               "2026-09-01"
             ],
@@ -2017,22 +2017,22 @@
         "description": "A run's date range and time zone. ",
         "properties": {
           "end": {
-            "description": "Day after the last day the run covers, as an ISO date. A one-day run has two consecutive dates. The service stores, sends, and compares this value. `lastDay` gives the same date range by its last day.",
+            "description": "The day after the last day of the date range, as an ISO date. A one-day date range is two consecutive dates. The service stores, sends, and compares this value. `lastDay` is the last day in the same date range.",
             "title": "End",
             "type": "string"
           },
           "lastDay": {
-            "description": "Last day the run covers, as an ISO date: the day before `end`. Clients display this value.",
+            "description": "The last day of the date range, as an ISO date: the day before `end`. Clients display this value.",
             "title": "Lastday",
             "type": "string"
           },
           "start": {
-            "description": "First day the run covers, as an ISO date.",
+            "description": "The first day of the date range, as an ISO date.",
             "title": "Start",
             "type": "string"
           },
           "timezone": {
-            "description": "The time zone of the two dates. It is the zone the calendar is read in, and the zone the configuration reports. Clients display the dates in this zone.",
+            "description": "The time zone of the two dates, which is the configured time zone. Clients display the dates in this time zone.",
             "title": "Timezone",
             "type": "string"
           }
@@ -2056,8 +2056,8 @@
     }
   },
   "info": {
-    "description": "The remote surface over the star-pass core. Everything the web interface can do is reachable here, and the command line client can do anything the web interface can.",
-    "summary": "Bulk volunteer shift operations for the Rose City Rollers.",
+    "description": "The API for `star-pass`. The web UI uses this API, and the command line interface can use it.",
+    "summary": "Collect, review, preview, and send Amplify volunteer shifts.",
     "title": "star-pass",
     "version": "2.3.0"
   },
@@ -2065,7 +2065,7 @@
   "paths": {
     "/v1/config": {
       "get": {
-        "description": "The settings collections use, as the service read them at startup. To change a setting or a credential, edit its value in your `.env` file and restart `star-pass`.\n\nLists the calendars a collection request may name.",
+        "description": "The settings for collecting runs, which the service read at startup. To change a setting or a credential, edit its value in your `.env` file and restart `star-pass`.\n\nIncludes the calendars you may collect a run from.",
         "operationId": "get_config",
         "responses": {
           "200": {
@@ -2092,7 +2092,7 @@
             ]
           }
         ],
-        "summary": "Report what the service was configured with",
+        "summary": "Show the service's configuration",
         "tags": [
           "service"
         ]
@@ -2100,7 +2100,7 @@
     },
     "/v1/credentials/calendar/test": {
       "post": {
-        "description": "Reads one event from each configured calendar, and indicates whether or not each read was successful. The key's last four characters are visible in the response. To change the key, edit its value in your `.env` file and restart `star-pass`.\n\nEach calendar produces its own result because Google's API may successfully authenticate a key and determine the key is not authorized for a calendar. A refused key is a result, not an error.\n\nThe API rate limits this test per caller, separately from the Amplify test. A request over the limit receives a `429` with a `Retry-After` header, and does not reach Google.\n\nStores no data and takes no idempotency key.",
+        "description": "Reads one event from each configured calendar, and indicates whether or not each read was successful. The key's last four characters are visible in the response. To change the key, edit its value in your `.env` file and restart `star-pass`.\n\nEach calendar produces its own result because Google's API may successfully authenticate a key and determine the key is not authorized for a calendar. A refused key is a result, not an application error.\n\nThe API rate limits this test for each caller, separately from the Amplify test. A request over the limit receives a `429` response with a `Retry-After` header, and is not sent to Google.\n\nThis request stores no data and does not use an idempotency key.",
         "operationId": "test_calendar_credential",
         "responses": {
           "200": {
@@ -2127,7 +2127,7 @@
             ]
           }
         ],
-        "summary": "Test the League Calendar key this service is running on",
+        "summary": "Test the service's League Calendar key",
         "tags": [
           "service"
         ]
@@ -2135,7 +2135,7 @@
     },
     "/v1/credentials/test": {
       "post": {
-        "description": "Sends one read request to Amplify, and indicates whether or not Amplify accepted the token. The token's last four characters are visible in the response. To change the token, edit its value in your `.env` file and restart `star-pass`.\n\nA refused token is a result, not an application error.\n\nThe API rate limits this test per caller. A request over the limit receives a `429` with a `Retry-After` header, and does not reach Amplify.\n\nStores no data and takes no idempotency key.",
+        "description": "Sends one read request to Amplify, and indicates whether or not Amplify accepted the token. The token's last four characters are visible in the response. To change the token, edit its value in your `.env` file and restart `star-pass`.\n\nA refused token is a result, not an application error.\n\nThe API rate limits this test for each caller. A request over the limit receives a `429` response with a `Retry-After` header, and is not sent to Amplify.\n\nThis request stores no data and does not use an idempotency key.",
         "operationId": "test_credential",
         "responses": {
           "200": {
@@ -2162,7 +2162,7 @@
             ]
           }
         ],
-        "summary": "Test the Amplify credential this service is running on",
+        "summary": "Test the service's Amplify token",
         "tags": [
           "service"
         ]
@@ -2170,7 +2170,7 @@
     },
     "/v1/health": {
       "get": {
-        "description": "Answers without authentication, for a container runtime or a proxy deciding whether to route to this process. It reports that the process is serving and does not check the database or any upstream service.",
+        "description": "Does not require authentication, so that a container or a proxy can use it. Does not check the database, Amplify, or the League Calendar.",
         "operationId": "get_health",
         "responses": {
           "200": {
@@ -2190,7 +2190,7 @@
             "description": "A problem document (RFC 9457)."
           }
         },
-        "summary": "Report that the service is serving",
+        "summary": "Check that the service is running",
         "tags": [
           "service"
         ]
@@ -2198,16 +2198,16 @@
     },
     "/v1/jobs/{job_id}": {
       "get": {
-        "description": "Answers for a job whether it is queued, running or over. A caller watching one polls this, or reads the event stream for the same job to be told as it happens.",
+        "description": "Returns a queued, running, or finished job. To follow a job, read it again or use its event stream.",
         "operationId": "get_job",
         "parameters": [
           {
-            "description": "Identifier the job was created with.",
+            "description": "The job's ID.",
             "in": "path",
             "name": "job_id",
             "required": true,
             "schema": {
-              "description": "Identifier the job was created with.",
+              "description": "The job's ID.",
               "title": "Job Id",
               "type": "string"
             }
@@ -2238,7 +2238,7 @@
             ]
           }
         ],
-        "summary": "Report where a job has got to",
+        "summary": "Show a job's progress",
         "tags": [
           "jobs"
         ]
@@ -2246,16 +2246,16 @@
     },
     "/v1/jobs/{job_id}/events": {
       "get": {
-        "description": "A server-sent event stream. Each frame is named for what the job reported, and contains that report. The stream ends with a `job_finished` frame.\n\nTo reconnect, send the identifier of the last frame received in `Last-Event-ID`. The stream continues after that frame. A browser sends this header automatically.",
+        "description": "Returns a server-sent event stream. Each event has a name and data. The stream ends with a `job_finished` event.\n\nTo reconnect, send the ID of the last event you received in `Last-Event-ID`. The stream continues after that event. A browser sends this header automatically.",
         "operationId": "stream_job_events",
         "parameters": [
           {
-            "description": "Identifier the job was created with.",
+            "description": "The job's ID.",
             "in": "path",
             "name": "job_id",
             "required": true,
             "schema": {
-              "description": "Identifier the job was created with.",
+              "description": "The job's ID.",
               "title": "Job Id",
               "type": "string"
             }
@@ -2266,7 +2266,7 @@
             "content": {
               "text/event-stream": {}
             },
-            "description": "The job's events, as they happen."
+            "description": "The job's events, in order."
           },
           "default": {
             "content": {
@@ -2282,7 +2282,7 @@
             ]
           }
         ],
-        "summary": "Follow what a job reports, as it reports it",
+        "summary": "Follow a job's progress",
         "tags": [
           "jobs"
         ]
@@ -2290,16 +2290,16 @@
     },
     "/v1/jobs/{job_id}/resume": {
       "post": {
-        "description": "Runs an interrupted job again. A job is interrupted when the process running it stops before the job ends. When the service starts, it marks any queued or running job as interrupted.\n\nYou may only resume an interrupted job, and only while no other job is working on the same run.\n\nA resumed send creates only the shifts Amplify does not have. The job keeps its identifier. Its start time, end time, and failure reason are cleared.",
+        "description": "Runs an interrupted job again. A job is interrupted when the process running it stops before the job ends. When the service starts, it marks its queued and running jobs as interrupted.\n\nYou may only resume an interrupted job, and only while its run has no active job.\n\nA resumed send creates only the shifts Amplify does not have. The job keeps its ID. Its start time, end time, and failure reason are cleared.",
         "operationId": "resume_job",
         "parameters": [
           {
-            "description": "Identifier of the job to run again.",
+            "description": "The job's ID.",
             "in": "path",
             "name": "job_id",
             "required": true,
             "schema": {
-              "description": "Identifier of the job to run again.",
+              "description": "The job's ID.",
               "title": "Job Id",
               "type": "string"
             }
@@ -2330,7 +2330,7 @@
             ]
           }
         ],
-        "summary": "Run an interrupted job again",
+        "summary": "Resume an interrupted job",
         "tags": [
           "jobs"
         ]
@@ -2338,7 +2338,7 @@
     },
     "/v1/runs": {
       "get": {
-        "description": "All runs, newest to oldest, including runs being collected. Each run includes its current revision's counts and the job working on it, if any.",
+        "description": "All runs, newest to oldest, including runs that are collecting events. Each run includes the counts for its current revision and its active job, if any.",
         "operationId": "list_runs",
         "responses": {
           "200": {
@@ -2369,13 +2369,13 @@
             ]
           }
         ],
-        "summary": "List the runs, newest first",
+        "summary": "List all runs",
         "tags": [
           "runs"
         ]
       },
       "post": {
-        "description": "Collects a calendar's events in a date range into a new run, ready to review.\n\nAnswers when the run is created, with the job that collects the events. To follow its progress, read the job or its event stream. The run appears in the run list immediately.\n\nThe date range is a first day and the day after the last day, in the service's time zone, with no length limit. An event with no opportunity is collected, and blocks the send.",
+        "description": "Collects a calendar's events in a date range into a new run.\n\nReturns the collection job after the run is created. To follow its progress, read the job or its event stream. The run is in the run list immediately.\n\nThe date range has a first day and the day after its last day, in the service's time zone. It has no length limit. Events with no opportunity are collected, and block the send.",
         "operationId": "collect_run",
         "requestBody": {
           "content": {
@@ -2412,7 +2412,7 @@
             ]
           }
         ],
-        "summary": "Collect a calendar's events within a date range into a new run",
+        "summary": "Collect a new run",
         "tags": [
           "runs"
         ]
@@ -2424,12 +2424,12 @@
         "operationId": "delete_run",
         "parameters": [
           {
-            "description": "Identifier the run was created with.",
+            "description": "The run's ID.",
             "in": "path",
             "name": "run_id",
             "required": true,
             "schema": {
-              "description": "Identifier the run was created with.",
+              "description": "The run's ID.",
               "title": "Run Id",
               "type": "string"
             }
@@ -2453,22 +2453,22 @@
             ]
           }
         ],
-        "summary": "Delete a run that has not sent shifts",
+        "summary": "Delete a run",
         "tags": [
           "runs"
         ]
       },
       "get": {
-        "description": "The run, the events of its current revision, the Amplify opportunities labelling them, and the log of everything done to it. Read together because a screen showing one shows all of them, and separate reads could disagree.\n\nEach event carries what its stored row does not say: how long the shift is, the maximum that shortened it, whether an earlier event would create the same shift, and whether it blocks the send.",
+        "description": "Returns the run, the events in its current revision, its Amplify opportunities, and its change log.\n\nEach event also includes its shift's length, the maximum length that shortened the shift, whether an earlier event would create the same shift, and whether the event blocks the send.",
         "operationId": "get_run",
         "parameters": [
           {
-            "description": "Identifier the run was created with.",
+            "description": "The run's ID.",
             "in": "path",
             "name": "run_id",
             "required": true,
             "schema": {
-              "description": "Identifier the run was created with.",
+              "description": "The run's ID.",
               "title": "Run Id",
               "type": "string"
             }
@@ -2499,7 +2499,7 @@
             ]
           }
         ],
-        "summary": "Read one run in full",
+        "summary": "Show a run",
         "tags": [
           "runs"
         ]
@@ -2507,27 +2507,27 @@
     },
     "/v1/runs/{run_id}/events": {
       "patch": {
-        "description": "One user action, as a list of operations: set the category, set a shift start or end, set a role's volunteer count, nudge, reset volunteer counts, remove events, or undo an event's changes.\n\nAn action over several rows is one request, one change log entry, and one revision change. The operations apply in order, and each sees the result of the previous operation.\n\n**The service applies the entire request or none of it.** If an operation would leave an event unable to become a correct shift, the service refuses the request and writes no changes.\n\n`set_start` and `set_end` set the **shift** times sent to Amplify. `undo` restores an event's collected opportunity, shift times, and volunteer count.\n\n**Refused for a run that sent shifts to Amplify**, partly or fully. Start a new run to collect events instead.\n\nRequires an `Idempotency-Key` header. A retry with the same key receives the first answer. A key sent with different operations is refused.",
+        "description": "Applies one user action as a list of operations. An operation may set a category, a shift start or end time, or a volunteer count. It may also move shift times, reset volunteer counts, remove an opportunity, remove events, or undo an event's changes.\n\nAn action on more than one event is one request. Each operation is one change log entry. The operations apply in order, and each operation uses the result of the one before it.\n\n**The service applies all of the operations or none of them.** If an operation would leave an event unable to become a correct shift, the service refuses the request and writes no changes.\n\n`set_start` and `set_end` set the **shift** times sent to Amplify. `undo` restores an event's collected opportunity, shift times, and volunteer count.\n\n**You may not edit a run that sent shifts to Amplify**, partly or fully. Start a new run instead.\n\nRequires an `Idempotency-Key` header. A retry with the same key and operations receives the original response. A request with the same key and different operations is refused.",
         "operationId": "edit_events",
         "parameters": [
           {
-            "description": "Identifier the run was created with.",
+            "description": "The run's ID.",
             "in": "path",
             "name": "run_id",
             "required": true,
             "schema": {
-              "description": "Identifier the run was created with.",
+              "description": "The run's ID.",
               "title": "Run Id",
               "type": "string"
             }
           },
           {
-            "description": "A value of the caller's choosing, unique to this action. Repeat it when retrying a request whose answer was lost; choose a new one for a new action.",
+            "description": "A unique value for this action. To retry the action, use the same value. For a new action, use a new value.",
             "in": "header",
             "name": "Idempotency-Key",
             "required": true,
             "schema": {
-              "description": "A value of the caller's choosing, unique to this action. Repeat it when retrying a request whose answer was lost; choose a new one for a new action.",
+              "description": "A unique value for this action. To retry the action, use the same value. For a new action, use a new value.",
               "minLength": 1,
               "title": "Idempotency-Key",
               "type": "string"
@@ -2569,22 +2569,22 @@
             ]
           }
         ],
-        "summary": "Edit the events in this run's current revision",
+        "summary": "Edit events in a run's current revision",
         "tags": [
           "runs"
         ]
       },
       "post": {
-        "description": "Adds an uncollected event to the run's current revision, by its identifier in the run's uncollected list.\n\n**Only an event with the `search` reason may be added**: an event no search term returned. Events excluded by title, all-day events, and untitled events are refused. An event already in the revision is also refused, so a repeated request does not add a duplicate row. A run that sent shifts to Amplify, partly or fully, is refused.\n\nThe added event is matched and timed the same way a collected event is, and is marked as manually added. Reverting to revision 1 removes the event and returns it to the uncollected list.\n\nIf the event has an Amplify opportunity the run has not read, the service reads its title from Amplify.\n\nAnswers with the current revision.",
+        "description": "Adds an uncollected event to the run's current revision, by its ID in the run's uncollected list.\n\n**You may only add an event with the `search` reason**, which means it did not match a search term. You may not add events excluded by title, all-day events, or untitled events. You also may not add an event that is already in the revision, or add an event to a run that sent shifts to Amplify, partly or fully.\n\nThe event gets its category and shift times in the same way as a collected event, and is marked as manually added. Reverting to revision 1 removes the event, and you may then add it again.\n\nIf the run does not have the title of the event's Amplify opportunity, the service reads it from Amplify.\n\nReturns the current revision.",
         "operationId": "add_event",
         "parameters": [
           {
-            "description": "Identifier the run was created with.",
+            "description": "The run's ID.",
             "in": "path",
             "name": "run_id",
             "required": true,
             "schema": {
-              "description": "Identifier the run was created with.",
+              "description": "The run's ID.",
               "title": "Run Id",
               "type": "string"
             }
@@ -2625,7 +2625,7 @@
             ]
           }
         ],
-        "summary": "Pull an event the search missed into this run",
+        "summary": "Add an uncollected event to a run",
         "tags": [
           "runs"
         ]
@@ -2633,16 +2633,16 @@
     },
     "/v1/runs/{run_id}/preview": {
       "get": {
-        "description": "Shifts a send would create in Amplify for each opportunity, the shifts already in Amplify, and the reasons any events may not be sent to Amplify. Several categories may share one opportunity.\n\nShifts are counted by need ID, date, start, and end. Two events that would create the same shift count once.\n\nAn event that cannot become a shift blocks the entire send. A blocking event is listed once for each reason.\n\nThe service reads every opportunity from Amplify to answer. A send checks Amplify again before it writes.",
+        "description": "Shifts a send would create in Amplify for each opportunity, the shifts already in Amplify, and the reasons any events cannot be sent to Amplify. More than one category may have the same opportunity.\n\nShifts are counted by need ID, date, start time, and end time. Two events that would create the same shift count once.\n\nAn event that cannot become a shift blocks the entire send. A blocking event is listed once for each reason.\n\nThe service reads every opportunity from Amplify. A send checks Amplify again before it creates any shifts.",
         "operationId": "get_preview",
         "parameters": [
           {
-            "description": "Identifier the run was created with.",
+            "description": "The run's ID.",
             "in": "path",
             "name": "run_id",
             "required": true,
             "schema": {
-              "description": "Identifier the run was created with.",
+              "description": "The run's ID.",
               "title": "Run Id",
               "type": "string"
             }
@@ -2673,7 +2673,7 @@
             ]
           }
         ],
-        "summary": "Report what sending this run would create",
+        "summary": "Preview a send",
         "tags": [
           "runs"
         ]
@@ -2681,16 +2681,16 @@
     },
     "/v1/runs/{run_id}/recollect": {
       "post": {
-        "description": "Replaces the run's events with the current League Calendar events, from the same calendar and date range. The run keeps its identifier and date range. A new revision contains the new events, and earlier revisions remain readable.\n\n**Collecting a run again discards any changes made to it since it was collected.** Set `expectedChangeCount` to the number of changes `GET /v1/runs/{run_id}/revisions` reports for the current revision. If the number does not match, the run is not collected again.\n\nYou may not collect a run again while another job is working on it, or after it sent shifts to Amplify.",
+        "description": "Adds a revision with the current League Calendar events, from the same calendar and date range. The run keeps its ID and date range.\n\n**The new revision does not include any changes made to the run.** Earlier revisions do not change, and you may revert to one. Set `expectedChangeCount` to the number of changes `GET /v1/runs/{run_id}/revisions` reports for the current revision. If the number does not match, the run is not collected again.\n\nYou may not collect a run again while it has an active job, or after it sent shifts to Amplify.",
         "operationId": "recollect_run",
         "parameters": [
           {
-            "description": "Identifier the run was created with.",
+            "description": "The run's ID.",
             "in": "path",
             "name": "run_id",
             "required": true,
             "schema": {
-              "description": "Identifier the run was created with.",
+              "description": "The run's ID.",
               "title": "Run Id",
               "type": "string"
             }
@@ -2731,7 +2731,7 @@
             ]
           }
         ],
-        "summary": "Collect a run's events again",
+        "summary": "Collect a run again",
         "tags": [
           "runs"
         ]
@@ -2739,16 +2739,16 @@
     },
     "/v1/runs/{run_id}/revisions": {
       "get": {
-        "description": "Every revision of the run, oldest to newest. Only the current revision changes. Editing and reverting add a new revision, and do not change earlier revisions.\n\nEach revision includes the number of changes made while it was current.",
+        "description": "All of the run's revisions, oldest to newest, with the number of changes made while each revision was current.\n\nYou may only edit the current revision. Saving a revision, reverting to one, or collecting a run again adds a new revision.",
         "operationId": "list_revisions",
         "parameters": [
           {
-            "description": "Identifier the run was created with.",
+            "description": "The run's ID.",
             "in": "path",
             "name": "run_id",
             "required": true,
             "schema": {
-              "description": "Identifier the run was created with.",
+              "description": "The run's ID.",
               "title": "Run Id",
               "type": "string"
             }
@@ -2783,33 +2783,33 @@
             ]
           }
         ],
-        "summary": "List a run's revisions, oldest first",
+        "summary": "List a run's revisions",
         "tags": [
           "runs"
         ]
       },
       "post": {
-        "description": "Saves the run's current events as a numbered revision, and continues editing in a new revision that copies it. The saved revision does not change, and you may revert to it later.\n\nRefused for a run with no collected events, and for a run that sent shifts to Amplify.\n\nRequires an `Idempotency-Key` header. A retry with the same key receives the first answer. A key already used on this run is treated as a retry.",
+        "description": "Saves the current revision, and adds a new revision that copies it. You may edit the new revision. The saved revision does not change, and you may revert to it later.\n\nYou may not save a revision of a run with no collected events, or of a run that sent shifts to Amplify.\n\nRequires an `Idempotency-Key` header. A request with a key that this run has already used is a retry, and receives the original response.",
         "operationId": "seal_revision",
         "parameters": [
           {
-            "description": "Identifier the run was created with.",
+            "description": "The run's ID.",
             "in": "path",
             "name": "run_id",
             "required": true,
             "schema": {
-              "description": "Identifier the run was created with.",
+              "description": "The run's ID.",
               "title": "Run Id",
               "type": "string"
             }
           },
           {
-            "description": "A value of the caller's choosing, unique to this action. Repeat it when retrying a request whose answer was lost; choose a new one to seal again.",
+            "description": "A unique value for this save. To retry the save, use the same value. For a new save, use a new value.",
             "in": "header",
             "name": "Idempotency-Key",
             "required": true,
             "schema": {
-              "description": "A value of the caller's choosing, unique to this action. Repeat it when retrying a request whose answer was lost; choose a new one to seal again.",
+              "description": "A unique value for this save. To retry the save, use the same value. For a new save, use a new value.",
               "minLength": 1,
               "title": "Idempotency-Key",
               "type": "string"
@@ -2841,7 +2841,7 @@
             ]
           }
         ],
-        "summary": "Seal the revision being worked in and open the next",
+        "summary": "Save the current revision",
         "tags": [
           "runs"
         ]
@@ -2849,39 +2849,39 @@
     },
     "/v1/runs/{run_id}/revisions/{number}/revert": {
       "post": {
-        "description": "Restores the events of an earlier revision by adding a new revision that copies it. Editing continues in the new revision.\n\nReverting does not change any other revision. To undo a revert, revert to the revision that was current before it.\n\nReverting to revision 1 removes manually added events and returns them to the run's uncollected list.\n\nRefused for a run that sent shifts to Amplify.\n\nAnswers with the full run.\n\nRequires an `Idempotency-Key` header. A retry with the same key receives the first answer. A key sent with a different revision number is refused.",
+        "description": "Adds a new revision that copies an earlier one. You may edit the new revision.\n\nReverting does not change any other revision. To undo a revert, revert to the revision that was current before it.\n\nReverting to revision 1 removes manually added events, and you may then add them again.\n\nYou may not revert a run that sent shifts to Amplify.\n\nReturns the full run.\n\nRequires an `Idempotency-Key` header. A retry with the same key and revision number receives the original response. A request with the same key and a different revision number is refused.",
         "operationId": "revert_revision",
         "parameters": [
           {
-            "description": "Identifier the run was created with.",
+            "description": "The run's ID.",
             "in": "path",
             "name": "run_id",
             "required": true,
             "schema": {
-              "description": "Identifier the run was created with.",
+              "description": "The run's ID.",
               "title": "Run Id",
               "type": "string"
             }
           },
           {
-            "description": "Revision to go back to the contents of, as the revision list reports it.",
+            "description": "The number of the revision to copy.",
             "in": "path",
             "name": "number",
             "required": true,
             "schema": {
-              "description": "Revision to go back to the contents of, as the revision list reports it.",
+              "description": "The number of the revision to copy.",
               "minimum": 1,
               "title": "Number",
               "type": "integer"
             }
           },
           {
-            "description": "A value of the caller's choosing, unique to this action. Repeat it when retrying a request whose answer was lost; choose a new one to revert again.",
+            "description": "A unique value for this revert. To retry the revert, use the same value. For a new revert, use a new value.",
             "in": "header",
             "name": "Idempotency-Key",
             "required": true,
             "schema": {
-              "description": "A value of the caller's choosing, unique to this action. Repeat it when retrying a request whose answer was lost; choose a new one to revert again.",
+              "description": "A unique value for this revert. To retry the revert, use the same value. For a new revert, use a new value.",
               "minLength": 1,
               "title": "Idempotency-Key",
               "type": "string"
@@ -2913,7 +2913,7 @@
             ]
           }
         ],
-        "summary": "Take the run back to what an earlier revision held",
+        "summary": "Revert to an earlier revision",
         "tags": [
           "runs"
         ]
@@ -2921,27 +2921,27 @@
     },
     "/v1/runs/{run_id}/send": {
       "post": {
-        "description": "Creates every shift in the run's current revision that Amplify does not have. **Sending creates shifts in Amplify, and it may not be undone.**\n\nSet `expectedShiftCount` to the preview's `totals.willCreate`. If there are changes to the run or Amplify shifts after the preview, the send is refused. Read the preview again to see the current number of shifts.\n\nRequires an `Idempotency-Key` header. A retry with the same key receives the first answer. A key sent with a different `expectedShiftCount` is refused.\n\nBefore writing to each opportunity, the service reads the opportunity from Amplify and skips the shifts it already has. The service sends one request per opportunity. If a request's answer does not arrive, the run is `partly_sent`, and sending again creates only the missing shifts.\n\nAnswers when the job is created.\n\nYou may not send a run while another job is working on it, while it is being collected, or while any event in it is blocking.",
+        "description": "Creates each shift in the run's current revision that Amplify does not have. **Sending creates shifts in Amplify, and it may not be undone.**\n\nSet `expectedShiftCount` to `totals.willCreate` from the preview. If there are changes to the run or Amplify shifts after the preview, the send is refused. Read the preview again to see the current number of shifts.\n\nRequires an `Idempotency-Key` header. A retry with the same key and `expectedShiftCount` receives the original response. A request with the same key and a different `expectedShiftCount` is refused.\n\nBefore it creates shifts for each opportunity, the service reads the opportunity from Amplify and skips the shifts it already has. The service sends one request for each opportunity. If a send stops after it creates some shifts, the run is `partly_sent`. Sending it again creates only the missing shifts.\n\nReturns the send job after it is created.\n\nYou may not send a run while it has an active job or is collecting events, after its collection failed, or after it was fully sent. You also may not send a run while any of its events block the send.",
         "operationId": "send_run",
         "parameters": [
           {
-            "description": "Identifier the run was created with.",
+            "description": "The run's ID.",
             "in": "path",
             "name": "run_id",
             "required": true,
             "schema": {
-              "description": "Identifier the run was created with.",
+              "description": "The run's ID.",
               "title": "Run Id",
               "type": "string"
             }
           },
           {
-            "description": "A value of the caller's choosing, unique to this attempt to send this run. Repeat it when retrying a request whose answer was lost; choose a new one when asking for something different.",
+            "description": "A unique value for this send. To retry the send, use the same value. For a new send, use a new value.",
             "in": "header",
             "name": "Idempotency-Key",
             "required": true,
             "schema": {
-              "description": "A value of the caller's choosing, unique to this attempt to send this run. Repeat it when retrying a request whose answer was lost; choose a new one when asking for something different.",
+              "description": "A unique value for this send. To retry the send, use the same value. For a new send, use a new value.",
               "minLength": 1,
               "title": "Idempotency-Key",
               "type": "string"
@@ -2983,7 +2983,7 @@
             ]
           }
         ],
-        "summary": "Create this run's shifts in Amplify",
+        "summary": "Send a run's shifts to Amplify",
         "tags": [
           "runs"
         ]
@@ -2991,16 +2991,16 @@
     },
     "/v1/runs/{run_id}/sent": {
       "get": {
-        "description": "The shifts this run's sends created in Amplify, grouped by opportunity, earliest first within each. This is the record of the shifts sent, not the run's current events. Shifts already in Amplify before the send are not listed.\n\nA run that has sent nothing answers with an empty list. `slots` is null when the volunteer count was not recorded.",
+        "description": "The shifts this run created in Amplify, grouped by opportunity. The shifts for each opportunity are in order, earliest first. Shifts that were already in Amplify are not included. Editing the run does not change this list.\n\nThe list is empty when the run has not created any shifts. `slots` is null when the volunteer count was not recorded.",
         "operationId": "list_sent",
         "parameters": [
           {
-            "description": "Identifier the run was created with.",
+            "description": "The run's ID.",
             "in": "path",
             "name": "run_id",
             "required": true,
             "schema": {
-              "description": "Identifier the run was created with.",
+              "description": "The run's ID.",
               "title": "Run Id",
               "type": "string"
             }
@@ -3035,7 +3035,7 @@
             ]
           }
         ],
-        "summary": "List the shifts this run created in Amplify",
+        "summary": "List a run's sent shifts",
         "tags": [
           "runs"
         ]
@@ -3043,16 +3043,16 @@
     },
     "/v1/runs/{run_id}/uncollected": {
       "get": {
-        "description": "Events in the run's date range that are not in the run, grouped by reason: outside the calendar search, excluded by title, all-day event, or untitled. Earliest first within each group. Only reasons with events are included.\n\nAnswered from the data stored at collection, not from a new League Calendar read. To update it, collect the run again.\n\nYou may only add events outside the calendar search (`search`) to the run.",
+        "description": "Events in the run's date range that are not in the run, grouped by reason: outside the calendar search, excluded by title, all-day event, or untitled. The events for each reason are in order, earliest first. Reasons with no events are not included.\n\nThe service reads these events from the database. To update them from the League Calendar, collect the run again.\n\nYou may only add events outside the calendar search (`search`) to the run.",
         "operationId": "list_uncollected",
         "parameters": [
           {
-            "description": "Identifier the run was created with.",
+            "description": "The run's ID.",
             "in": "path",
             "name": "run_id",
             "required": true,
             "schema": {
-              "description": "Identifier the run was created with.",
+              "description": "The run's ID.",
               "title": "Run Id",
               "type": "string"
             }
@@ -3087,7 +3087,7 @@
             ]
           }
         ],
-        "summary": "List the events in a run's date range that the run did not collect",
+        "summary": "List a run's uncollected events",
         "tags": [
           "runs"
         ]
@@ -3126,13 +3126,13 @@
             ]
           }
         ],
-        "summary": "List titles the data model has not matched",
+        "summary": "List unmatched titles",
         "tags": [
           "service"
         ]
       },
       "post": {
-        "description": "Records one sighting of a title found outside a collection. Collections record their own sightings.\n\nA title recorded twice with no run is two sightings in one entry. A run counts each title once, so a retry that names the same run adds no sighting.\n\nAnswers with the updated entry.\n\nThe calendar must be one the deployment configured. The run is optional. Any unmatched titles from a run remain in the log after the run is deleted.\n\nTakes no `Idempotency-Key`.",
+        "description": "Records one sighting of a title that was not found by a collection. Collections record their own sightings.\n\nA title recorded twice with no run has two sightings in one entry. A run counts each title once, so a retry with the same run does not add a sighting.\n\nReturns the updated entry.\n\nThe calendar must be configured. The run is optional. Any unmatched titles from a run remain in the log after the run is deleted.\n\nThis request does not use an idempotency key.",
         "operationId": "record_unmatched_title",
         "requestBody": {
           "content": {
@@ -3169,7 +3169,7 @@
             ]
           }
         ],
-        "summary": "Record a title the data model did not match",
+        "summary": "Record an unmatched title",
         "tags": [
           "service"
         ]
@@ -3177,7 +3177,7 @@
     },
     "/v1/version": {
       "get": {
-        "description": "The running version of the application.",
+        "description": "Returns the version of `star-pass` that the service is running.",
         "operationId": "get_version",
         "responses": {
           "200": {
@@ -3204,7 +3204,7 @@
             ]
           }
         ],
-        "summary": "Report the running version",
+        "summary": "Show the service's version",
         "tags": [
           "service"
         ]

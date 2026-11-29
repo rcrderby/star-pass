@@ -119,8 +119,9 @@ class LocalWrites:
             if ended:
                 them = 'it' if ended == 1 else 'them'
                 message = (
-                    f'Ended {counted(count=ended, noun="interrupted job")}. '
-                    f'You may resume {them} with "jobs resume".'
+                    'Marked '
+                    f"{counted(count=ended, noun='interrupted job')}. You "
+                    f'may resume {them} with "jobs resume".'
                 )
                 logger.warning(message)
 
@@ -242,9 +243,8 @@ class LocalWrites:
         if asked.calendar not in GCAL_CALENDARS:
             raise self._refused(
                 detail=(
-                    f'"{asked.calendar}" is not a calendar this '
-                    'service reads. Use one of: '
-                    f'{", ".join(sorted(GCAL_CALENDARS))}.'
+                    f'"{asked.calendar}" is not a configured calendar. Use '
+                    f"one of: {', '.join(sorted(GCAL_CALENDARS))}."
                 )
             )
 

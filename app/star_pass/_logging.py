@@ -119,9 +119,9 @@ def _resolve_level(
 
     if level is None:
         raise ConfigurationError(
-            f'LOG_LEVEL must be one of {", ".join(LEVELS)}, and is '
-            f'{level_name!r}. It is read from the environment or the '
-            '.env file at the repository root (see .env.example).'
+            f"LOG_LEVEL must be one of {', '.join(LEVELS)}, not "
+            f'{level_name!r}. Correct it and restart star-pass. See '
+            '.env.example.'
         )
 
     return level

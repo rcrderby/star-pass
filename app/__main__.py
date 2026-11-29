@@ -165,8 +165,8 @@ class TerminalReporter(Reporter):
 
         noun = 'opportunity' if opportunities == 1 else 'opportunities'
         write(
-            f'\nSending shift data to Amplify, across '
-            f'{opportunities} {noun}...'
+            '\n'
+            f'Sending shifts to Amplify for {opportunities} {noun}...'
         )
 
         return None
@@ -384,8 +384,7 @@ def build_parser() -> argparse.ArgumentParser:
         prog='star-pass',
         usage=USAGE,
         description=(
-            'Automate volunteer-shift management in Galaxy Digital '
-            'Amplify.'
+            'Automate Amplify volunteer shift management.'
         )
     )
 
@@ -415,8 +414,8 @@ def build_parser() -> argparse.ArgumentParser:
         type=int,
         default=None,
         help=(
-            'Calendar days to summarize, counting today as day one; '
-            '1 is today only (default: SLACK_SUMMARY_DAYS, else 1).'
+            'How many days to cover, counting the first day as one '
+            '(default: SLACK_SUMMARY_DAYS, else 1).'
         )
     )
     slack_group.add_argument(
@@ -424,9 +423,8 @@ def build_parser() -> argparse.ArgumentParser:
         type=int,
         default=None,
         help=(
-            'Days from today to the first day covered; 0 starts today, '
-            '1 starts tomorrow (default: SLACK_SUMMARY_START_IN_DAYS, '
-            'else 0).'
+            'How many days from today the summary starts. 0 is today, and '
+            '1 is tomorrow (default: SLACK_SUMMARY_START_IN_DAYS, else 0).'
         )
     )
     slack_group.add_argument(
@@ -439,7 +437,7 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         metavar='CHANNEL_ID',
         help=(
-            'Slack channel ID to post to (default: SLACK_CHANNEL_ID, '
+            'The Slack channel ID to post to (default: SLACK_CHANNEL_ID, '
             'else SLACK_DEV_CHANNEL_ID).'
         )
     )
@@ -449,7 +447,10 @@ def build_parser() -> argparse.ArgumentParser:
         type=_bool_arg,
         default=None,
         metavar='{true,false}',
-        help='Dry run without posting the message (default: true).'
+        help=(
+            'Use "true" to build the message without posting it, or '
+            '"false" to post it (default: true).'
+        )
     )
 
     # Add the commands last, so that they are after the run modes in the
@@ -544,7 +545,7 @@ def main(
     except (StarPassError, ValueError, SlackApiError) as error:
         # Format the message first.  Pylint requires brace-style
         # logging, but the 'logging' module uses '%' formatting.
-        message = f'The run mode reported a failure: {error!r}'
+        message = f'The Slack summary failed: {error!r}'
         logger.debug(message)
         sys.exit(1)
 
@@ -584,12 +585,11 @@ def _run(
         )
     if args.days is not None and args.days < 1:
         parser.error(
-            '-d/--days must be 1 or greater (1 is today only)'
+            '-d/--days must be 1 or more'
         )
     if args.start_in_days is not None and args.start_in_days < 0:
         parser.error(
-            '-D/--start-in-days must be 0 or greater '
-            '(0 starts today)'
+            '-D/--start-in-days must be 0 or more'
         )
     # Apply the check-mode default (dry run) and resolve the channel
     check_mode = (

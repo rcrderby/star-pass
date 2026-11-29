@@ -44,13 +44,13 @@ const JOB_FINISHED = 'job_finished';
 
 /* The message when there is no response from the service. */
 const UNREACHABLE = (
-  'The star-pass page could not reach the service. It may be '
-  + 'restarting; try again in a moment.'
+  'The web UI could not reach the service. It may be restarting. Try '
+  + 'again in a moment.'
 );
 
 /* The message when an error is not a problem document, such as a
  * proxy's error page. */
-const UNREADABLE = 'The service answered in a way this page could not read.';
+const UNREADABLE = 'The web UI could not read the response.';
 
 /**
  * A request that failed or was refused.

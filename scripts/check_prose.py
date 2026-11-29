@@ -404,8 +404,8 @@ def main(argv: List[str]) -> int:
 
     if problems:
         print(f'\n{len(problems)} problem(s) in {len(paths)} file(s).')
-        print('Comments state what the code does now.  Reasoning goes')
-        print('out of the repository.')
+        print('Comments must be short and describe')
+        print('the code as it is now.')
         return 1
 
     print(f'{len(paths)} file(s) within the style.')

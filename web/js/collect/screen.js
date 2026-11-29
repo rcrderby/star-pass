@@ -36,7 +36,7 @@ const INTERRUPTED = 'interrupted';
 
 /* The text below the heading. The text beside the buttons says that it
  * is safe to leave. */
-const LEDE = 'This action sends no data to Amplify.';
+const LEDE = 'No data is sent to Amplify.';
 
 /* The message for an interrupted collection, which has no reason. The
  * collection saves its results in one transaction, so nothing was
@@ -49,8 +49,8 @@ const INTERRUPTED_STOPPED = (
 /* The message when the connection is lost. The browser reconnects and
  * receives the events it missed. */
 const RECONNECTING = (
-  'Lost touch with the service for a moment. Reconnecting; the '
-  + 'collection itself is unaffected.'
+  'The connection to the service was lost. Reconnecting. The '
+  + 'collection is not affected.'
 );
 
 /** Return the message for an error.
@@ -87,7 +87,7 @@ function heading(state) {
   return [
     state.interrupted
       ? 'The collection was interrupted'
-      : 'The collection stopped'
+      : 'The collection was unsuccessful'
   ];
 }
 
@@ -334,7 +334,7 @@ export class CollectingScreen {
           text: failure.detail
             || (this.state.interrupted
               ? INTERRUPTED_STOPPED
-              : 'The collection failed.')
+              : 'The collection was unsuccessful.')
         })
       ),
       el(
@@ -392,7 +392,7 @@ export class CollectingScreen {
           class: 'btn btn-secondary',
           onclick: () => this.handlers.onLeave()
         },
-        'Leave this running'
+        'Leave this page'
       )
     );
   }

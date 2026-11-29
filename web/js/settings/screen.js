@@ -39,36 +39,34 @@ const UNREADABLE = 'These settings could not be read';
 /* The heading and the line under it. */
 const TITLE = 'Settings';
 const LEDE = (
-  'Service and state configuration'
+  'View the settings and test the credentials'
 );
 
 /* The label for the service's settings. */
-const READ_ONLY = 'read only';
+const READ_ONLY = 'read-only';
 
 /* The label for settings that the browser stores. */
 const THIS_BROWSER = 'this browser';
 
 const CREDENTIALS_HEADING = 'Credentials';
 const CREDENTIALS_NOTE = (
-  'This application loads Amplify and League Calendar credentials from '
-  + 'environment variables during startup. Credential changes require '
-  + 'an application restart.'
+  'To change a credential, edit its value in your .env file and '
+  + 'restart star-pass.'
 );
 
 const CONFIGURATION_HEADING = 'Configuration';
 const CONFIGURATION_NOTE = (
-  'This application loads these values from environment variables '
-  + 'during startup. Configuration changes require an application '
-  + 'restart.'
+  'To change a setting, edit its value in your .env file and restart '
+  + 'star-pass.'
 );
 
-const STATE_HEADING = 'State Configuration';
-const STATE_NOTE = 'Retention periods for run data';
+const STATE_HEADING = 'Retention';
+const STATE_NOTE = 'How long star-pass retains run data.';
 
 const APPEARANCE_HEADING = 'Appearance';
 const APPEARANCE_NOTE = (
-  'Motion and theme settings for this browser. Operating system '
-  + 'settings override browser settings.'
+  'The motion and theme settings for this browser. Operating system '
+  + 'settings may override them.'
 );
 const MOTION_LABEL = 'Motion';
 
@@ -78,15 +76,14 @@ const CREDENTIALS = [
   {
     key: 'amplify',
     label: 'Amplify Credential',
-    need: 'Click the Test button to make a live call to Amplify.',
+    need: 'Select Test to send one read request to Amplify.',
     test: testCredential
   },
   {
     key: 'calendar',
     label: 'League Calendar Credential',
     need: (
-      'Click the Test button to make a live call to the League '
-      + 'Calendar.'
+      'Select Test to read one event from each League Calendar.'
     ),
     test: testCalendarCredential
   }
@@ -102,13 +99,13 @@ const TEST_NOTE = 'Allows {attempts} {tests} per {window}.';
 const MASK = '••••••••••••••••••••';
 
 /* The text before a test, during a test, and for each result. */
-const UNCHECKED = 'Not checked yet';
-const CHECKING = 'Checking now';
+const UNCHECKED = 'Not tested';
+const CHECKING = 'Testing';
 const WORKING = 'Working';
 const NOT_WORKING = 'Not working';
 
 const TEST = 'Test';
-const TESTING = 'Checking';
+const TESTING = 'Testing';
 
 /* The message when a test is refused. This does not mean that the
  * credential failed. */
@@ -116,13 +113,13 @@ const REFUSED = 'The credential could not be tested.';
 
 /* The message for a rate limit with no time to wait. Otherwise, the
  * button shows the time. */
-const COME_BACK_SOON = 'Try again shortly.';
+const COME_BACK_SOON = 'Try again later.';
 
 /* The button's label during the wait. */
-const COME_BACK = 'Try again in {seconds}s';
+const COME_BACK = 'Try again in {seconds} s';
 
 /* Where the version is shown, and what it is called. */
-const VERSION_LABEL = 'Running star-pass';
+const VERSION_LABEL = 'star-pass version';
 
 /** Return the state of a credential that has not been tested.
  *

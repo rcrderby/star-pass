@@ -45,8 +45,8 @@ def gcal_timezone() -> ZoneInfo:
         return ZoneInfo(name)
     except (ZoneInfoNotFoundError, ValueError) as error:
         message = (
-            f'GCAL_TIMEZONE is not a known time zone: {name!r}.  Use an '
-            'IANA name such as America/Los_Angeles.'
+            f'GCAL_TIMEZONE is not a known time zone: {name!r}. Use an '
+            'IANA name, such as America/Los_Angeles.'
         )
         logger.error(message)
         raise ValueError(message) from error
@@ -86,9 +86,9 @@ def _parse_gcal_time(
         parsed = datetime.fromisoformat(value)
     except (TypeError, ValueError) as error:
         message = (
-            f'{name} is not a valid date and time: {value!r}.  Use a '
-            'local date such as 2099-01-01, or an ISO 8601 datetime '
-            'such as 2099-01-01T00:00:00-08:00.'
+            f'{name} is not a valid date and time: {value!r}. Use a local '
+            'date, such as 2099-01-01, or an ISO 8601 date and time, such '
+            'as 2099-01-01T00:00:00-08:00.'
         )
         logger.error(message)
         raise ValueError(message) from error

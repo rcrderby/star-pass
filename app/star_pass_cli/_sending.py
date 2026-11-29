@@ -39,29 +39,29 @@ from ._render import (
 # The columns for a sent shift.
 SENT_HEADERS = (
     'DATE',
-    'WHEN',
+    'TIME',
     'MINUTES',
-    'SLOTS',
+    'VOLUNTEERS',
     'SENT',
-    'BY'
+    'SENT BY'
 )
 
 # The columns for an opportunity in a preview.  'SHIFTS' is the number
-# of new shifts, and 'EXISTS' is the number of shifts already in
+# of new shifts, and 'IN AMPLIFY' is the number of shifts already in
 # Amplify.
 PREVIEW_HEADERS = (
-    'NEED',
+    'NEED ID',
     'TITLE',
     'SHIFTS',
-    'EXISTS',
-    'SLOTS',
-    'FIRST',
-    'LAST'
+    'IN AMPLIFY',
+    'VOLUNTEERS',
+    'FIRST DATE',
+    'LAST DATE'
 )
 
 # The columns for a shift that is already in Amplify.
 SKIPPED_HEADERS = (
-    'NEED',
+    'NEED ID',
     'DATE',
     'START',
     'END'
@@ -75,8 +75,7 @@ BLOCKER_HEADERS = (
 
 # The message when an event blocks the send.
 NOTHING_SENDABLE = (
-    'The run cannot send shifts to Amplify while there are blocking '
-    'events.'
+    'You may not send this run while it has blocking events.'
 )
 
 # The text for each kind of job event.
@@ -86,17 +85,17 @@ EVENT_PHRASES = {
     'step_failed': 'Failed.',
     'sending_started': 'Sending to Amplify.',
     'opportunity_sent': 'Sent to:',
-    'job_finished': 'The job is over:'
+    'job_finished': 'The job ended:'
 }
 
 # The text for each step, for local runs and job events.  A test checks
 # that every step has text.
 STEP_PHRASES = {
     STEP_READ_CALENDAR: 'Reading League Calendar events',
-    STEP_FILTER_EVENTS: 'Filtering event data',
-    STEP_MATCH_EVENTS: 'Matching events to opportunities',
-    STEP_READ_OPPORTUNITIES: 'Reading the Amplify opportunities',
-    STEP_STORE_EVENTS: 'Storing the collected events',
+    STEP_FILTER_EVENTS: 'Filtering events',
+    STEP_MATCH_EVENTS: 'Matching event titles to categories',
+    STEP_READ_OPPORTUNITIES: 'Reading Amplify opportunities',
+    STEP_STORE_EVENTS: 'Saving the collected events',
     STEP_READ_OPPORTUNITY: (
         'Reading existing shifts for opportunity {subject}'
     )
@@ -112,11 +111,11 @@ EVENT_DETAIL_FIELDS = (
 )
 
 BLOCKER_PHRASES = {
-    BLOCKER_NO_OPPORTUNITY: 'No opportunity assigned.',
+    BLOCKER_NO_OPPORTUNITY: 'No opportunity.',
     BLOCKER_ENDS_BEFORE_START: (
-        'Shift end time is before the shift start time.'
+        'The shift ends before it starts.'
     ),
-    BLOCKER_NO_SLOTS: 'Volunteer count is 0.'
+    BLOCKER_NO_SLOTS: 'The volunteer count is 0.'
 }
 
 
@@ -251,7 +250,7 @@ def preview_text(
                 skipped_row(shift=shift)
                 for shift in answer['skipped']
             ],
-            empty='Amplify has none of these shifts yet.'
+            empty='None of these shifts are in Amplify.'
         )
     )
     parts.append(
@@ -262,7 +261,7 @@ def preview_text(
                 blocker_row(blocker=blocker)
                 for blocker in answer['blockers']
             ],
-            empty='No blocking events.'
+            empty='There are no blocking events.'
         )
     )
 

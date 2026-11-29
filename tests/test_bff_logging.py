@@ -43,7 +43,7 @@ class TestWhatARefusalRecords:
             answer = client.get(RUNS_PATH)
 
         assert answer.status_code == 403
-        assert 'no star-pass session' in caplog.text
+        assert 'does not have a star-pass session' in caplog.text
 
     def test_the_line_carries_the_document_reference(
         self,

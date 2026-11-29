@@ -104,11 +104,11 @@ REFUSALS = WriteRefusals(
 
 @router.get(
     '/runs',
-    summary='List the runs, newest first',
+    summary='List all runs',
     description=(
-        'All runs, newest to oldest, including runs being collected. '
-        'Each run includes its current revision\'s counts and the job '
-        'working on it, if any.'
+        'All runs, newest to oldest, including runs that are collecting '
+        'events. Each run includes the counts for its current revision '
+        'and its active job, if any.'
     ),
     response_model=List[RunView]
 )
@@ -139,22 +139,19 @@ async def list_runs(
 
 @router.get(
     '/runs/{run_id}',
-    summary='Read one run in full',
+    summary='Show a run',
     description=(
-        'The run, the events of its current revision, the Amplify '
-        'opportunities labelling them, and the log of everything done '
-        'to it. Read together because a screen showing one shows all '
-        'of them, and separate reads could disagree.\n\n'
-        'Each event carries what its stored row does not say: how long '
-        'the shift is, the maximum that shortened it, whether an '
-        'earlier event would create the same shift, and whether it '
-        'blocks the send.'
+        'Returns the run, the events in its current revision, its Amplify '
+        'opportunities, and its change log.\n\n'
+        "Each event also includes its shift's length, the maximum length "
+        'that shortened the shift, whether an earlier event would create '
+        'the same shift, and whether the event blocks the send.'
     ),
     response_model=RunDetailView
 )
 async def get_run(
         run_id: str = Path(
-            description='Identifier the run was created with.'
+            description="The run's ID."
         ),
         principal: Principal = requires(SCOPE_RUNS_READ)
 ) -> RunDetailView:
@@ -194,7 +191,7 @@ async def get_run(
 @router.delete(
     '/runs/{run_id}',
     status_code=status.HTTP_204_NO_CONTENT,
-    summary='Delete a run that has not sent shifts',
+    summary='Delete a run',
     description=(
         'Deletes the run, and removes its revisions, events, '
         'opportunities, change log, jobs, and uncollected events. Any '
@@ -207,7 +204,7 @@ async def get_run(
 )
 async def delete_run(
         run_id: str = Path(
-            description='Identifier the run was created with.'
+            description="The run's ID."
         ),
         principal: Principal = requires(SCOPE_RUNS_WRITE)
 ) -> Response:
@@ -258,24 +255,24 @@ async def delete_run(
 @router.get(
     '/runs/{run_id}/uncollected',
     summary=(
-        'List the events in a run\'s date range that the run did not '
-        'collect'
+        "List a run's uncollected events"
     ),
     description=(
-        'Events in the run\'s date range that are not in the run, '
-        'grouped by reason: outside the calendar search, excluded by '
-        'title, all-day event, or untitled. Earliest first within each '
-        'group. Only reasons with events are included.\n\nAnswered '
-        'from the data stored at collection, not from a new League '
-        'Calendar read. To update it, collect the run again.\n\nYou '
-        'may only add events outside the calendar search (`search`) to '
-        'the run.'
+        "Events in the run's date range that are not in the run, grouped "
+        'by reason: outside the calendar search, excluded by title, '
+        'all-day event, or untitled. The events for each reason are in '
+        'order, earliest first. Reasons with no events are not included.\n'
+        '\n'
+        'The service reads these events from the database. To update them '
+        'from the League Calendar, collect the run again.\n\n'
+        'You may only add events outside the calendar search (`search`) '
+        'to the run.'
     ),
     response_model=List[UncollectedGroupView]
 )
 async def list_uncollected(
         run_id: str = Path(
-            description='Identifier the run was created with.'
+            description="The run's ID."
         ),
         principal: Principal = requires(SCOPE_RUNS_READ)
 ) -> List[UncollectedGroupView]:
@@ -320,20 +317,20 @@ async def list_uncollected(
 
 @router.get(
     '/runs/{run_id}/sent',
-    summary='List the shifts this run created in Amplify',
+    summary="List a run's sent shifts",
     description=(
-        'The shifts this run\'s sends created in Amplify, grouped by '
-        'opportunity, earliest first within each. This is the record '
-        'of the shifts sent, not the run\'s current events. Shifts '
-        'already in Amplify before the send are not listed.\n\nA run '
-        'that has sent nothing answers with an empty list. `slots` is '
-        'null when the volunteer count was not recorded.'
+        'The shifts this run created in Amplify, grouped by opportunity. '
+        'The shifts for each opportunity are in order, earliest first. '
+        'Shifts that were already in Amplify are not included. Editing '
+        'the run does not change this list.\n\n'
+        'The list is empty when the run has not created any shifts. '
+        '`slots` is null when the volunteer count was not recorded.'
     ),
     response_model=List[SentOpportunityView]
 )
 async def list_sent(
         run_id: str = Path(
-            description='Identifier the run was created with.'
+            description="The run's ID."
         ),
         principal: Principal = requires(SCOPE_RUNS_READ)
 ) -> List[SentOpportunityView]:
@@ -375,23 +372,24 @@ async def list_sent(
 
 @router.get(
     '/runs/{run_id}/preview',
-    summary='Report what sending this run would create',
+    summary='Preview a send',
     description=(
-        'Shifts a send would create in Amplify for each opportunity, '
-        'the shifts already in Amplify, and the reasons any events may '
-        'not be sent to Amplify. Several categories may share one '
-        'opportunity.\n\nShifts are counted by need ID, date, start, '
-        'and end. Two events that would create the same shift count '
-        'once.\n\nAn event that cannot become a shift blocks the '
-        'entire send. A blocking event is listed once for each '
-        'reason.\n\nThe service reads every opportunity from Amplify '
-        'to answer. A send checks Amplify again before it writes.'
+        'Shifts a send would create in Amplify for each opportunity, the '
+        'shifts already in Amplify, and the reasons any events cannot be '
+        'sent to Amplify. More than one category may have the same '
+        'opportunity.\n\n'
+        'Shifts are counted by need ID, date, start time, and end time. '
+        'Two events that would create the same shift count once.\n\n'
+        'An event that cannot become a shift blocks the entire send. A '
+        'blocking event is listed once for each reason.\n\n'
+        'The service reads every opportunity from Amplify. A send checks '
+        'Amplify again before it creates any shifts.'
     ),
     response_model=PreviewView
 )
 async def get_preview(
         run_id: str = Path(
-            description='Identifier the run was created with.'
+            description="The run's ID."
         ),
         principal: Principal = requires(SCOPE_RUNS_READ)
 ) -> PreviewView:
@@ -520,8 +518,8 @@ def checked_calendar(
 
     raise unprocessable(
         detail=(
-            f'"{calendar}" is not a calendar this service reads. '
-            f'Use one of: {", ".join(sorted(GCAL_CALENDARS))}.'
+            f'"{calendar}" is not a configured calendar. Use one of: '
+            f"{', '.join(sorted(GCAL_CALENDARS))}."
         )
     )
 
@@ -613,18 +611,16 @@ def _started(
     '/runs',
     status_code=status.HTTP_202_ACCEPTED,
     summary=(
-        'Collect a calendar\'s events within a date range into a new '
-        'run'
+        'Collect a new run'
     ),
     description=(
-        'Collects a calendar\'s events in a date range into a new run, '
-        'ready to review.\n\nAnswers when the run is created, with the '
-        'job that collects the events. To follow its progress, read '
-        'the job or its event stream. The run appears in the run list '
-        'immediately.\n\nThe date range is a first day and the day '
-        'after the last day, in the service\'s time zone, with no '
-        'length limit. An event with no opportunity is collected, and '
-        'blocks the send.'
+        "Collects a calendar's events in a date range into a new run.\n\n"
+        'Returns the collection job after the run is created. To follow '
+        'its progress, read the job or its event stream. The run is in '
+        'the run list immediately.\n\n'
+        'The date range has a first day and the day after its last day, '
+        "in the service's time zone. It has no length limit. Events with "
+        'no opportunity are collected, and block the send.'
     ),
     response_model=JobView
 )
@@ -710,19 +706,18 @@ def _current_change_count(
 @router.post(
     '/runs/{run_id}/recollect',
     status_code=status.HTTP_202_ACCEPTED,
-    summary='Collect a run\'s events again',
+    summary='Collect a run again',
     description=(
-        'Replaces the run\'s events with the current League Calendar '
-        'events, from the same calendar and date range. The run keeps '
-        'its identifier and date range. A new revision contains the '
-        'new events, and earlier revisions remain readable.\n\n'
-        '**Collecting a run again discards any changes made to it '
-        'since it was collected.** Set `expectedChangeCount` to the '
-        'number of changes `GET /v1/runs/{run_id}/revisions` reports '
-        'for the current revision. If the number does not match, the '
-        'run is not collected again.\n\nYou may not collect a run '
-        'again while another job is working on it, or after it sent '
-        'shifts to Amplify.'
+        'Adds a revision with the current League Calendar events, from '
+        'the same calendar and date range. The run keeps its ID and date '
+        'range.\n\n'
+        '**The new revision does not include any changes made to the '
+        'run.** Earlier revisions do not change, and you may revert to '
+        'one. Set `expectedChangeCount` to the number of changes `GET '
+        '/v1/runs/{run_id}/revisions` reports for the current revision. '
+        'If the number does not match, the run is not collected again.\n\n'
+        'You may not collect a run again while it has an active job, or '
+        'after it sent shifts to Amplify.'
     ),
     response_model=JobView
 )
@@ -730,7 +725,7 @@ async def recollect_run(
         request: Request,
         recollection: RecollectRequest,
         run_id: str = Path(
-            description='Identifier the run was created with.'
+            description="The run's ID."
         ),
         principal: Principal = requires(SCOPE_RUNS_WRITE)
 ) -> JobView:

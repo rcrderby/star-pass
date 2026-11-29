@@ -375,7 +375,7 @@ class TestWhatMakesAReadOurs:
         answer = client.get(RUNS_PATH)
 
         assert answer.status_code == 403
-        assert 'no star-pass session' in answer.json()['detail']
+        assert 'does not have a star-pass session' in answer.json()['detail']
         # The refusal makes no upstream request.
         assert len(asked) == before
 
@@ -538,7 +538,7 @@ class TestWhatMakesAWriteOurs:
         answer = client.post(RUNS_PATH)
 
         assert answer.status_code == 403
-        assert 'no star-pass session' in answer.json()['detail']
+        assert 'does not have a star-pass session' in answer.json()['detail']
 
     def test_a_write_another_site_says_it_sent_is_refused(
         self,

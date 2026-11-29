@@ -94,39 +94,37 @@ UNAVAILABLE = {
     (
         'GET', '/v1/jobs/{job_id}/events'
     ): (
-        'Following a job as it runs is not available in local mode '
-        'yet. Read the job instead.'
+        'Following a job is not available in local mode. Read the job instead.'
     ),
     (
         'PATCH', '/v1/runs/{run_id}/events'
     ): (
-        'Editing a run is available in the web interface. The command '
-        'line interface collects, reads, and sends runs.'
+        'Editing a run is available in the web UI. The command line '
+        'interface collects, reads, and sends runs.'
     ),
     (
         'POST', '/v1/runs/{run_id}/revisions'
     ): (
-        'Saving a revision is available in the web interface. The '
-        'command line interface reads a run\'s revisions.'
+        'Saving a revision is available in the web UI. The command line '
+        "interface reads a run's revisions."
     ),
     (
         'POST', '/v1/runs/{run_id}/revisions/{number}/revert'
     ): (
-        'Reverting a revision is available in the web interface. The '
-        'command line interface reads a run\'s revisions.'
+        'Reverting to a revision is available in the web UI. The command '
+        "line interface reads a run's revisions."
     ),
     (
         'POST', '/v1/unmatched-titles'
     ): (
-        'Noting an unmatched title is available in the web interface. '
-        'The command line interface reads the unmatched titles.'
+        'Noting an unmatched title is available in the web UI. The '
+        'command line interface reads the unmatched titles.'
     ),
     (
         'POST', '/v1/runs/{run_id}/events'
     ): (
-        'Adding an event to a run is available in the web interface. '
-        'The command line interface lists the events that were not '
-        'collected.'
+        'Adding an event to a run is available in the web UI. The command '
+        'line interface lists the uncollected events.'
     )
 }
 
@@ -227,8 +225,8 @@ class LocalClient(OperationCaller, LocalWrites, Operations):
 
         if published not in HANDLERS:
             raise LocalOperationUnavailable(
-                f'{operation.method} {operation.path} has no local '
-                'answer.'
+                f'{operation.method} {operation.path} is not available in '
+                'local mode.'
             )
 
         asked = dict(operation.parameters)
@@ -273,7 +271,7 @@ class LocalClient(OperationCaller, LocalWrites, Operations):
         raise LocalOperationUnavailable(
             UNAVAILABLE.get(
                 (method, path),
-                f'{method} {path} has no local answer.'
+                f'{method} {path} is not available in local mode.'
             )
         )
 

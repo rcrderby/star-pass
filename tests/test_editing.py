@@ -217,7 +217,7 @@ class TestSettingSlots:
                 )
             ])
 
-        assert 'Ask for none or more' in str(error.value)
+        assert 'Use 0 or more' in str(error.value)
 
     def test_none_wanted_is_allowed(self, edit):
         # 0 is allowed here, but the preview reports that it blocks the

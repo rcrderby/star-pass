@@ -43,18 +43,18 @@ router = APIRouter(tags=[_defaults.API_TAG_RUNS])
 
 @router.get(
     '/runs/{run_id}/revisions',
-    summary='List a run\'s revisions, oldest first',
+    summary="List a run's revisions",
     description=(
-        'Every revision of the run, oldest to newest. Only the current '
-        'revision changes. Editing and reverting add a new revision, '
-        'and do not change earlier revisions.\n\nEach revision '
-        'includes the number of changes made while it was current.'
+        "All of the run's revisions, oldest to newest, with the number of "
+        'changes made while each revision was current.\n\n'
+        'You may only edit the current revision. Saving a revision, '
+        'reverting to one, or collecting a run again adds a new revision.'
     ),
     response_model=List[RevisionView]
 )
 async def list_revisions(
         run_id: str = Path(
-            description='Identifier the run was created with.'
+            description="The run's ID."
         ),
         principal: Principal = requires(SCOPE_RUNS_READ)
 ) -> List[RevisionView]:
@@ -97,30 +97,29 @@ async def list_revisions(
 @router.post(
     '/runs/{run_id}/revisions',
     status_code=status.HTTP_201_CREATED,
-    summary='Seal the revision being worked in and open the next',
+    summary='Save the current revision',
     description=(
-        'Saves the run\'s current events as a numbered revision, and '
-        'continues editing in a new revision that copies it. The saved '
-        'revision does not change, and you may revert to it later.\n\n'
-        'Refused for a run with no collected events, and for a run '
-        'that sent shifts to Amplify.\n\nRequires an '
-        '`Idempotency-Key` header. A retry with the same key receives '
-        'the first answer. A key already used on this run is treated '
-        'as a retry.'
+        'Saves the current revision, and adds a new revision that copies '
+        'it. You may edit the new revision. The saved revision does not '
+        'change, and you may revert to it later.\n\n'
+        'You may not save a revision of a run with no collected events, '
+        'or of a run that sent shifts to Amplify.\n\n'
+        'Requires an `Idempotency-Key` header. A request with a key that '
+        'this run has already used is a retry, and receives the original '
+        'response.'
     ),
     response_model=RevisionView
 )
 async def seal_revision(
         run_id: str = Path(
-            description='Identifier the run was created with.'
+            description="The run's ID."
         ),
         idempotency_key: str = Header(
             alias=IDEMPOTENCY_KEY_HEADER,
             min_length=1,
             description=(
-                'A value of the caller\'s choosing, unique to this '
-                'action. Repeat it when retrying a request whose '
-                'answer was lost; choose a new one to seal again.'
+                'A unique value for this save. To retry the save, use the '
+                'same value. For a new save, use a new value.'
             )
         ),
         principal: Principal = requires(SCOPE_RUNS_WRITE)
@@ -163,39 +162,38 @@ async def seal_revision(
 
 @router.post(
     '/runs/{run_id}/revisions/{number}/revert',
-    summary='Take the run back to what an earlier revision held',
+    summary='Revert to an earlier revision',
     description=(
-        'Restores the events of an earlier revision by adding a new '
-        'revision that copies it. Editing continues in the new '
-        'revision.\n\nReverting does not change any other revision. To '
-        'undo a revert, revert to the revision that was current before '
-        'it.\n\nReverting to revision 1 removes manually added events '
-        'and returns them to the run\'s uncollected list.\n\nRefused '
-        'for a run that sent shifts to Amplify.\n\nAnswers '
-        'with the full run.\n\nRequires an `Idempotency-Key` header. A '
-        'retry with the same key receives the first answer. A key sent '
-        'with a different revision number is refused.'
+        'Adds a new revision that copies an earlier one. You may edit the '
+        'new revision.\n\n'
+        'Reverting does not change any other revision. To undo a revert, '
+        'revert to the revision that was current before it.\n\n'
+        'Reverting to revision 1 removes manually added events, and you '
+        'may then add them again.\n\n'
+        'You may not revert a run that sent shifts to Amplify.\n\n'
+        'Returns the full run.\n\n'
+        'Requires an `Idempotency-Key` header. A retry with the same key '
+        'and revision number receives the original response. A request '
+        'with the same key and a different revision number is refused.'
     ),
     response_model=RunDetailView
 )
 async def revert_revision(
         run_id: str = Path(
-            description='Identifier the run was created with.'
+            description="The run's ID."
         ),
         number: int = Path(
             ge=1,
             description=(
-                'Revision to go back to the contents of, as the '
-                'revision list reports it.'
+                'The number of the revision to copy.'
             )
         ),
         idempotency_key: str = Header(
             alias=IDEMPOTENCY_KEY_HEADER,
             min_length=1,
             description=(
-                'A value of the caller\'s choosing, unique to this '
-                'action. Repeat it when retrying a request whose '
-                'answer was lost; choose a new one to revert again.'
+                'A unique value for this revert. To retry the revert, use '
+                'the same value. For a new revert, use a new value.'
             )
         ),
         principal: Principal = requires(SCOPE_RUNS_WRITE)

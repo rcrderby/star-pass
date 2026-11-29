@@ -208,7 +208,7 @@ async function start() {
   /** Open the drawer over whatever is on screen.
    *
    * **Read the run before collecting it again**, because edits can
-   * change the number of changes to discard.
+   * change the number of changes.
    *
    * Read it when the drawer opens, and not when the request is sent.
    * Otherwise, the count would always match.

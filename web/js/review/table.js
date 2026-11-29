@@ -302,7 +302,7 @@ function roleRow(event, role, context) {
               type: 'button',
               class: 'btn btn-ghost micro',
               disabled: context.busy,
-              title: 'Put this back to what the opportunity asks for',
+              title: 'Reset the volunteer counts to the defaults',
               onclick: () => context.onEdit({
                 op: 'reset_slots',
                 eventIds: [event.id]
@@ -491,7 +491,7 @@ function eventRows(event, context) {
             type: 'button',
             class: 'btn btn-ghost micro',
             disabled: context.busy,
-            title: 'Restore this row\'s collected opportunity, shift '
+            title: 'Restore this event\'s collected opportunity, shift '
               + 'times, and volunteer count',
             onclick: () => context.onEdit({
               op: 'undo',
@@ -623,7 +623,7 @@ export function reviewTable(events, context) {
       class: 'review-table',
       role: 'table',
       'aria-colcount': String(COLUMNS),
-      'aria-label': 'Shifts this run would create'
+      'aria-label': 'Shifts to create'
     },
     headerRow(),
     [...days.entries()].map(

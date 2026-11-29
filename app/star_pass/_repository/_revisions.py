@@ -183,8 +183,7 @@ class RevisionRepository(Repository):
         with transaction(connection=self._connection):
             if self.get(run_id=run_id, number=number) is None:
                 message = (
-                    f'Run "{run_id}" has no revision {number} to '
-                    'revert to.'
+                    f'Run ID {run_id} has no revision {number} to revert to.'
                 )
                 logger.error(message)
                 raise ValidationError(message)
@@ -398,7 +397,7 @@ class RevisionRepository(Repository):
                         parameters=(number, run_id, source)
                     )
 
-        message = f'Added revision {number} to run {run_id}'
+        message = f'Added revision {number} to run ID {run_id}'
         logger.debug(message)
 
         # A new revision has no changes.

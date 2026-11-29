@@ -82,8 +82,8 @@ def seal(
     opened = revisions.create(run_id=run_id)
 
     message = (
-        f'Sealed revision {opened.number - 1} of run {run_id} and '
-        f'opened revision {opened.number}'
+        f'Saved revision {opened.number - 1} of run ID {run_id} and '
+        f'started revision {opened.number}'
     )
     logger.info(message)
 
@@ -146,7 +146,7 @@ def revert(
             )
 
     message = (
-        f'Reverted run {run_id} to revision {number} and opened '
+        f'Reverted run ID {run_id} to revision {number} and started '
         f'revision {opened.number}'
     )
     logger.info(message)

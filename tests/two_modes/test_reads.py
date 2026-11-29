@@ -357,7 +357,7 @@ class TestWhatLocalModeCannotDo:
                 body={'operations': []}
             )
 
-        assert 'web interface' in str(error.value)
+        assert 'web UI' in str(error.value)
 
     def test_pulling_an_event_in_says_where_it_is_done(
         self,
@@ -371,7 +371,7 @@ class TestWhatLocalModeCannotDo:
                 body={'uncollectedId': 'gcal-1'}
             )
 
-        assert 'web interface' in str(error.value)
+        assert 'web UI' in str(error.value)
 
     def test_sealing_says_where_a_revision_is_sealed(
         self,
@@ -385,7 +385,7 @@ class TestWhatLocalModeCannotDo:
                 idempotency_key='an-attempt'
             )
 
-        assert 'web interface' in str(error.value)
+        assert 'web UI' in str(error.value)
 
     def test_reverting_says_who_decides_to_revert(
         self,
@@ -399,7 +399,7 @@ class TestWhatLocalModeCannotDo:
                 idempotency_key='an-attempt'
             )
 
-        assert 'web interface' in str(error.value)
+        assert 'web UI' in str(error.value)
 
     def test_recording_a_title_says_where_it_is_done(
         self,
@@ -412,7 +412,7 @@ class TestWhatLocalModeCannotDo:
                 body={'calendar': 'events', 'title': 'Something'}
             )
 
-        assert 'web interface' in str(error.value)
+        assert 'web UI' in str(error.value)
 
     def test_the_two_clients_offer_the_same_operations(
         self,

@@ -24,12 +24,12 @@ router = APIRouter(tags=[_defaults.API_TAG_SERVICE])
 
 @router.get(
     '/config',
-    summary='Report what the service was configured with',
+    summary="Show the service's configuration",
     description=(
-        'The settings collections use, as the service read them at '
-        'startup. To change a setting or a credential, edit its value '
-        'in your `.env` file and restart `star-pass`.\n\nLists the '
-        'calendars a collection request may name.'
+        'The settings for collecting runs, which the service read at '
+        'startup. To change a setting or a credential, edit its value in '
+        'your `.env` file and restart `star-pass`.\n\n'
+        'Includes the calendars you may collect a run from.'
     ),
     response_model=ConfigView
 )

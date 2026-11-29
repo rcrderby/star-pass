@@ -41,13 +41,12 @@ const LEDE = 'Creates a list of events to review. No data is sent to '
   + 'Amplify.';
 
 /* The message when a date is missing. The button is disabled. */
-const DAYS_NEEDED = 'A first day and a last day are both needed.';
+const DAYS_NEEDED = 'A first day and a last day are required.';
 
 /* The text below the window when collecting a run again. */
 const THE_RUNS_OWN_WINDOW = (
-  'Collecting events again reads the same calendar and date range. '
-  + 'To collect from a different calendar or date range, start a new '
-  + 'run.'
+  'Collecting a run again uses the same calendar and date range. To '
+  + 'use a different calendar or date range, start a new run.'
 );
 
 /* Under the window control, where the calendar control has its own. */
@@ -61,7 +60,7 @@ const WINDOW_IS_FIXED = 'Set when the run was collected.';
  * @returns {string} The note.
  */
 function zoneNote(timezone) {
-  return `Dates are in ${timezone} time.`;
+  return `Dates are in the ${timezone} time zone.`;
 }
 
 /** Return what the window's search leaves out.
@@ -76,9 +75,9 @@ function windowNotes(excluded) {
   return [
     [
       'funnel',
-      `Events that include words like ${terms}, events with no titles, `
-      + 'and all-day events are automatically filtered and listed in a '
-      + '"Not Collected" tab.'
+      `Events with ${terms} in the title, events with no title, and `
+      + 'all-day events are not collected. They are in the "Not '
+      + 'Collected" tab.'
     ]
   ];
 }
@@ -95,15 +94,16 @@ function windowNotes(excluded) {
 function replaceWarning(changes) {
   if (changes === 0) {
     return (
-      'Collecting again replaces this run with what the calendar has '
-      + 'now. The revisions before it are deleted.'
+      'Collecting again adds a new revision with the current League '
+      + 'Calendar events. Earlier revisions do not change.'
     );
   }
 
   return (
-    'Collecting again replaces this run. '
-    + `${changes} change${changes === 1 ? '' : 's'} you have made will `
-    + 'be deleted, along with earlier revisions.'
+    'Collecting again adds a new revision with the current League '
+    + 'Calendar events. The new revision does not include your '
+    + `${changes} change${changes === 1 ? '' : 's'}. Earlier revisions `
+    + 'do not change, and you may revert to one.'
   );
 }
 
@@ -184,7 +184,7 @@ export class CollectDrawer {
     this.modal.dismiss();
   }
 
-  /** Return the number of changes that collecting again would discard.
+  /** Return the number of changes in the current revision.
    *
    * Counts the changes in the current revision, which the service also
    * checks.
@@ -373,10 +373,10 @@ export class CollectDrawer {
     return el(
       'div',
       { class: 'field' },
-      el('label', { class: 'field-label', text: 'Window' }),
+      el('label', { class: 'field-label', text: 'Date range' }),
       el(
         'div',
-        { class: 'seg', role: 'group', 'aria-label': 'Window' },
+        { class: 'seg', role: 'group', 'aria-label': 'Date range' },
         PRESETS.map((preset) => el(
           'button',
           {
@@ -518,7 +518,7 @@ export class CollectDrawer {
           onclick: () => this.start()
         },
         icon(this.state.busy ? 'circle-notch' : 'download-simple'),
-        this.run === null ? 'Collect events' : 'Replace and collect'
+        this.run === null ? 'Collect events' : 'Collect again'
       ),
       el(
         'button',

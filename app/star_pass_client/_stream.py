@@ -105,8 +105,8 @@ def _parsed_identifier(
 
     except ValueError as error:
         raise StreamProtocolError(
-            f'The stream sent "{identifier}" as an event identifier. '
-            'An event identifier must be a number.'
+            f'The stream sent "{identifier}" as an event ID. An event ID '
+            'must be a number.'
         ) from error
 
 
@@ -135,12 +135,12 @@ def _parsed_payload(
 
     except ValueError as error:
         raise StreamProtocolError(
-            'The stream sent an event whose data is not JSON.'
+            'The stream sent an event with data that is not JSON.'
         ) from error
 
     if not isinstance(payload, dict):
         raise StreamProtocolError(
-            'The stream sent an event whose data is not an object.'
+            'The stream sent an event with data that is not a JSON object.'
         )
 
     return payload

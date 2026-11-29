@@ -589,8 +589,8 @@ class TestWhetherARunMayBeDeleted:
         assert running_client.delete(
             run_path(run_id=collected)
         ).json()['detail'] == (
-            f'Run ID {collected} sent shifts to Amplify. You may delete '
-            'runs that have not been sent to Amplify.'
+            f'Run ID {collected} sent shifts to Amplify and may not be '
+            'deleted.'
         )
 
     def test_a_run_with_a_job_in_hand_may_not(

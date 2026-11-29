@@ -185,7 +185,7 @@ class TestTheLifeOfAJob:
         with pytest.raises(ValidationError) as error:
             jobs.finish(job_id=job_id, status=JOB_STATUS_RUNNING)
 
-        assert 'is not a status a job finishes in' in str(error.value)
+        assert 'is not a final job status' in str(error.value)
 
     def test_a_runs_jobs_are_listed_newest_first(
         self,

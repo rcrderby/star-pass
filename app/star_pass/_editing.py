@@ -484,8 +484,7 @@ def _apply_one(
     if handler is None:
         known = ', '.join(EDIT_OPERATIONS)
         message = (
-            f'"{operation.op}" is not something that can be done to an '
-            f'event. The operations are: {known}.'
+            f'"{operation.op}" is not a valid operation. Use one of: {known}.'
         )
         logger.error(message)
         raise ValidationError(message)
@@ -542,8 +541,7 @@ def apply(
 
     if not operations:
         message = (
-            'An edit has to say what to do. Send at least one '
-            'operation.'
+            'An edit must include at least one operation.'
         )
         logger.error(message)
         raise ValidationError(message)
@@ -605,8 +603,7 @@ def _selected(
 
     if not operation.event_ids:
         message = (
-            f'A "{operation.op}" operation has to name at least one '
-            'event.'
+            f'A "{operation.op}" operation must include at least one event.'
         )
         logger.error(message)
         raise ValidationError(message)

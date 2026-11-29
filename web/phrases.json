@@ -7,16 +7,16 @@
     "failed": "Collection failed"
   },
   "step": {
-    "read_calendar": "Reading calendar events",
+    "read_calendar": "Reading League Calendar events",
     "filter_events": "Filtering events",
-    "match_events": "Matching event titles to opportunity titles",
-    "read_opportunities": "Reading existing Amplify opportunities",
-    "store_events": "Storing the collected events",
+    "match_events": "Matching event titles to categories",
+    "read_opportunities": "Reading Amplify opportunities",
+    "store_events": "Saving the collected events",
     "read_opportunity": "Reading existing shifts for opportunity {subject}"
   },
   "blocker": {
-    "no_opportunity": "no assigned opportunity",
-    "ends_before_start": "a shift end time before the shift start time",
+    "no_opportunity": "no opportunity",
+    "ends_before_start": "a shift that ends before it starts",
     "no_slots": "a volunteer count of 0"
   },
   "matchKind": {
@@ -25,16 +25,16 @@
   },
   "row": {
     "calendarTimes": "League Calendar times: {start} to {end}",
-    "noOpportunity": "Unable to match to an opportunity",
+    "noOpportunity": "No matching opportunity",
     "unassigned": "Unassigned",
-    "duplicate": "Identical to \"{title}\" earlier in this run. This row will not create a new volunteer shift.",
-    "offsetStart": "Set {minutes} min {direction} calendar start",
-    "offsetEnd": "Set {minutes} min {direction} calendar end",
-    "capped": "Created as {minutes} min, the longest this opportunity allows",
-    "endsFirst": "End is before start",
+    "duplicate": "Repeats \"{title}\" earlier in this run. This row will not create a new shift.",
+    "offsetStart": "Set {minutes} min {direction} League Calendar start",
+    "offsetEnd": "Set {minutes} min {direction} League Calendar end",
+    "capped": "Shortened to the maximum length, {minutes} min",
+    "endsFirst": "The shift ends before it starts",
     "shiftTime": "Shift {start} to {end} ({minutes} min)",
-    "calendarNote": "Calendar note",
-    "noCalendarNote": "No calendar note found."
+    "calendarNote": "League Calendar note",
+    "noCalendarNote": "There is no League Calendar note."
   },
   "uncollected": {
     "search": "Outside the Calendar Search",
@@ -44,24 +44,24 @@
   },
   "uncollectedNote": {
     "search": "These events did not match a search term. You may note them for the data model and add them to the run.",
-    "excluded": "These titles contain a filtered term. You may note these events for the data model. You may not add them to the run.",
-    "allday": "You may not add these events to the run.",
+    "excluded": "These titles contain a filtered term. You may note them for the data model. You may not add these events to the run.",
+    "allday": "These events have no start and end times. You may not add them to the run.",
     "untitled": "Events with no title cannot be matched to an opportunity or noted for the data model. You may not add them to the run."
   },
   "revision": {
     "collected": "Collected",
-    "recollected": "Recollected",
+    "recollected": "Collected again",
     "continued": "Continued from revision {number}",
     "reverted": "Reverted to revision {number}"
   },
   "logAction": {
     "set_category": "Set the opportunity for {subject} to {category}.",
-    "unassign": "Set {subject} back to unassigned.",
-    "set_start": "Set the shift start of {subject} to {time}.",
-    "set_end": "Set the shift end of {subject} to {time}.",
-    "set_slots": "Set {slots} wanted on {subject} for {opportunity}.",
-    "nudge": "Moved {subject} {minutes} {direction}.",
-    "reset_slots": "Reset the volunteer count on {subject} to the opportunity's default.",
+    "unassign": "Removed the opportunity from {subject}.",
+    "set_start": "Set the shift start time for {subject} to {time}.",
+    "set_end": "Set the shift end time for {subject} to {time}.",
+    "set_slots": "Set {slots} for {subject} in {opportunity}.",
+    "nudge": "Moved the shift times for {subject} {minutes} {direction}.",
+    "reset_slots": "Reset the volunteer counts for {subject} to the defaults.",
     "remove": "Removed {subject}.",
     "undo": "Undid the changes to {subject}.",
     "added": "Added {subject} from the Not Collected tab."

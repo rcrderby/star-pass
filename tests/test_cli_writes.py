@@ -306,7 +306,7 @@ class TestFollowingAJob:
         assert status == 0
         assert shown.splitlines() == [
             f'Started: {_sending.step_text(step=STEP_READ_CALENDAR)}',
-            'The job is over: succeeded'
+            'The job ended: succeeded'
         ]
 
 
@@ -322,9 +322,7 @@ class TestHowAJobsReportsAreShown:
             )
         )
 
-        assert line == (
-            'Started: Reading the Amplify opportunities'
-        )
+        assert line == 'Started: Reading Amplify opportunities'
 
     def test_a_step_is_worded_with_what_it_is_working_on(self) -> None:
         # The step's subject is the opportunity's need ID.

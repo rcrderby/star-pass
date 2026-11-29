@@ -177,7 +177,7 @@ class TestListingRuns:
         status = cli('runs', 'list')
 
         assert status == 0
-        assert capsys.readouterr().out.strip() == 'No runs yet.'
+        assert capsys.readouterr().out.strip() == 'There are no runs.'
 
     def test_a_command_word_without_a_subcommand_fails(
         self,
@@ -545,7 +545,7 @@ class TestWhatAnEventShows:
         self,
         make_event_document: Callable[..., Any]
     ) -> None:
-        assert 'scored 71' in _render.event_notes(
+        assert 'a score of 71' in _render.event_notes(
             event=make_event_document(
                 match={'kind': 'fuzzy', 'keyword': None, 'score': 71}
             )
@@ -569,7 +569,7 @@ class TestWhatAnEventShows:
         self,
         make_event_document: Callable[..., Any]
     ) -> None:
-        assert 'added by hand' in _render.event_notes(
+        assert 'manually added' in _render.event_notes(
             event=make_event_document(addedByHand=True)
         )
 
@@ -625,7 +625,7 @@ class TestWhatAnOpportunityShows:
         self
     ) -> None:
         # Each role has its own timing, so it is not shown here.
-        assert _render.OPPORTUNITY_HEADERS == ('NEED', 'TITLE')
+        assert _render.OPPORTUNITY_HEADERS == ('NEED ID', 'TITLE')
         assert _render.opportunity_row(
             opportunity={
                 'needId': '905196',
@@ -681,7 +681,7 @@ class TestShowingWhatARunLeftOut:
         self,
         rows: List[List[str]]
     ) -> None:
-        when = _render.UNCOLLECTED_HEADERS.index('WHEN')
+        when = _render.UNCOLLECTED_HEADERS.index('TIME')
 
         assert [row[when] for row in rows] == [
             '18:00-20:00',

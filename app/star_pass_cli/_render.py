@@ -64,30 +64,30 @@ EVENT_HEADERS = (
     'MINUTES',
     'TITLE',
     'CATEGORY',
-    'ROLES',
+    'OPPORTUNITIES',
     'NOTES'
 )
 
 # The columns for an opportunity.  Events show the timing of their
 # shifts.
 OPPORTUNITY_HEADERS = (
-    'NEED',
+    'NEED ID',
     'TITLE'
 )
 
 # The columns for a change log entry.
 LOG_HEADERS = (
-    'WHEN',
+    'TIME',
     'REVISION',
-    'WHO',
-    'WHAT'
+    'USER',
+    'CHANGE'
 )
 
 # The columns for a revision.
 REVISION_HEADERS = (
     'NUMBER',
     'CREATED',
-    'WHAT IT IS',
+    'KIND',
     'CHANGES',
     'CURRENT'
 )
@@ -96,7 +96,7 @@ REVISION_HEADERS = (
 UNCOLLECTED_HEADERS = (
     'ID',
     'DATE',
-    'WHEN',
+    'TIME',
     'TITLE',
     'ADDABLE'
 )
@@ -112,8 +112,8 @@ ADDABLE = 'yes'
 
 # The text for each kind of revision.
 REVISION_PHRASES = {
-    REVISION_COLLECTED: 'As collected',
-    REVISION_RECOLLECTED: 'As recollected',
+    REVISION_COLLECTED: 'Collected',
+    REVISION_RECOLLECTED: 'Collected again',
     REVISION_CONTINUED: 'Continued from revision {number}',
     REVISION_REVERTED: 'Reverted to revision {number}'
 }
@@ -126,14 +126,13 @@ REVISION_PHRASES = {
 LOG_ACTION_PHRASES = {
     OP_SET_CATEGORY: 'Set the opportunity for {subject} to {category}.',
     OP_UNASSIGN: 'Set {subject} back to unassigned.',
-    OP_SET_START: 'Set the shift start of {subject} to {time}.',
-    OP_SET_END: 'Set the shift end of {subject} to {time}.',
+    OP_SET_START: 'Set the shift start time for {subject} to {time}.',
+    OP_SET_END: 'Set the shift end time for {subject} to {time}.',
     OP_SET_SLOTS:
-        'Set {slots} wanted on {subject} for opportunity {needId}.',
-    OP_NUDGE: 'Moved {subject} {minutes} {direction}.',
+        'Set {slots} for {subject} in opportunity {needId}.',
+    OP_NUDGE: 'Moved the shift times for {subject} {minutes} {direction}.',
     OP_RESET_SLOTS:
-        'Reset the volunteer count on {subject} to the '
-        'opportunity\'s default.',
+        'Reset the volunteer counts for {subject} to the defaults.',
     OP_REMOVE: 'Removed {subject}.',
     OP_UNDO: 'Undid the changes to {subject}.',
     LOG_ADDED: 'Added {subject} from the Not Collected tab.'
@@ -157,7 +156,7 @@ UNCOLLECTED_PHRASES = {
     UNCOLLECTED_EXCLUDED:
         'Excluded by title. These titles contain a filtered term.',
     UNCOLLECTED_ALL_DAY:
-        'All-day. These events have no start and end times for a shift.',
+        'All-day. These events have no start and end times.',
     UNCOLLECTED_UNTITLED:
         'Untitled. Events with no title cannot be matched to an '
         'opportunity.'
@@ -404,7 +403,7 @@ def runs_table(
     """
 
     if not answer:
-        return 'No runs yet.'
+        return 'There are no runs.'
 
     return table(
         headers=RUN_HEADERS,
@@ -466,10 +465,13 @@ def event_notes(
         notes.append(f'capped at {capped}')
 
     if match is not None and match['kind'] == MATCH_KIND_FUZZY:
-        notes.append(f'similarity match, scored {match["score"]} of 100')
+        notes.append((
+            f"matched by similarity, with a score of {match['score']} of "
+            '100'
+        ))
 
     if event['addedByHand']:
-        notes.append('added by hand')
+        notes.append('manually added')
 
     return ', '.join(notes) or NOTHING
 
@@ -620,7 +622,7 @@ def run_summary(
             ('Run', run['id']),
             ('Calendar', run['calendar']),
             ('Date range', window_text(window=run['window'])),
-            ('Timezone', run['window']['timezone']),
+            ('Time zone', run['window']['timezone']),
             ('Status', run['status']),
             ('Collected', run['collectedAt']),
             ('Sent', shown(run['sentAt'])),
@@ -669,7 +671,7 @@ def run_detail(
                     opportunity_row(opportunity=opportunity)
                     for opportunity in answer['opportunities']
                 ],
-                empty='The run resolved no opportunities.'
+                empty='This run has no opportunities.'
             ),
             section(
                 heading='CHANGE LOG',
@@ -786,7 +788,7 @@ def deleted_text(
     return (
         'The run was deleted. Its revisions, events, opportunities, '
         'change log, and jobs were also deleted. Its unmatched titles '
-        'persist in the unmatched title log.'
+        'remain in the unmatched title log.'
     )
 
 
@@ -805,7 +807,7 @@ def revisions_table(
     """
 
     if not answer:
-        return 'This run has no revisions yet.'
+        return 'This run has no revisions.'
 
     return table(
         headers=REVISION_HEADERS,
@@ -861,7 +863,7 @@ def uncollected_text(
     """
 
     if not answer:
-        return 'The run collected all events within its date range.'
+        return 'The run collected all events in its date range.'
 
     return '\n\n'.join(
         '\n'.join(

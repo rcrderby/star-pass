@@ -56,12 +56,12 @@ const READ_OPPORTUNITY = 'read_opportunity';
 
 /* The message while the preview loads. This is slow, because it reads
  * every opportunity from Amplify. */
-const READING = 'Reading what a send would create, and asking Amplify '
-  + 'what it already has.';
+const READING = 'Preparing the preview and checking Amplify for '
+  + 'existing shifts.';
 
 /* The message when a retry or a resume has nothing to send. */
 const RETRY_NOTHING = (
-  'Amplify already has shifts for each line in this run.'
+  'Every shift in this run is already in Amplify.'
 );
 
 /** Return a row that is waiting.

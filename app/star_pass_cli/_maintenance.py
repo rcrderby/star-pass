@@ -43,7 +43,7 @@ UNMATCHED_LABEL = 'Unmatched title sightings'
 
 # The message about sent shifts, which are not removed.
 SENT_UNTOUCHED = (
-    'Shift data sent to Amplify is retained to prevent duplicate shifts.'
+    'Shifts sent to Amplify are retained to prevent duplicate shifts.'
 )
 
 

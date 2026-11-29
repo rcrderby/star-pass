@@ -14,21 +14,20 @@ const STEPS = [
   ],
   [
     'number-circle-two',
-    'The application reads event data and prepares shifts.'
+    'star-pass collects the events and prepares their shifts.'
   ],
   [
     'number-circle-three',
-    'Review the shifts, make edits, and send them to Amplify.'
+    'Review and edit the shifts, and send them to Amplify.'
   ]
 ];
 
 /* The default heading for a failed request. */
-const NO_RUNS = 'This page could not load your runs';
+const NO_RUNS = 'The runs could not be read';
 
 const LEDE = (
-  'A run is data collected from events in the League Calendar '
-  + 'converted to volunteer shifts that you can review and send to '
-  + 'Amplify.'
+  'A run contains events from the League Calendar, converted to '
+  + 'volunteer shifts that you may review and send to Amplify.'
 );
 
 /** Return the screen shown when no run has been collected yet.
@@ -44,7 +43,7 @@ export function emptyState(onCollect) {
       'div',
       { class: 'empty-inner' },
       icon('calendar-plus'),
-      el('h1', { text: 'No Runs Yet' }),
+      el('h1', { text: 'There Are No Runs' }),
       el('p', { class: 'empty-lede muted meta', text: LEDE }),
       el(
         'div',

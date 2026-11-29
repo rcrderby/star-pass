@@ -103,9 +103,9 @@ def _addable(
 
     if uncollected.reason != UNCOLLECTED_SEARCH:
         raise _refuse(
-            f'"{event_id}" was left out of run ID {run_id} because it '
-            f'is {uncollected.reason}. You may only add events that do '
-            'not match a search term.'
+            f'You may not add "{event_id}" to run ID {run_id} because its '
+            f'reason is "{uncollected.reason}". You may only add events '
+            'that do not match a search term.'
         )
 
     if not uncollected.title:
@@ -363,8 +363,7 @@ def add_event(
         )
 
     message = (
-        f'Pulled "{uncollected.id}" into revision {revision} of run '
-        f'{run_id}'
+        f'Added "{uncollected.id}" to revision {revision} of run ID {run_id}'
     )
     logger.info(message)
 

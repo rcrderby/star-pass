@@ -76,4 +76,4 @@ class TestListingRevisions:
         status = cli('runs', 'revisions', run_id)
 
         assert status == 0
-        assert 'no revisions yet' in capsys.readouterr().out
+        assert 'has no revisions' in capsys.readouterr().out

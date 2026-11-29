@@ -64,7 +64,7 @@ def work_for(
                 What to run, on a connection of its own.
     """
 
-    message = f'Resuming the {job.kind} of run {job.run_id}'
+    message = f'Resuming the {job.kind} job for run ID {job.run_id}'
     logger.info(message)
 
     if job.kind == JOB_KIND_SEND:
