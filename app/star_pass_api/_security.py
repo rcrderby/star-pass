@@ -1,22 +1,14 @@
 #!/usr/bin/env python3
-""" Who is calling, and what they are allowed to ask for.
+""" Authentication and scopes.
 
-    One dependency reads the credential and returns a 'Principal'.  No
-    other module reads the token or the Authorization header, and no
-    route decides for itself whether a caller is allowed in, so a move
-    to OpenID Connect is a change here and nowhere else.
+    'get_principal' authenticates every caller.  Do not read the token
+    or the Authorization header anywhere else.
 
-    Every route declares the scopes it needs, though there is one
-    principal and it holds all of them.  A scope added to a route later
-    is a change to that route; a scope system added later is a change
-    to every route.
+    Every route that requires authentication declares its scopes. The
+    API token has every scope.
 
-    The two failures are different and are answered differently.  A
-    caller the service cannot identify gets 401 and a challenge saying
-    how to authenticate.  A caller it can identify, asking for
-    something their scopes do not cover, gets 403: repeating the
-    challenge would invite them to try another credential for a
-    decision that was not about their credential.
+    Returns 401 and a challenge when authentication fails.  Returns 403
+    when the caller does not have a required scope.
 """
 
 # Imports - Python Standard Library
@@ -38,9 +30,7 @@ from star_pass._logging import get_logger
 from . import _defaults
 
 # Constants
-# What a caller can ask to do.  Named for the resource and the verb, so
-# that a token issued to something other than this service's own client
-# can be given a subset that reads as a sentence.
+# The scopes, named for a resource and an action.
 SCOPE_RUNS_READ = 'runs:read'
 SCOPE_RUNS_WRITE = 'runs:write'
 SCOPE_SEND_EXECUTE = 'send:execute'
@@ -52,16 +42,14 @@ SCOPES = {
     SCOPE_CONFIG_READ: 'Read the service configuration and version.'
 }
 
-# The challenge returned with a 401, naming the scheme the service
-# accepts.  Required by RFC 9110 on a 401 and it is what tells a client
-# what to send.
+# The header for the authentication challenge, which RFC 9110 requires
+# in a 401 response.
 AUTHENTICATE_HEADER = 'WWW-Authenticate'
 AUTHENTICATE_CHALLENGE = 'Bearer'
 
-# The scheme, declared so that it reaches the generated specification
-# and the documentation offers somewhere to paste a token.  It does not
-# raise on a missing credential: this module answers that itself, so
-# that the response is a problem document like every other failure.
+# Adds bearer authentication to the API specification.  'get_principal'
+# returns the error for a missing token, so that it is a problem
+# document.
 bearer_scheme = HTTPBearer(
     scheme_name='Bearer token',
     description='The value of STAR_PASS_API_TOKEN.',
@@ -74,14 +62,11 @@ logger = get_logger(__name__)
 
 @dataclass(frozen=True)
 class Principal:
-    """ Who is making a request, and what they may ask for.
+    """ An authenticated caller and its scopes.
 
         Attributes:
             id (str):
-                Identifier recorded against everything the caller
-                changes.  A single value while the credential is a
-                static token, and a real subject once an identity
-                provider issues one, with no change to what records it.
+                The ID to record with the caller's changes.
 
             scopes (FrozenSet[str]):
                 What this caller is allowed to do.
@@ -94,20 +79,18 @@ class Principal:
 def api_token() -> str:
     """ Return the configured API token.
 
-        Read through a function rather than off the module, so that
-        the two refusals below sit beside the check they belong to and
-        a test can supply a token by setting one attribute.
+        Checks the token's length.  Tests can set the token by changing
+        one attribute.
 
-        The value itself is bound when '_defaults' is imported, so
-        rotating the token means changing it and restarting.
+        '_defaults' reads the token when it is imported, so a new token
+        requires a restart.
 
         Args:
             None.
 
         Raises:
             ConfigurationError:
-                If no token is configured, or it is too short to be
-                one.
+                If the token is missing or too short.
 
         Returns:
             token (str):
@@ -139,9 +122,8 @@ def api_token() -> str:
 def check_configuration() -> None:
     """ Fail now if the service cannot authenticate anyone.
 
-        Called while the application is built, so that a deployment
-        missing its token stops at startup rather than at the first
-        request -- or, worse, at the first request that mattered.
+        Stops the application from starting if the token is missing or
+        too short.
 
         Args:
             None.
@@ -166,11 +148,11 @@ def _unauthenticated(
 
         Args:
             reason (str):
-                What was wrong with the credential.
+                Why authentication failed.
 
         Returns:
             error (HTTPException):
-                A 401 carrying the challenge.
+                A 401 error with the challenge.
     """
 
     return HTTPException(
@@ -186,23 +168,22 @@ async def get_principal(
             bearer_scheme
         )
 ) -> Principal:
-    """ Identify the caller and check what they asked for.
+    """ Authenticate the caller, and check its scopes.
 
-        The only place the credential is read.  A route names the
-        scopes it needs and receives a principal or nothing at all.
+        Use this dependency to read the token.
 
         Args:
             security_scopes (SecurityScopes):
                 Scopes the route declared.
 
             credentials (HTTPAuthorizationCredentials, optional):
-                The parsed Authorization header, or None when there was
-                no usable one.
+                The parsed Authorization header, or None when it is
+                missing or invalid.
 
         Raises:
             HTTPException:
-                401 when the caller cannot be identified, 403 when they
-                can be and their scopes do not cover the request.
+                401 when authentication fails, and 403 when the caller
+                does not have a required scope.
 
             ConfigurationError:
                 If the service has no token to check against.
@@ -217,11 +198,9 @@ async def get_principal(
             reason='This endpoint requires a bearer token.'
         )
 
-    # 'compare_digest' rather than '==': a comparison that stops at the
-    # first wrong character reports, in how long it took, how much of
-    # the token was right.  Encoded first because the str form refuses
-    # operands holding non-ASCII characters, and Starlette decodes a
-    # header latin-1, so any byte above 0x7F reaches here as one.
+    # Use a constant-time comparison to protect the token.  Compare
+    # bytes, because the string comparison does not accept non-ASCII
+    # characters.
     presented = credentials.credentials.encode('utf-8')
     expected = api_token().encode('utf-8')
 
@@ -257,11 +236,11 @@ def requires(
 
         Args:
             *scopes (str):
-                Scopes required to reach the route.
+                The route's required scopes.
 
         Returns:
             dependency (Security):
-                The principal dependency, carrying those scopes.
+                A dependency that requires those scopes.
     """
 
     return Security(

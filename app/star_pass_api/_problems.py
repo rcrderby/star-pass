@@ -1,22 +1,16 @@
 #!/usr/bin/env python3
 """ Every error the service returns, as a problem document.
 
-    One response shape for every failure (RFC 9457): a media type of
-    'application/problem+json' and a body carrying 'type', 'title',
-    'status' and 'detail', plus a 'reference' a caller can quote.
+    Every error is a problem document (RFC 9457), with a reference for
+    the error's log entry.
 
-    What a caller is told depends on whose problem it is.  A request
-    that was wrong gets the reason, because the caller is the one who
-    can fix it.  A failure inside the service gets a sentence and the
-    reference; the reason goes to the log under that same reference,
-    because an internal failure can carry a credential, a volunteer's
-    name, or an upstream body that holds either.  The reference is what
-    joins the two without putting the second in the first.
+    A client error includes its reason.  A server error includes only a
+    fixed message and the reference.  Do not include the reason for a
+    server error, because it can include credentials or volunteers'
+    names.
 
-    The core's three exceptions arrive here and become three statuses,
-    which is the whole translation between a domain that raises and a
-    protocol that returns.  Nothing above this module builds an error
-    response, so a new endpoint cannot invent a different shape.
+    Each core exception type has its own status code.  Use this module
+    for every error response.
 """
 
 # Imports - Python Standard Library
@@ -43,11 +37,8 @@ from star_pass._logging import get_logger
 # Constants
 PROBLEM_MEDIA_TYPE = 'application/problem+json'
 
-# Problem type identifiers.  A URN rather than a URL: RFC 9457 wants a
-# URI that identifies the problem type, and a URL would promise a page
-# to serve.  'about:blank' is the value the specification reserves for
-# a problem with nothing to say beyond its status code, and a title
-# that repeats the status phrase is what it asks for alongside it.
+# The problem types.  Each is a URN, or 'about:blank' for a problem
+# described by its status code.
 PROBLEM_TYPE_BLANK = 'about:blank'
 PROBLEM_TYPE_PREFIX = 'urn:star-pass:problem'
 PROBLEM_TYPE_CONFIGURATION = f'{PROBLEM_TYPE_PREFIX}:configuration'
@@ -55,10 +46,7 @@ PROBLEM_TYPE_VALIDATION = f'{PROBLEM_TYPE_PREFIX}:validation'
 PROBLEM_TYPE_UPSTREAM = f'{PROBLEM_TYPE_PREFIX}:upstream'
 PROBLEM_TYPE_UNEXPECTED = f'{PROBLEM_TYPE_PREFIX}:unexpected'
 
-# What a caller is told when the reason is not theirs to see.  The
-# reference in the same document is how the reason is found.
-# What a status meaning "not now" says when to come back in.  Whole
-# seconds, as the header is defined.
+# The header for the number of seconds to wait before a retry.
 RETRY_AFTER_HEADER = 'Retry-After'
 
 INTERNAL_DETAIL = 'The service could not complete the request.'
@@ -68,13 +56,9 @@ INTERNAL_DETAIL = 'The service could not complete the request.'
 class ProblemKind:
     """ What kind of problem occurred, independent of the occasion.
 
-        The status, the type identifier and the title are one fact
-        about a category of failure; only the detail differs between
-        two occurrences of it.
-
         Attributes:
             status_code (int):
-                HTTP status the response carries.
+                The HTTP status code.
 
             problem_type (str):
                 URI identifying the problem type.
@@ -100,15 +84,10 @@ UNEXPECTED_KIND = ProblemKind(
     title='Internal server error'
 )
 
-# How each of the core's exceptions is answered.  A configuration fault
-# is the deployment's, so it is a server error however it was reached;
-# supplied data that cannot be used is the caller's; an upstream that
-# failed or answered unusably is a bad gateway.
+# The problem for each core exception.
 #
-# A route that means "no such thing" raises its own 404 rather than
-# leaning on the validation entry here: the repository raises the same
-# ValidationError for a value that is malformed and for one that names
-# nothing, and only the route knows which it asked for.
+# Routes raise their own 404 errors, because the repositories raise
+# 'ValidationError' for both invalid values and missing rows.
 CORE_EXCEPTION_PROBLEMS = {
     ConfigurationError: ProblemKind(
         status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
@@ -132,30 +111,21 @@ def refusal(
         detail: str,
         headers: Optional[Dict[str, str]] = None
 ) -> HTTPException:
-    """ Return a failure a route raises rather than answers with.
-
-        Here rather than beside each route because more than one group
-        of them refuses the same three ways, and a route that built its
-        own would be a second place for the shape of a refusal to
-        live.  What is refused, and why, is still the route's to say:
-        this only carries it.
+    """ Return an error for a route to raise.
 
         Args:
             status_code (int):
-                What the refusal is, as a status.
+                The HTTP status code.
 
             detail (str):
-                Why, written for the caller.  A 4xx carries its reason,
-                because the caller is the one who can act on it.
+                The reason to show the caller.
 
             headers (Dict[str, str], optional):
-                Headers the status requires.  Defaults to None.  A
-                status that says "later" has to say when, and the body
-                is not where a client looks for it.
+                Headers for the response.  Defaults to None.
 
         Returns:
             error (HTTPException):
-                The failure, for the handlers to shape into a problem
+                The error.  The handlers convert it to a problem
                 document.
     """
 
@@ -169,11 +139,10 @@ def refusal(
 def not_found(
         detail: str
 ) -> HTTPException:
-    """ Return the failure for something that is not there.
+    """ Return the error for a missing item.
 
-        Raised by a route rather than left to the repository, which
-        reports a value it cannot use and a missing row the same way;
-        only the route knows it asked for one by identifier.
+        Routes must raise this error, because the repositories raise
+        'ValidationError' for both invalid values and missing rows.
 
         Args:
             detail (str):
@@ -181,7 +150,7 @@ def not_found(
 
         Returns:
             error (HTTPException):
-                A 404 carrying that reason.
+                A 404 error with the reason.
     """
 
     return refusal(
@@ -193,7 +162,8 @@ def not_found(
 def conflict(
         detail: str
 ) -> HTTPException:
-    """ Return the failure for something not in a state to be asked.
+    """ Return the error for a request that conflicts with an item's
+        state.
 
         Args:
             detail (str):
@@ -201,7 +171,7 @@ def conflict(
 
         Returns:
             error (HTTPException):
-                A 409 carrying that reason.
+                A 409 error with the reason.
     """
 
     return refusal(
@@ -213,7 +183,7 @@ def conflict(
 def unprocessable(
         detail: str
 ) -> HTTPException:
-    """ Return the failure for a request that will not be carried out.
+    """ Return the error for an invalid request.
 
         Args:
             detail (str):
@@ -221,7 +191,7 @@ def unprocessable(
 
         Returns:
             error (HTTPException):
-                A 422 carrying that reason.
+                A 422 error with the reason.
     """
 
     return refusal(
@@ -234,18 +204,18 @@ def too_many(
         detail: str,
         retry_after: int
 ) -> HTTPException:
-    """ Return the failure for asking for something too often.
+    """ Return the error for a caller who exceeds a rate limit.
 
         Args:
             detail (str):
                 The message.
 
             retry_after (int):
-                Whole seconds until asking again would be allowed.
+                The number of seconds to wait before a retry.
 
         Returns:
             error (HTTPException):
-                A 429 carrying that reason and when to come back.
+                A 429 error with the reason and the time to wait.
     """
 
     return refusal(
@@ -267,18 +237,18 @@ def problem_document(
 
         Args:
             status_code (int):
-                HTTP status the response carries.
+                The HTTP status code.
 
             title (str):
-                Short, stable summary of the problem type.  It does not
-                change from one occurrence to the next; 'detail' does.
+                A short summary of the problem type.  Each type always
+                has the same title.
 
             detail (str):
                 What went wrong this time, written for the caller.
 
             problem_type (str, optional):
-                URI identifying the problem type.  Defaults to
-                'about:blank', for a problem that is only its status.
+                The problem type's URI.  Defaults to 'about:blank', for
+                a problem described by its status code.
 
             extra (Dict[str, Any], optional):
                 Further members to include.  Defaults to None.
@@ -311,9 +281,8 @@ def problem_response(
                 The document to send.
 
             headers (Dict[str, str], optional):
-                Headers the status requires.  Defaults to None.  A 401
-                has to carry a challenge naming the scheme it accepts,
-                and the body cannot do that.
+                Headers for the response.  Defaults to None.  A 401
+                response requires a challenge header.
 
         Returns:
             response (JSONResponse):
@@ -333,11 +302,9 @@ def _log_problem(
         document: Dict[str, Any],
         reason: str
 ) -> None:
-    """ Record a problem against the reference the caller was given.
+    """ Log a problem and its reference.
 
-        The reason is logged whether or not it was returned, so that a
-        response saying only "quote the reference" can still be
-        answered.
+        Logs the reason, even if the response does not include it.
 
         Args:
             request (Request):
@@ -375,11 +342,10 @@ def _answer(
         extra: Optional[Dict[str, Any]] = None,
         headers: Optional[Dict[str, str]] = None
 ) -> JSONResponse:
-    """ Return a problem document and log the reason behind it.
+    """ Return a problem document, and log its reason.
 
-        A server error is answered with a fixed sentence rather than
-        'reason', because the reason describes the inside of the
-        service.  A client error is answered with the reason itself.
+        A server error's response has a fixed message.  Do not include
+        the reason.
 
         Args:
             request (Request):
@@ -389,7 +355,7 @@ def _answer(
                 What kind of problem it is.
 
             reason (str):
-                What went wrong, as the service knows it.
+                The reason to log.
 
             extra (Dict[str, Any], optional):
                 Further members to include.  Defaults to None.
@@ -427,7 +393,7 @@ async def _handle_core_error(
         request: Request,
         exc: StarPassError
 ) -> JSONResponse:
-    """ Answer one of the core's exceptions.
+    """ Return the response for a core exception.
 
         Args:
             request (Request):
@@ -452,7 +418,7 @@ async def _handle_http_error(
         request: Request,
         exc: HTTPException
 ) -> JSONResponse:
-    """ Answer a status raised by a route or by the framework.
+    """ Return the response for an HTTP error.
 
         Args:
             request (Request):
@@ -482,12 +448,9 @@ async def _handle_request_validation_error(
         request: Request,
         exc: RequestValidationError
 ) -> JSONResponse:
-    """ Answer a request that did not match what the route declared.
+    """ Return the response for a request that fails validation.
 
-        The per-field errors are kept, under an 'errors' member: they
-        describe the request the caller sent, so they are the caller's
-        to read, and dropping them would leave a validation failure
-        saying only that something was wrong.
+        Includes the error for each invalid field.
 
         Args:
             request (Request):
@@ -522,11 +485,9 @@ async def _handle_unexpected_error(
         request: Request,
         exc: Exception
 ) -> JSONResponse:
-    """ Answer anything that reached here uncaught.
+    """ Return the response for an unexpected exception.
 
-        A defect rather than a condition: the core raises typed
-        exceptions for everything it expects, so anything else is a bug
-        and its message was never written for a caller to read.
+        Do not include the exception's message in the response.
 
         Args:
             request (Request):
@@ -550,10 +511,10 @@ async def _handle_unexpected_error(
 def _status_phrase(
         status_code: int
 ) -> str:
-    """ Return the reason phrase for a status code.
+    """ Return the status phrase for a status code.
 
-        RFC 9457 asks that a problem with no type of its own be titled
-        with its status phrase, which is what a bare status means.
+        RFC 9457 uses the status phrase as the title of an 'about:blank'
+        problem.
 
         Args:
             status_code (int):
@@ -576,9 +537,8 @@ def add_problem_handlers(
 ) -> None:
     """ Route every failure through a problem document.
 
-        Registered for the core's base exception rather than for each
-        subclass, so a subclass added later is answered rather than
-        escaping as an unexpected error.
+        The handler for the core's base exception also handles its
+        subclasses.
 
         Args:
             api (FastAPI):

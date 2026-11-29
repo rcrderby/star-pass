@@ -1,23 +1,12 @@
 #!/usr/bin/env python3
-""" Titles the data model did not match, kept for the next model edit.
+""" Endpoints for the log of titles the data model did not match.
 
-    A title no category matches blocks the send of the run it is in,
-    and the run is eventually superseded.  This is a log of its own,
-    belonging to no run, read when 'shift_info.yml' is about to be
-    edited.
+    The log is separate from runs.  Use it to update 'shift_info.yml'.
 
-    Append-only: nothing updates an entry and nothing deletes one,
-    because how often a title has turned up is the evidence for the
-    edit.
+    Collections also add titles to the log.
 
-    Most of what it holds is written by collections.  This endpoint is
-    for the sighting that arrives another way -- somebody looking at a
-    blocked event, or at a calendar nobody has collected yet.
-
-    No idempotency key.  The repository holds a run to one sighting of
-    a title, so a retry naming one adds nothing; a sighting naming no
-    run is one nothing can be the same as, and recording it twice
-    means it was seen twice.
+    Does not require an idempotency key.  Each run records a title once.
+    A request without a run always counts.
 """
 
 # Imports - Python Standard Library
@@ -110,12 +99,10 @@ async def record_unmatched_title(
 
         Args:
             seen (UnmatchedTitleRequest):
-                The title, the calendar it was seen in, and the run it
-                was noticed in when there was one.
+                The title, its calendar, and an optional run.
 
             principal (Principal):
-                Who recorded it, which the dependency supplies after
-                checking the scope.
+                The authenticated caller.
 
         Raises:
             HTTPException:
@@ -123,7 +110,7 @@ async def record_unmatched_title(
 
         Returns:
             unmatched (UnmatchedTitleView):
-                The entry as the log now holds it.
+                The log entry.
     """
 
     calendar = checked_calendar(calendar=seen.calendar)

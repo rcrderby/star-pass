@@ -1,23 +1,14 @@
 #!/usr/bin/env python3
 """ Changing the events in a run's current revision.
 
-    A module of its own rather than another endpoint beside the run
-    reads: the idempotency key, the shapes an operation arrives in,
-    and the refusals are its own.  An edit is answered in the request
-    that asked for it, because it touches only this service's own
-    database, so there is no job to watch.  The key is worth having
-    because an edit is not idempotent -- a nudge applied twice moves a
-    shift twice -- so a retry after a lost answer is recognised rather
-    than carried out again.
+    An edit finishes during its request and does not start a job. Edits
+    require an idempotency key, because a repeated edit can change an
+    event again.
 
-    What the edit does, and the order it does it in, is in
-    'star_pass_contract._deciding', shared with the command line
-    client: the run read before the key is claimed, the key claimed
-    before the write, the answer recorded after it.
+    'star_pass_contract._deciding' performs the edit.
 
-    Pulling an event in needs no key: an event the revision already
-    holds is refused, so a second arrival of one request is answered
-    by the refusal.
+    Adding an event does not require a key, because an event that is
+    already in the revision is refused.
 """
 
 # Imports - Python Standard Library
@@ -47,8 +38,7 @@ from ._storage import in_the_database
 
 router = APIRouter(tags=[_defaults.API_TAG_RUNS])
 
-# How this half says no.  A status code belongs to the transport, so
-# the shared sequence is given these rather than choosing them.
+# The exceptions for refused writes.
 REFUSALS = WriteRefusals(
     missing=missing_run,
     conflict=conflict,
@@ -101,7 +91,7 @@ async def edit_events(
 
         Args:
             asked (EditRequest):
-                What the reviewer did.
+                The edit request.
 
             run_id (str):
                 Identifier of the run to edit.
@@ -114,9 +104,9 @@ async def edit_events(
 
         Raises:
             HTTPException:
-                404 when there is no such run, 409 when an operation
-                cannot be applied or the run has sent, 422 when the
-                key carries a different request.
+                404 when there is no such run, 409 when an operation is
+                refused or the run sent shifts, and 422 when the key was
+                used for a different request.
 
         Returns:
             edited (EditView):
@@ -145,10 +135,8 @@ def _pulled_in(
 ) -> EditView:
     """ Pull an event in and return the revision it joined.
 
-        The whole revision rather than the event that arrived, for the
-        reason an edit answers with the whole revision: the figures
-        beside a row are answers about the revision as a whole, and
-        one more event changes them for rows nobody named.
+        Returns every event in the revision, because a new event can
+        change values for other events.
 
         Args:
             connection (sqlite3.Connection):
@@ -204,9 +192,7 @@ def _pulled_in(
     runs = RunRepository(connection=connection)
     run = runs.get(run_id=run_id)
 
-    # The event was pulled into this run on this connection a moment
-    # ago, so the run is there; read for the calendar, which is what
-    # the data model is looked up under to say what has been edited.
+    # Read the run for its calendar.
     if run is None:
         raise missing_run(run_id=run_id)
 
@@ -265,8 +251,7 @@ async def add_event(
                 404 when there is no such run.
 
             ValidationError:
-                If the event may not be pulled into this run, which is
-                answered as a 422 carrying the reason.
+                If the event cannot be added.  The response is a 422.
 
             UpstreamError:
                 If an opportunity it names cannot be read.

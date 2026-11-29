@@ -1,22 +1,14 @@
 #!/usr/bin/env python3
-""" How often one caller may ask for something.
+""" Rate limits for each caller.
 
-    In the service and not in the core: how often a thing may be asked
-    for is a property of a public surface, and the command line client
-    calling the same operation in this process is the operator asking
-    their own machine a question.
+    Applies to the API service, and not to the command line client's
+    local mode.
 
-    Held in memory rather than in the database.  What it protects is
-    this process's own upstream requests, so a count that survived a
-    restart would be describing requests a restarted process is not
-    making, and a limiter that wrote a row per attempt would put a
-    write in the path of an endpoint whose whole point is to be cheap.
-    A deployment behind more than one process would need the count
-    moved somewhere both could see; there is one.
+    Stores the attempts in memory, so a restart clears them.  Each
+    process has its own limits.
 
-    A window that slides rather than one that resets on the hour: a
-    fixed window lets twice the allowance through across its edge,
-    which is exactly the burst the limit exists to prevent.
+    Uses a sliding window, because a fixed window allows twice the limit
+    across its boundary.
 """
 
 # Imports - Python Standard Library
@@ -40,10 +32,8 @@ class RateLimit:
                 When each caller's recent attempts were made.
 
             _lock (Lock):
-                Held while the count is read and written, because the
-                service answers requests on more than one thread and
-                two arriving together would otherwise both see the
-                count before either had added to it.
+                Lock this before reading or changing the attempts,
+                because requests use more than one thread.
     """
 
     def __init__(
@@ -51,7 +41,7 @@ class RateLimit:
             allowed: int,
             window_seconds: float
     ) -> None:
-        """ Set up a limit nobody has yet been counted against.
+        """ Create a rate limit with no attempts.
 
             Args:
                 allowed (int):
@@ -77,18 +67,17 @@ class RateLimit:
     ) -> Optional[float]:
         """ Count one attempt, or say how long until one is allowed.
 
-            A refused attempt is not counted.  Counting it would mean
-            a caller who kept asking never came back inside the
-            window, which turns a limit into a lockout.
+            Does not count refused attempts, so that retries do not
+            extend the wait.
 
             Args:
                 caller (str):
-                    Who is asking, as the principal is identified.
+                    The caller's principal ID.
 
             Returns:
                 wait (float | None):
-                    How many seconds until an attempt would be
-                    allowed, or None when this one was.
+                    The number of seconds to wait, or None when the
+                    attempt is allowed.
         """
 
         now = monotonic()
@@ -110,15 +99,12 @@ class RateLimit:
     ) -> None:
         """ Drop attempts that have left the window, and empty callers.
 
-            Every caller rather than only the one asking: an entry
-            nobody clears is an entry that lives as long as the
-            process, and a caller who asked once is exactly the caller
-            who never comes back to clear their own.
+            Removes old attempts for every caller, so that inactive
+            callers do not use memory.
 
             Args:
                 now (float):
-                    The reading of the clock this claim is being made
-                    against.
+                    The current time from the limit's clock.
 
             Returns:
                 None.

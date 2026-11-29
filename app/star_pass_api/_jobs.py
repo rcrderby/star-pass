@@ -1,10 +1,7 @@
 #!/usr/bin/env python3
 """ Reading a job, and following what it reports.
 
-    A caller that asked for something long was given an identifier
-    rather than made to wait.  This is where they come back with it:
-    once, for where the job has got to, or held open, to be told as it
-    happens.
+    Returns a job's progress, or streams its events.
 """
 
 # Imports - Python Standard Library
@@ -41,18 +38,14 @@ from ._storage import in_database, in_the_database
 # Constants
 SSE_MEDIA_TYPE = 'text/event-stream'
 
-# The header a reconnecting client sends, naming the last frame it
-# saw.  Defined by the server-sent events specification, and sent by a
-# browser without being asked.
+# The ID of the last event a reconnecting client received.  Browsers
+# send this header automatically.
 LAST_EVENT_ID_HEADER = 'Last-Event-ID'
 
-# The frame that ends a stream.  Named unlike any of the job's own
-# events, which are named for the reporting method that produced them.
+# The last event in a stream.  Do not use this name for a job's events.
 JOB_FINISHED_EVENT = 'job_finished'
 
-# A comment frame.  It carries nothing and exists to be traffic, so
-# that a connection nothing has been sent on is not mistaken for one
-# nobody is using.
+# A comment that keeps the connection open.
 KEEP_ALIVE = ': keep-alive\n\n'
 
 POLL_SECONDS = _defaults.JOB_EVENT_POLL_SECONDS
@@ -64,7 +57,7 @@ router = APIRouter(tags=[_defaults.API_TAG_JOBS])
 def missing_job(
         job_id: str
 ) -> HTTPException:
-    """ Return the failure for a job that is not there.
+    """ Return the error for a missing job.
 
         Args:
             job_id (str):
@@ -126,10 +119,7 @@ async def get_job(
 
         Raises:
             HTTPException:
-                404 when there is no such job.  Raised here rather than
-                left to the repository, which reports a value it cannot
-                use and a missing job the same way; only this endpoint
-                knows it was asked for one by identifier.
+                404 when there is no such job.
 
         Returns:
             job (JobView):
@@ -160,15 +150,14 @@ def _frame(
 
         Args:
             event (str):
-                What happened, which is what a client listens for.
+                The event's name.
 
             data (Dict[str, Any]):
-                What the event carries.
+                The event's data.
 
             identifier (int, optional):
-                The event's identifier.  Defaults to None, for a frame
-                that is not one of the job's own events and so is not
-                somewhere a reader can resume from.
+                The event's ID.  Defaults to None, for a frame that is
+                not a job event.
 
         Returns:
             frame (str):
@@ -183,25 +172,24 @@ def _frame(
     lines.append(f'event: {event}')
     lines.append(f'data: {json.dumps(data, sort_keys=True)}')
 
-    # A blank line ends a frame, so the last one is what makes it
-    # arrive rather than sit in a buffer waiting for the next.
+    # A blank line ends a frame.
     return '\n'.join(lines) + '\n\n'
 
 
 def _resume_from(
         request: Request
 ) -> int:
-    """ Return the event a reconnecting client already has.
+    """ Return the ID of the last event a client received.
 
         Args:
             request (Request):
-                The request, which carries 'Last-Event-ID' when a
-                client is reconnecting.  Browsers send it themselves.
+                The request, with a 'Last-Event-ID' header if the client
+                is reconnecting.
 
         Returns:
             after (int):
-                The last event the client saw, or 0 when it is not
-                resuming or said something that is not an identifier.
+                The event's ID, or 0 when the header is missing or
+                invalid.
     """
 
     try:
@@ -218,13 +206,9 @@ async def _events(
 ) -> AsyncIterator[str]:
     """ Send what a job reports, until it is over.
 
-        **The status is read before the events, and that order is the
-        whole correctness of this loop.**  Read the other way round, an
-        event written between the two reads would be missed: the events
-        read would not hold it, and the status read afterwards would
-        say the job was over and end the stream.  Reading the status
-        first means anything written before that moment is in the
-        events that follow it, and a finished job writes nothing more.
+        **Read the status before the events.**  Otherwise, the stream
+        can miss events that the job writes between the two reads, just
+        before it finishes.
 
         Args:
             request (Request):
@@ -234,11 +218,11 @@ async def _events(
                 Job to follow.
 
             after (int):
-                Send only events later than this identifier.
+                Send only events after this ID.
 
         Yields:
             frame (str):
-                One server-sent event, or a comment keeping the
+                A server-sent event, or a comment that keeps the
                 connection open.
     """
 
@@ -253,8 +237,7 @@ async def _events(
         )
 
         if job is None:
-            # Deleted while it was being watched.  Nothing more to say
-            # about it, and nothing that would be true to send.
+            # The job was deleted, so end the stream.
             return
 
         reported = await in_the_database(
@@ -321,8 +304,8 @@ async def stream_job_events(
 
         Args:
             request (Request):
-                The request, which carries any 'Last-Event-ID' and
-                tells the stream when the client has gone.
+                The request, with any 'Last-Event-ID' header.  Also used
+                to check whether the client disconnected.
 
             job_id (str):
                 Identifier of the job to follow.
@@ -332,9 +315,8 @@ async def stream_job_events(
 
         Raises:
             HTTPException:
-                404 when there is no such job.  Checked before the
-                stream opens, so a mistyped identifier is an error a
-                client can read rather than a stream that says nothing.
+                404 when there is no such job.  The stream does not
+                start.
 
         Returns:
             response (StreamingResponse):
@@ -363,8 +345,7 @@ async def stream_job_events(
             after=_resume_from(request=request)
         ),
         media_type=SSE_MEDIA_TYPE,
-        # Nothing between here and the reader may hold frames back to
-        # send them together, which is what caching one would do.
+        # Stops caches from buffering the stream.
         headers={'Cache-Control': 'no-cache'}
     )
 
@@ -406,8 +387,8 @@ async def resume_job(
 
         Raises:
             HTTPException:
-                404 when there is no such job, 409 when it is not one
-                that may be resumed.
+                404 when there is no such job, and 409 when the job
+                cannot be resumed.
 
         Returns:
             job (JobView):

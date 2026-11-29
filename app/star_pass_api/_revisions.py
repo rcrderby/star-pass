@@ -1,23 +1,15 @@
 #!/usr/bin/env python3
 """ The numbered versions of a run's events, and moving between them.
 
-    Its own module rather than three more endpoints beside the run
-    reads.  Sealing fixes what the run holds now as something to come
-    back to; reverting is coming back to it.
+    Endpoints to list, seal, and revert revisions.
 
-    Neither destroys anything.  Each adds a revision holding a copy --
-    of the current one when sealing, of an earlier one when reverting
-    -- and everything below stays readable at its own number, so a
-    revert opens one revision rather than sealing first.
+    Sealing and reverting each add a revision, and do not change or
+    delete earlier revisions.
 
-    Both take an 'Idempotency-Key', because neither is idempotent in
-    itself: sealing twice is two revisions, and reverting twice is
-    two.  A seal carries nothing, so the operation is its own
-    fingerprint; a revert carries the revision asked for.
+    Both require an idempotency key, because each request adds a
+    revision.
 
-    What each does, and the order it does it in, is in
-    'star_pass_contract._deciding', shared with the command line
-    client.
+    'star_pass_contract._deciding' performs both writes.
 """
 
 # Imports - Python Standard Library
@@ -77,9 +69,8 @@ async def list_revisions(
 
         Raises:
             HTTPException:
-                404 when there is no such run.  A run that exists and
-                has no revision yet answers with an empty list, which
-                is a different fact and reads differently.
+                404 when there is no such run.  A run with no revisions
+                returns an empty list.
 
         Returns:
             revisions (List[RevisionView]):
@@ -141,18 +132,16 @@ async def seal_revision(
                 Identifier of the run to seal.
 
             idempotency_key (str):
-                What the seal is claimed under, so a retry opens no
-                second revision.
+                The idempotency key.
 
             principal (Principal):
-                Who is sealing it, which the dependency supplies after
-                checking the scope.
+                The authenticated caller.
 
         Raises:
             HTTPException:
-                404 for a run that is not there, 409 for one with
-                nothing collected to seal or one that has sent, and
-                422 for a key already carrying another request.
+                404 when there is no such run, 409 when the run has no
+                events to seal or sent shifts, and 422 when the key was
+                used for a different request.
 
         Returns:
             opened (RevisionView):
@@ -211,29 +200,26 @@ async def revert_revision(
         ),
         principal: Principal = requires(SCOPE_RUNS_WRITE)
 ) -> RunDetailView:
-    """ Take a run back to what an earlier revision holds.
+    """ Restore the events of an earlier revision.
 
         Args:
             run_id (str):
-                Identifier of the run to take back.
+                The run's ID.
 
             number (int):
                 Which revision to go back to the contents of.
 
             idempotency_key (str):
-                What the revert is claimed under, so a retry opens no
-                second revision.
+                The idempotency key.
 
             principal (Principal):
-                Who is reverting it, which the dependency supplies
-                after checking the scope.
+                The authenticated caller.
 
         Raises:
             HTTPException:
-                404 for a run that is not there, 409 for a revision
-                the run has never had or a run that has sent, and
-                422 for a key already carrying a request for another
-                revision.
+                404 when there is no such run, 409 when there is no such
+                revision or the run sent shifts, and 422 when the key
+                was used for a different request.
 
         Returns:
             run (RunDetailView):

@@ -1,15 +1,12 @@
 #!/usr/bin/env python3
 """ Whether the service is up.
 
-    The one endpoint that answers without a credential, because what
-    asks it is a container runtime or a proxy deciding whether to send
-    traffic here, and neither holds one.
+    This endpoint does not require authentication, so that container
+    health checks and proxies can use it.
 
-    It reports that this process is serving and nothing else.  A check
-    that read the database or called Amplify would tell an
-    unauthenticated caller which of the service's dependencies are
-    down, and would take the service out of rotation for a fault that
-    restarting it cannot fix.
+    Reports only that the service is running.  Do not check the database
+    or Amplify here.  That would show their status to unauthenticated
+    callers.
 """
 
 # Imports - Third-Party
@@ -53,7 +50,7 @@ async def get_health() -> Health:
 
         Returns:
             health (Health):
-                The status, which is always 'ok' when this replies.
+                The status, which is always 'ok'.
     """
 
     return Health(status=HEALTH_STATUS_OK)

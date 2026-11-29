@@ -1,19 +1,9 @@
 #!/usr/bin/env python3
-""" Reading runs, collecting them, and what one would send.
+""" Endpoints to read, collect, preview, and delete runs.
 
-    The first callers of the repository layer's run side: the list a
-    person opens the tool on, the run itself with everything the
-    review screen reads at once, what the window held and the run left
-    out, what sending it would create, and the two writes that fill a
-    run from a calendar.  The revisions its events have been through
-    are their own subject and their own module.
+    The endpoints for revisions are in '_revisions'.
 
-    No domain logic lives here, and no shaping either.  A route
-    decides what to read and what a failure looks like; the
-    contract package turns
-    what was read into what a caller is shown, because the command
-    line client shows the same answers from the same database and the
-    two must not drift.
+    The contract package converts the results to API responses.
 """
 
 # Imports - Python Standard Library
@@ -90,7 +80,7 @@ router = APIRouter(tags=[_defaults.API_TAG_RUNS])
 def missing_run(
         run_id: str
 ) -> HTTPException:
-    """ Return the failure for a run that is not there.
+    """ Return the error for a missing run.
 
         Args:
             run_id (str):
@@ -104,9 +94,7 @@ def missing_run(
     return not_found(detail=no_such_run(run_id=run_id))
 
 
-# How this half says no to a keyed write.  A status code belongs to
-# the transport, so the shared sequence is given these rather than
-# choosing them.
+# The exceptions for refused writes.
 REFUSALS = WriteRefusals(
     missing=missing_run,
     conflict=conflict,
@@ -170,7 +158,7 @@ async def get_run(
         ),
         principal: Principal = requires(SCOPE_RUNS_READ)
 ) -> RunDetailView:
-    """ Return one run and everything shown beside it.
+    """ Return a run with its events, opportunities, and change log.
 
         Args:
             run_id (str):
@@ -234,12 +222,12 @@ async def delete_run(
 
         Raises:
             HTTPException:
-                404 when there is no such run, 409 when the run is not
-                one that may be deleted.
+                404 when there is no such run, and 409 when the run
+                cannot be deleted.
 
         Returns:
             response (Response):
-                Nothing, with a 204.
+                An empty 204 response.
     """
 
     del principal
@@ -303,13 +291,12 @@ async def list_uncollected(
 
         Raises:
             HTTPException:
-                404 when there is no such run.  A run whose window
-                held nothing else answers with an empty list, which is
-                a different fact and reads differently.
+                404 when there is no such run.  A run with no
+                uncollected events returns an empty list.
 
         Returns:
             groups (List[UncollectedGroupView]):
-                One group per reason anything was left out for.
+                One group for each reason that has events.
     """
 
     del principal
@@ -361,8 +348,8 @@ async def list_sent(
 
         Raises:
             HTTPException:
-                404 when there is no such run.  A run that has sent
-                nothing answers with an empty list.
+                404 when there is no such run.  A run that has not sent
+                shifts returns an empty list.
 
         Returns:
             groups (List[SentOpportunityView]):
@@ -408,7 +395,7 @@ async def get_preview(
         ),
         principal: Principal = requires(SCOPE_RUNS_READ)
 ) -> PreviewView:
-    """ Return what sending the run's current revision would create.
+    """ Return a preview of sending the run's current revision.
 
         Args:
             run_id (str):
@@ -422,8 +409,7 @@ async def get_preview(
                 404 when there is no such run.
 
             UpstreamError:
-                If an opportunity cannot be read.  A preview that
-                answered anyway would report every shift as new.
+                If an opportunity cannot be read.
 
         Returns:
             preview (PreviewView):
@@ -444,9 +430,8 @@ async def get_preview(
 
     events, opportunities = gathered
 
-    # Off the event loop, like the database read above and for the same
-    # reason: this is a request per opportunity, and the service has
-    # other callers to answer while it waits for them.
+    # Use a worker thread, because the Amplify requests block the event
+    # loop.
     existing = await run_in_threadpool(
         shifts_in_amplify,
         events=events
@@ -465,19 +450,16 @@ async def _handed_over(
         run_id: str,
         principal_id: str
 ) -> JobView:
-    """ Give the collecting to the runner and answer with the job.
+    """ Start the collection job, and return the job.
 
-        The same three steps whether the run is new or is being
-        collected again, because the work is the same work: the run
-        says which calendar and which days, and the difference is only
-        what was there before.
+        Used for a new run, and to collect a run again.
 
         Args:
             request (Request):
-                The request, which carries the runner.
+                The request, which has the job runner.
 
             job_id (str):
-                Job the work is recorded against, already queued.
+                The queued job.
 
             run_id (str):
                 Run to collect into.
@@ -487,7 +469,7 @@ async def _handed_over(
 
         Returns:
             job (JobView):
-                The job, as it stands when the answer is sent.
+                The job's current state.
     """
 
     def work(reporter: Reporter) -> None:
@@ -517,15 +499,8 @@ def checked_calendar(
 ) -> str:
     """ Return a calendar name the deployment configured.
 
-        Checked here rather than left to the core, which reports an
-        unconfigured name as a configuration error -- a 500, which
-        deliberately carries no reason.  The caller chose this value
-        and is the one who can correct it, so it is a 422 naming the
-        alternatives.
-
-        Public because more than one group of endpoints takes a
-        calendar name from a caller, and two copies of an allowlist
-        are two chances for one of them to fall behind the settings.
+        The core reports an unknown calendar as a server error, so this
+        check returns a 422 with the valid names.
 
         Args:
             calendar (str):
@@ -556,9 +531,7 @@ def _checked_window(
 ) -> Tuple[str, str]:
     """ Return a window that names days a search can cover.
 
-        The values are checked before a run is created, so a window
-        nobody could collect is a refusal the caller reads rather than
-        a run that exists and a job that fails.
+        Checks the dates before creating a run.
 
         Args:
             window (CollectRequest):
@@ -566,15 +539,13 @@ def _checked_window(
 
         Raises:
             HTTPException:
-                422 when the window cannot be read or does not move
-                forward in time.
+                422 when a date is invalid, or the window does not end
+                after it starts.
 
         Returns:
             window (Tuple[str, str]):
-                The two dates, unchanged.  What is returned is what the
-                caller sent, not the resolved instants: a run stores
-                plain local dates, and the resolution happens again
-                when the calendar is read.
+                The two dates, unchanged.  A run stores local dates.
+                Reading the calendar converts them to times.
     """
 
     try:
@@ -599,10 +570,7 @@ def _started(
 ) -> Tuple[Run, str]:
     """ Create the run a collection fills in, and the job that does it.
 
-        Both in one transaction.  A run with no job would be one
-        nothing is working on and nothing will; a job with no run
-        cannot be written at all, because a job is recorded against
-        one.
+        Uses one transaction, so that every new run has a job.
 
         Args:
             connection (sqlite3.Connection):
@@ -679,8 +647,7 @@ async def collect_run(
 
         Raises:
             HTTPException:
-                422 when the calendar is not configured, or the window
-                does not name days a search can cover.
+                422 when the calendar or the window is invalid.
 
         Returns:
             job (JobView):
@@ -722,10 +689,9 @@ def _current_change_count(
 
         Returns:
             found (Tuple[Run, int] | None):
-                The run and its current revision's change count, or
-                None when there is no such run.  A run with no
-                revision yet counts as none, which is true: nothing
-                has been changed in a revision that does not exist.
+                The run and its current revision's change count, or None
+                when there is no such run.  The count is 0 for a run
+                with no revisions.
     """
 
     history = read_run_history(
@@ -768,15 +734,14 @@ async def recollect_run(
         ),
         principal: Principal = requires(SCOPE_RUNS_WRITE)
 ) -> JobView:
-    """ Collect a run's window again, replacing what it holds.
+    """ Collect a run's window again, and replace its events.
 
         Args:
             request (Request):
                 The request, which has the job runner.
 
             recollection (RecollectRequest):
-                How many changes the operator was told would be
-                discarded.
+                The number of changes the caller confirmed.
 
             run_id (str):
                 Identifier of the run to collect again.
@@ -786,8 +751,8 @@ async def recollect_run(
 
         Raises:
             HTTPException:
-                404 when there is no such run, 409 when the run is not
-                one a recollection may replace.
+                404 when there is no such run, and 409 when the run
+                cannot be collected again.
 
         Returns:
             job (JobView):
@@ -837,8 +802,8 @@ def _restarted(
 ) -> str:
     """ Mark a run as being collected again, and record the job doing it.
 
-        Both in one transaction, so a run cannot be left saying it is
-        being collected with nothing collecting it.
+        Uses one transaction, so that a run with the 'collecting' status
+        always has a job.
 
         Args:
             connection (sqlite3.Connection):

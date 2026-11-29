@@ -1,22 +1,15 @@
 #!/usr/bin/env python3
 """ Putting a run's shifts into Amplify.
 
-    A module of its own rather than another endpoint beside the run
-    reads.  This is the only write in the service that cannot be
-    undone, and everything it needs -- the idempotency key, the two
-    checks against what Amplify already holds, the refusals -- is here
-    rather than mixed in with reading a run.
+    The endpoint to send a run.  A send cannot be undone.
 
-    **Checked twice, as the plan asks.**  Once here, before a job
-    exists, so a caller who cannot send is told why in the answer to
-    their own request; and once in the core, against each opportunity
-    immediately before the request that writes to it.  The count the
-    caller confirmed against is checked against the first of those.
+    **Two checks protect a send.**  This endpoint checks the run and the
+    confirmed shift count before it creates a job.  The core checks each
+    opportunity immediately before it writes to it.
 
-    The key and the check do different jobs and neither replaces the
-    other.  The key stops one request being carried out twice; the
-    live read stops a row being created twice, whoever created it the
-    first time.
+    Both protections are required.  The idempotency key stops a request
+    from running twice.  Reading Amplify stops a send from creating
+    shifts that already exist.
 """
 
 # Imports - Third-Party
@@ -51,18 +44,17 @@ async def _handed_over(
         principal_id: str,
         key: str
 ) -> JobView:
-    """ Give the sending to the runner and answer with the job.
+    """ Start the send job, and return the job.
 
-        The answer is recorded against the key before it is returned,
-        so a retry arriving after this point is given this job rather
-        than starting another.
+        Records the response with the key before returning it, so that a
+        retry returns the same job.
 
         Args:
             request (Request):
-                The request, which carries the runner.
+                The request, which has the job runner.
 
             job_id (str):
-                Job the work is recorded against, already queued.
+                The queued job.
 
             run_id (str):
                 Run to send.
@@ -75,7 +67,7 @@ async def _handed_over(
 
         Returns:
             job (JobView):
-                The job, as it stands when the answer is sent.
+                The job's current state.
     """
 
     def work(reporter: Reporter) -> None:
@@ -164,7 +156,7 @@ async def send_run(
                 The request, which has the job runner.
 
             sending (SendRequest):
-                How many shifts the operator was told would be created.
+                The number of shifts the caller confirmed.
 
             run_id (str):
                 Identifier of the run to send.
@@ -177,9 +169,9 @@ async def send_run(
 
         Raises:
             HTTPException:
-                404 when there is no such run, 409 when the run is not
-                one that may be sent, 422 when the key carries a
-                different request.
+                404 when there is no such run, 409 when the run cannot
+                be sent, and 422 when the key was used for a different
+                request.
 
         Returns:
             job (JobView):

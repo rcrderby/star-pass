@@ -1,21 +1,12 @@
 #!/usr/bin/env python3
 """ The generated specification, and where the committed copy lives.
 
-    The document is generated from the running application and never
-    written by hand.  A copy is committed so that a change to the
-    contract shows up in a diff and has to be looked at, and so that
-    the command line client's remote client can be generated from a
-    file rather than from a service someone has to start first.
+    Generates the API specification from the application.  Do not edit
+    the committed copy.  The API client is generated from that copy.
 
-    Committing a generated file only works while something checks the
-    two agree: 'tests/test_api_spec.py' regenerates and compares, so
-    drift fails the build rather than being discovered by whatever was
-    generated from the stale copy.
+    'tests/test_api_spec.py' checks that the committed copy is current.
 
-    Rendering is fixed here rather than left to a caller, because a
-    comparison between two documents is really a comparison between two
-    renderings of them: sorted keys and a fixed indent are what make a
-    diff show the change to the contract instead of a reordering.
+    Sorted keys and a fixed indent give the file a consistent format.
 """
 
 # Imports - Python Standard Library
@@ -29,27 +20,19 @@ from . import _defaults
 from ._app import create_app
 
 # Constants
-# Where the committed copy lives.  Outside the package: it is a
-# published artifact rather than something the application reads, and
-# nothing at run time opens it.
+# The directory of the committed specification.
 SPECIFICATION_DIRECTORY = Path(__file__).parent.parent.parent / 'docs' / 'api'
 SPECIFICATION_FILE = SPECIFICATION_DIRECTORY / 'openapi.json'
 
-# How the file is rendered.  Sorted so that a diff shows a change to
-# the contract and not a change in the order a dictionary was built.
+# The specification file's indent.
 SPECIFICATION_INDENT = 2
 
-# Stands in for the token while the document is generated.  The
-# specification describes the shape of the service, which does not
-# depend on the value it authenticates against, and the value never
-# reaches the document.  Supplying one here means the document comes
-# from exactly the application that serves, rather than from a second
-# way of building it that could describe something else.  The name
-# avoids the words bandit reads as a credential being assigned.
+# Replaces the API token when generating the specification.  The
+# specification does not include it.  Bandit reports names that look
+# like credentials.
 PLACEHOLDER_CREDENTIAL = 'generated-specification-placeholder-value'
 
-# The command that rewrites the committed copy, quoted in the failure
-# when it no longer matches.
+# The command that updates the committed specification.
 REGENERATE_COMMAND = 'python scripts/generate_contract.py'
 
 
@@ -102,8 +85,8 @@ def render(
 
         Returns:
             rendered (str):
-                The document as sorted, indented JSON, ending in a
-                newline so the file is a well formed text file.
+                The specification as sorted, indented JSON, with a
+                newline at the end.
     """
 
     return json.dumps(
@@ -121,8 +104,8 @@ def committed() -> str:
 
         Returns:
             rendered (str):
-                The file's content, or an empty string when it is not
-                there yet.
+                The file's content, or an empty string when there is no
+                file.
     """
 
     if not SPECIFICATION_FILE.is_file():

@@ -1,11 +1,8 @@
 #!/usr/bin/env python3
 """ Which version of star-pass is serving.
 
-    Behind authentication, unlike the health endpoint.  Health has to
-    answer a proxy that holds no credential; a version number answers
-    nobody's question but an operator's, and telling an unauthenticated
-    caller exactly which release is running hands them the list of
-    which published faults apply to it.
+    Requires authentication, so that unauthenticated callers cannot see
+    which version is running.
 """
 
 # Imports - Third-Party

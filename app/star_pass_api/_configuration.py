@@ -1,19 +1,10 @@
 #!/usr/bin/env python3
-""" What the deployment was configured with.
+""" The endpoint for the service's configuration.
 
-    Read only, and there is no write beside it: a value here is
-    changed by changing the environment and restarting, which is what
-    keeps the service unable to rewrite the settings it is running
-    on.
+    Read-only.  To change a setting, change the environment and restart
+    the service.
 
-    Nothing secret is published.  What a caller is shown is the zone
-    dates are read in, the threshold a title match has to clear, the
-    terms a title is never collected under, and which calendars a
-    collection may name -- every one of them a fact about how a run
-    will be collected, and the question they answer is "why did this
-    event not become a shift".  The calendar identifiers, the
-    credentials and the addresses of the upstream services are not
-    part of that answer.
+    Do not return credentials, calendar IDs, or upstream addresses.
 """
 
 # Imports - Third-Party
@@ -53,7 +44,7 @@ async def get_config(
 
         Returns:
             config (ConfigView):
-                What the deployment was configured with.
+                The service's configuration.
     """
 
     del principal

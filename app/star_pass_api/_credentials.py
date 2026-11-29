@@ -1,23 +1,14 @@
 #!/usr/bin/env python3
-""" Testing the credentials the service runs on, and nothing else.
+""" Endpoints that test the service's credentials.
 
-    The whole of what the API says about its own credentials: the
-    Amplify credential and the League Calendar key.  There is no
-    endpoint that replaces one: rotation is changing the secret and
-    restarting, because an endpoint able to overwrite the service's
-    own production credential is the highest-value target in the
-    system for the least benefit.
+    Tests the Amplify credential and the League Calendar key.  Do not
+    add an endpoint that changes a credential.
 
-    What a caller gets is whether a request carrying it succeeded and
-    the last four characters, which is enough to tell two credentials
-    apart and no use to whoever reads it.
+    Returns each test's result and the credential's last four
+    characters.  Do not return any other part of a credential.
 
-    **Rate-limited**, which is the point of the endpoint being small.
-    Something that reports a true fact about a secret is worth asking
-    rarely, and every attempt spends a request on somebody else's
-    service; a person clicking Test in Settings needs a handful in a
-    minute and nothing needs more.  The limit is per caller, counted
-    in this process, and refusing costs nothing upstream.
+    Each caller has a rate limit, because each test sends an upstream
+    request.
 """
 
 # Imports - Third-Party
@@ -66,16 +57,15 @@ def per_window(seconds: float) -> str:
     return f'{whole} seconds'
 
 
-# What a caller is told when they have asked too often.  The
-# Retry-After header says when to ask again.
+# The message for a caller who exceeds the rate limit.  The
+# 'Retry-After' header has the time to wait.
 TOO_OFTEN = (
     'Maximum test attempts exceeded '
     f'({_defaults.CREDENTIAL_TEST_ATTEMPTS} per '
     f'{per_window(_defaults.CREDENTIAL_TEST_WINDOW_SECONDS)}).'
 )
 
-# The counts themselves, which live as long as the process does.  One
-# per credential, so testing one does not spend the other's allowance.
+# The rate limits.  Each credential has its own limit.
 TESTS = RateLimit(
     allowed=_defaults.CREDENTIAL_TEST_ATTEMPTS,
     window_seconds=_defaults.CREDENTIAL_TEST_WINDOW_SECONDS
@@ -109,9 +99,7 @@ def claim_or_refuse(
     if wait is not None:
         raise too_many(
             detail=TOO_OFTEN,
-            # Rounded up: a client told to wait for the whole seconds
-            # left would arrive while the window still holds the
-            # attempt that filled it.
+            # Round up, so that a retry is after the limit ends.
             retry_after=int(wait) + 1
         )
 
@@ -139,9 +127,8 @@ async def test_credential(
 
         Args:
             principal (Principal):
-                The authenticated caller, which the dependency
-                supplies after checking the scope.  Also what the
-                limit is counted against.
+                The authenticated caller.  The rate limit applies to
+                each caller.
 
         Raises:
             HTTPException:
@@ -155,8 +142,8 @@ async def test_credential(
     claim_or_refuse(limit=TESTS, principal=principal)
 
     return to_credential_view(
-        # On a worker thread, because it waits on Amplify, and the
-        # event loop is what every other request is being served on.
+        # Use a worker thread, because the request to Amplify blocks the
+        # event loop.
         checked=await run_in_threadpool(check_credential)
     )
 
@@ -187,9 +174,8 @@ async def test_calendar_credential(
 
         Args:
             principal (Principal):
-                The authenticated caller, which the dependency
-                supplies after checking the scope.  Also what the
-                limit is counted against.
+                The authenticated caller.  The rate limit applies to
+                each caller.
 
         Raises:
             HTTPException:
@@ -197,13 +183,14 @@ async def test_calendar_credential(
 
         Returns:
             checked (CalendarCredentialView):
-                Whether each calendar accepts it, and its last four
+                Each calendar's result, and the key's last four
                 characters.
     """
 
     claim_or_refuse(limit=CALENDAR_TESTS, principal=principal)
 
     return to_calendar_credential_view(
-        # On a worker thread, because it waits on Google.
+        # Use a worker thread, because the request to Google blocks the
+        # event loop.
         checked=await run_in_threadpool(check_calendar_credential)
     )
