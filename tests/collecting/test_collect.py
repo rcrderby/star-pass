@@ -283,6 +283,7 @@ class TestTheOpportunitiesARunResolves:
         collecting: str,
         events: EventRepository
     ) -> None:
+        # The event's category sets these values.
         collect_run(
             items=[an_item()]
         )
@@ -771,6 +772,7 @@ class TestCollectingARunAgain:
         collecting: str,
         revisions: RevisionRepository
     ) -> None:
+        # A second collection has a different kind from the first.
         collect_run(items=[an_item()])
         collect_run(items=[an_item()])
 

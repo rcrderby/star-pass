@@ -194,6 +194,7 @@ class TestWhatPullingOneInAnswers:
         collected: str,
         missed: Callable[..., str]
     ) -> None:
+        # Each write records the user who made it.
         missed(run_id=collected)
 
         log = add(run_id=collected).json()['log']

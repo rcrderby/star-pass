@@ -173,6 +173,7 @@ class TestWhatTheCountMeasures:
         collect_run: Callable[..., Any],
         recorded: Callable[[], Any]
     ) -> None:
+        # A title can match after an alias is added.
         collect_run(items=[an_item(summary=UNMATCHED_TITLE)])
 
         collect_run(items=[an_item(summary=MATCHED_TITLE)])
