@@ -1,20 +1,15 @@
-/* Settings: the credential card, the two read-only tables, what is
- * kept and for how long, and the motion control.
+/* The credentials, the settings, the retention periods, and the motion
+ * setting.
  *
- * A single column at the handoff's 940px, because every section is
- * something to read rather than something to work in -- the review
- * screen is the dense one and this is the one that explains it.
+ * A single column, up to 940px wide.
  *
- * The tables are the preview's `.table`; only the column widths are
- * here, since a name and a value are not the preview's five columns.
+ * The tables use the preview's `.table` style, with different column
+ * widths.
  */
 
 .settings {
-  /* How wide a block of reading on this screen is.  The tables, the
-   * notes under them and the cards all answer to it, so that their
-   * right edges line up rather than each block ending wherever its
-   * own rule happens to say.  The column itself is wider, because a
-   * table's second value column can run past the prose. */
+  /* The maximum width of the text, tables, and cards, so that their
+   * right edges are aligned. */
   --settings-block: 720px;
 
   display: flex;
@@ -53,11 +48,8 @@
   text-wrap: pretty;
 }
 
-/* The failure that replaces the sections when the read behind them
- * did not answer.  Left where the sections would have been rather
- * than centred as it is on the page that could not start: there is a
- * heading above it here, and a box floating in the middle of the
- * screen under one reads as belonging to neither. */
+/* The message for when the settings cannot be read. Align it with the
+ * heading, and do not center it. */
 .settings .failure {
   margin: 0;
 }
@@ -102,8 +94,7 @@
   color: var(--color-alert);
 }
 
-/* Only while the check is in the air, which is the one thing on this
- * screen that takes long enough to be worth saying is happening. */
+/* The animated icon during a test. */
 .settings-checking .icon {
   animation: om-spin 1s linear infinite;
 }
@@ -113,10 +104,7 @@
   font-size: 12px;
 }
 
-/* Why Amplify would not take it, or why nothing reached Amplify at
- * all. Both are worth the alert colour: the card above says the
- * credential is not working, and this is the half that says what to
- * do about it. */
+/* The reason a credential or its test was refused, in the alert color. */
 .settings-reason {
   display: flex;
   flex-direction: column;
@@ -129,7 +117,7 @@
   text-wrap: pretty;
 }
 
-/* What each calendar answered, under the League Calendar card. */
+/* Each calendar's result. */
 .settings-calendars {
   display: flex;
   flex-direction: column;
@@ -219,8 +207,7 @@
 
 /* — what is running — */
 
-/* Under the lede in the head, on its own line: the heading block is a
- * column, and this is the third thing in it. */
+/* The version, below the introduction. */
 .settings-version {
   display: block;
   margin-top: 2px;

@@ -24,10 +24,10 @@ const FOCUSABLE = [
 ].join(', ');
 
 /**
- * A panel over a scrim, and the focus it takes and gives back.
+ * A dialog or drawer with a backdrop.
  */
 export class Modal {
-  /** Build one over whatever opened it.
+  /** Create the backdrop.
    *
    * @param {Node} panel The dialog or drawer, with its own `role` and
    *     label.

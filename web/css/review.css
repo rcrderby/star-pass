@@ -1,15 +1,12 @@
 /* The review screen: header, banners, toolbar, table, change log.
  *
- * The table is a grid rather than a table element, because an event
- * is two rows and the second spans every column. The column track
- * list is the design's, and it is stated once here: the header row,
- * every event row and the day headings all read from it, so a column
- * cannot drift out of line with its own heading.
+ * The table is a grid, because each event has two rows, and the second
+ * is as wide as the table. The headings, rows, and day headings all use
+ * the same columns.
  */
 
-/* The two columns stretch to the taller of them, which is what gives
- * the change log's `position: sticky` somewhere to slide: a panel
- * column only as tall as its own panel has no room to move within. */
+/* Both columns have the same height, so that the change log can use
+ * `position: sticky`. */
 .review-with-panel {
   display: flex;
   gap: var(--space-4);
@@ -24,20 +21,14 @@
 
 /* The actions stay reachable down a long review.
  *
- * A sticky child cannot leave its parent's box, and the actions are
- * inside this header, so the header is what sticks -- pulled up by
- * the distance to the row the actions sit on, which leaves that row
- * on screen and takes the run picker and the meta line off it. The
- * distance is measured rather than stated: the meta line wraps at
- * narrow widths, and a number here would be right at one width only.
+ * The buttons are inside the header, so the header is sticky. It moves
+ * up until only its last row is on the screen. Measure this distance,
+ * because the text above that row can wrap.
  *
- * The revision picker shares that row and stays with them. Splitting
- * it out would mean either moving it or lifting the actions out of
- * the header, and it costs one line of height where it is.
+ * The revision picker is in the same row as the buttons.
  *
- * The background gains an opaque base because the strip that stays
- * is the transparent end of the gradient, and rows have to pass
- * behind it rather than through it. */
+ * Use an opaque background color, so that the table's rows do not show
+ * behind the header. */
 .run-header {
   position: sticky;
   top: calc(-1 * var(--run-header-away, 0px));
@@ -140,16 +131,14 @@ button.picker-row {
   cursor: pointer;
 }
 
-/* A run's row and the callout under it, which opens in place inside
- * the picker rather than over it: a popover opening from inside a
- * popover would take the one it was opened from with it. */
+/* A run's row and its ID, which opens inside the run picker. Opening
+ * another popover would close the picker. */
 .picker-row-group {
   display: flex;
   flex-direction: column;
 }
 
-/* The way into the run is the row's main area, so it fills what the
- * row leaves and carries the row's own hover. */
+/* The button to open the run fills the rest of the row. */
 .picker-row-open {
   display: flex;
   flex-direction: column;
@@ -178,32 +167,28 @@ button.picker-row:hover {
   background: color-mix(in srgb, var(--color-accent) 12%, transparent);
 }
 
-/* The revert on a revision's row. Smaller than a button elsewhere
- * because it sits inside a 330px popover beside two lines of text. */
+/* The revert button is small, to fit in the 330px panel. */
 .picker-row-action {
   flex: none;
   padding: 2px 7px;
   font-size: 11.5px;
 }
 
-/* The circled i is the whole control, so it takes the room an icon
- * takes and no more: the row it sits in has a label, a date, a count
- * and a status tag to fit beside it. */
+/* The button is the size of its icon, to leave space for the rest of
+ * the row. */
 .run-id-open {
   padding: 2px;
 }
 
-/* The last entry: not one of the runs, so it is separated from them
- * and carries the accent every other action on this screen does.
- * `.picker-row` resets the font, which is why this restates it. */
+/* The button to start a new run, in the accent color. `.picker-row`
+ * resets the font, so set it again. */
 .picker-row-new {
   color: var(--color-accent);
   font-family: var(--font-heading);
   font-size: 13px;
 }
 
-/* Between the runs and the entry that makes another one. A rule
- * rather than a gap, because a gap alone reads as spacing. */
+/* The line above the button to start a new run. */
 .popover-rule {
   height: 1px;
   margin: 4px 6px;
@@ -223,8 +208,7 @@ button.picker-row:hover {
   font-size: 13px;
 }
 
-/* A calendar key is lower case in the configuration and a name on
- * screen. */
+/* Capitalize the calendar's name. */
 .run-calendar {
   text-transform: capitalize;
 }
@@ -258,8 +242,7 @@ button.picker-row:hover {
   background: color-mix(in srgb, var(--color-accent) 8%, transparent);
 }
 
-/* A repeat's banner, in the repeat colour, so the sentence and the
- * edge on the rows it counts are one piece of news. */
+/* The banner for repeated events, in the same color as their rows. */
 .banner-notice {
   border-left-color: var(--color-notice);
   background: color-mix(in srgb, var(--color-notice) 12%, transparent);
@@ -282,9 +265,7 @@ button.picker-row:hover {
 /* — toolbar — */
 
 .toolbar {
-  /* Its controls keep their own width now that none of them breaks a
-   * label, so the row is what gives way when there is not enough of
-   * it to go round. */
+  /* Move controls to another line if there is not enough space. */
   flex-flow: row wrap;
   gap: 14px;
   align-items: center;
@@ -292,10 +273,7 @@ button.picker-row:hover {
   padding: 12px 14px;
 }
 
-/* The select-all control is a checkbox that carries its own label:
- * 16px of border says nothing about what it acts on, and what it acts
- * on -- the rows shown, not the run -- is the part worth reading now
- * that a search can be narrowing them. */
+/* The select-all button, which has a checkbox and a label. */
 .select-all {
   display: flex;
   flex: none;
@@ -309,9 +287,8 @@ button.picker-row:hover {
   cursor: pointer;
 }
 
-/* Its hover reaches the box inside it, so that rule sits with
- * '.checkbox' below rather than here: the descendant selector is the
- * more specific of the two and has to come after the one it beats. */
+/* The hover rule for its checkbox is below '.checkbox', because it is
+ * more specific. */
 
 .select-all:disabled {
   opacity: 0.45;
@@ -353,9 +330,8 @@ button.picker-row:hover {
   text-wrap: pretty;
 }
 
-/* A hint that is not true right now is not drawn.  The `display` above
- * outranks the browser's own rule for the `hidden` attribute, so
- * anything given a display of its own has to say this for itself. */
+/* The `display` value overrides the `hidden` attribute, so hide the
+ * element here. */
 .table-hint[hidden] {
   display: none;
 }
@@ -374,28 +350,17 @@ button.picker-row:hover {
 .event-row {
   display: grid;
 
-  /* The trailing track holds a per-row undo, which most rows do not
-   * have. Sized from the content it would shrink to nothing on the
-   * rows without one and to the control's width on the rows with one,
-   * so the name column - the only flexible one - would give up 60px on
-   * an edited row alone and every heading after it would sit over a
-   * different place. The floor reserves the control's width on every
-   * row instead; the fraction is what keeps the cell against the right
-   * edge once the name column reaches its 700px. */
+  /* The last column is for the undo button. Give it a minimum width in
+   * every row, so that the columns stay aligned. */
   grid-template-columns:
     24px minmax(300px, 700px) 240px 128px 128px 108px 32px
     minmax(72px, 0.25fr);
   gap: 14px;
 }
 
-/* Inset exactly as a row is.  Both read the track list above, but a
- * grid divides its *content* box, so a heading row boxed differently
- * from the rows under it lays its columns out on a different box -
- * which is a heading that never sits over the column it names. A row
- * is a `.row-card`, so what it is inset by is 12px of padding and the
- * card's 3px stripe; the heading carries the stripe as empty space
- * rather than adding 3px to the padding, so the two stay the same
- * measurement rather than one number copied into two places. */
+/* The heading must have the same padding and border width as a
+ * `.row-card`, so that the columns are aligned. Its 3px left border is
+ * transparent. */
 .table-head {
   align-items: end;
   border-left: 3px solid transparent;
@@ -443,8 +408,7 @@ button.picker-row:hover {
   color: var(--color-accent);
 }
 
-/* The collapse animates the row track from one fraction to none,
- * which slides a group of unknown height rather than jumping it. */
+/* Animate the row's height, because the group's height is unknown. */
 .day-body {
   display: grid;
   grid-template-rows: 1fr;
@@ -467,13 +431,11 @@ button.picker-row:hover {
   padding: 10px 12px;
 }
 
-/* A repeat carries the edge its own banner carries, so the two read
- * as one piece of news rather than a colour on a row and a sentence
- * above it. Not the alert colour: a row repeating another is a thing
- * to be told about and nothing is wrong with it.
+/* A repeated event uses the same color as its banner. Do not use the
+ * alert color, because it is not a problem.
  *
- * Before the blocking rule below and not after it. A row can be both,
- * and the one that stops the run being sent is the one worth seeing. */
+ * Keep this before the rule for blocking events, because an event can
+ * have both classes and must use the alert color. */
 .event-row-repeat {
   border-left-color: var(--color-notice);
 }
@@ -509,20 +471,14 @@ button.picker-row:hover {
   color: var(--color-accent-300);
 }
 
-/* The row's own line about what it repeats, in the repeat colour: the
- * edge, the banner and this are the same news said three times, and
- * the offset notes beside it are not, which is why they keep the
- * accent they share with everything else secondary. */
+/* The text for a repeated event, in the same color as its row. */
 .row-note-notice {
   color: var(--color-notice);
 }
 
-/* — what the calendar said —
+/* — calendar notes —
  *
- * The times and the control that opens the note sit on one line, so
- * the control reads as belonging to them rather than as a third note
- * under the title.  It is drawn on every row of a calendar that
- * carries notes, including the rows with nothing to show.
+ * Puts the calendar times and the note button on one line.
  */
 .row-note-line {
   align-items: center;
@@ -556,8 +512,7 @@ button.picker-row:hover {
   margin-top: 0;
 }
 
-/* A note is the calendar's text and may run to a paragraph, so the
- * callout scrolls rather than growing past the row it belongs to. */
+/* Long notes scroll. */
 .note-callout {
   display: flex;
   flex-direction: column;
@@ -617,9 +572,7 @@ button.picker-row:hover {
   box-shadow: inset 0 0 0 2px var(--color-surface);
 }
 
-/* The toolbar's box is inside its label rather than beside it, so the
- * pointer is over the label for most of the control's width and the
- * box would otherwise light up only on the 16px of itself. */
+/* Highlight the checkbox when the pointer is on any part of the button. */
 .select-all:hover:not(:disabled) .checkbox {
   border-color: var(--color-accent);
 }
@@ -691,17 +644,13 @@ button.picker-row:hover {
   display: none;
 }
 
-/* The panel is capped and the entries scroll inside it, rather than
- * the panel scrolling as a whole: its heading says what the list is
- * and its close button is the way out of it, and neither is any use
- * once reading the list has carried them off the top. */
+/* Only the entries scroll, so that the heading and the close button
+ * stay on the screen. */
 .log-panel {
   position: sticky;
 
-  /* Below the strip of header that stays: the two are both sticky and
-   * the header is drawn over this, so a panel starting at the top of
-   * the window would spend a long review with its heading and its
-   * close button underneath it. */
+  /* Keep the panel below the sticky header, so that its heading and
+   * close button are not hidden. */
   top: calc(var(--run-header-strip, 0px) + var(--space-4));
   width: 340px;
   max-height: 70vh;
@@ -725,9 +674,8 @@ button.picker-row:hover {
   flex-direction: column;
   gap: 10px;
 
-  /* The card is a flex column, so the list is the item that gives:
-   * `min-height` is what lets it shrink below its content and scroll,
-   * because a flex item's own minimum is its content otherwise. */
+  /* `min-height` lets the list become shorter than its contents, so
+   * that it scrolls. */
   min-height: 0;
   margin: 0;
   padding: 0;
@@ -749,10 +697,7 @@ button.picker-row:hover {
 
 /* — the selection toolbar — */
 
-/* It stands under the ordinary toolbar, which is another card of the
- * same shape, so it is marked down the edge: two identical bands
- * stacked would leave which one belongs to the selection to be worked
- * out from its contents. */
+/* The colored left border shows that this is for the selected events. */
 .toolbar-selection {
   flex-wrap: wrap;
   gap: 10px;
@@ -765,8 +710,7 @@ button.picker-row:hover {
   font-weight: var(--font-heading-weight);
 }
 
-/* Sits against the count rather than after a gap: the two are one
- * sentence about the same selection. */
+/* Keep this text close to the number of selected events. */
 .selection-hidden {
   margin-left: -4px;
 }
@@ -775,9 +719,7 @@ button.picker-row:hover {
   width: 220px;
 }
 
-/* The three slots controls read as one thing and wrap as one: a
- * number and its noun stranded on the line below the opportunity
- * they belong to would be a number about nothing. */
+/* Keep the role, number, and label together on one line. */
 .slots-group {
   display: flex;
   flex: none;
@@ -785,11 +727,9 @@ button.picker-row:hover {
   align-items: center;
 }
 
-/* Both after the rule above, which they narrow. The opportunity a
- * bulk slots names is the second chooser on this bar and the bar is
- * full: at the design's own width the row fits on one line by eight
- * pixels without this. Enough to tell two roles of one category
- * apart, which is where the names differ. */
+/* Keep both rules after the previous rule, because they override it.
+ * The width leaves space for the other controls and shows the end of
+ * the role's name. */
 .toolbar-selection .slots-role {
   width: 190px;
 }
@@ -803,10 +743,8 @@ button.picker-row:hover {
   margin-left: auto;
 }
 
-/* Removing is the only thing on this screen that takes rows away, so
- * it is the only control drawn in the alert colour. It still asks
- * nothing first: what it removes is a row in a run, which a revision
- * can be reverted to, and nothing has reached Amplify. */
+/* Removing events uses the alert color. It does not need confirmation,
+ * because the user can undo it by reverting to an earlier revision. */
 .btn-danger {
   color: var(--color-alert);
 }
@@ -817,9 +755,8 @@ button.picker-row:hover {
 
 /* — the time picker — */
 
-/* The same idea as the chooser's caret, for the field that opens the
- * list below: room reserved on the right, and a glyph standing in it
- * that the pointer passes straight through to the field. */
+/* Leave space for the icon that shows there is a list. It ignores
+ * clicks, so that they reach the field. */
 .time-field > .input {
   padding-right: 26px;
 }
@@ -858,8 +795,7 @@ button.picker-row:hover {
   color: var(--color-accent-300);
 }
 
-/* The whole day at a quarter-hour is ninety-six of them, so the list
- * scrolls rather than running off the page. */
+/* The list has 96 times, so it scrolls. */
 .cell-time .popover {
   max-height: 260px;
   overflow-y: auto;
@@ -888,10 +824,8 @@ button.picker-row:hover {
 
 /* — the Not collected tab —
  *
- * A stack of sections rather than a table: the reason is what a
- * reader came with, so it heads its group instead of being a column
- * repeated down one. The rows are `.row-card` from `components.css`,
- * which is what a list row is on every screen that has one. */
+ * Each reason has its own section. The rows use `.row-card` from
+ * `components.css`. */
 
 .uncollected-lede {
   max-width: 700px;
@@ -905,9 +839,8 @@ button.picker-row:hover {
   gap: 26px;
 }
 
-/* The log kept for the data model sits below the run's own groups,
- * with a gap wider than the one between them: it is a different list
- * about a different thing, and belongs to no run at all. */
+/* Add extra space above the unmatched titles, because they are not part
+ * of the run. */
 .uncollected-noted {
   margin-top: 30px;
 }
@@ -952,9 +885,7 @@ button.picker-row:hover {
   padding: 11px 16px;
 }
 
-/* The log kept for the data model is the run's own leavings no
- * longer: it belongs to no run, and the accent edge is what says so
- * beside the neutral ones above it. */
+/* The accent border shows that these titles are not part of the run. */
 .noted-row {
   border-left-color: var(--color-accent);
 }
@@ -979,8 +910,7 @@ button.picker-row:hover {
   margin-left: auto;
 }
 
-/* Said while the tab is being read. The icon turns for as long as
- * the line is up, which is the whole of what it says. */
+/* The loading message, which has an animated icon. */
 .reading {
   display: flex;
   gap: 7px;

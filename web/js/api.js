@@ -53,25 +53,20 @@ const UNREACHABLE = (
 const UNREADABLE = 'The service answered in a way this page could not read.';
 
 /**
- * A request the service refused, or could not answer.
+ * A request that failed or was refused.
  *
- * Carries what the problem document held, so a screen can show the
- * detail where there is one and the reference either way. The
- * reference is the whole point of the class: at 500 and above it is
- * the only thing connecting what somebody saw to what was logged.
+ * Has the problem document's values. The reference identifies the
+ * error in the service's log.
  */
 export class ApiError extends Error {
   /**
-   * @param {Object} fields What the document held.
-   * @param {number} fields.status HTTP status, or 0 when nothing
-   *     answered.
-   * @param {string} fields.detail What to show. Already safe to
-   *     display: the service replaces the reason with a fixed sentence
-   *     on the statuses where the reason is not the caller's to see.
-   * @param {string} [fields.title] Short summary of the problem type.
-   * @param {string} [fields.reference] What to quote when reporting it.
-   * @param {number} [fields.retryAfter] Seconds to wait, when the
-   *     service said.
+   * @param {Object} fields The problem document's values.
+   * @param {number} fields.status The status code, or 0 when there is
+   *     no response.
+   * @param {string} fields.detail The message, which is safe to show.
+   * @param {string} [fields.title] A short summary of the problem type.
+   * @param {string} [fields.reference] The error's reference.
+   * @param {number} [fields.retryAfter] The number of seconds to wait.
    */
   constructor({ status, detail, title = '', reference = '', retryAfter = 0 }) {
     super(detail);

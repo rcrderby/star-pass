@@ -13,8 +13,7 @@
 // Imports - Local
 import { remember, restore } from './scroll.js';
 
-/* What each route is called, so that nothing matches on a spelling.
- */
+/* The names of the routes. */
 export const HOME = 'home';
 export const RUNS = 'runs';
 export const RUN = 'run';

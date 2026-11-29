@@ -173,7 +173,7 @@ export function timeField({ value, label, busy, onChoose }) {
     const minutes = asMinutes(field.value);
 
     if (minutes === null) {
-      /* The value is not a time, so restore the previous value. */
+      /* The value is not a time, so restore the saved time. */
       field.value = value;
 
       return;

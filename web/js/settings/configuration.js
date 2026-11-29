@@ -1,36 +1,27 @@
-/* What the service resolved at start up, and how long it keeps what a
- * run leaves behind.
+/* The service's settings and retention periods.
  *
- * A pure reading of `GET /v1/config`: every value was answered by the
- * service, and nothing here works one out.
+ * Shows the values from `GET /v1/config`. Do not calculate any of them.
  *
- * **Two columns, not three.**  Where a value came from - a default,
- * the environment, fixed in the tool - is not published, so a third
- * column would be blank or invented.
+ * **Do not add a column for a setting's source**, because the API does
+ * not return it.
  *
- * The words are this client's.  The contract answers with a zone, a
- * threshold and three numbers of days, and saying what each is
- * measured from is the job of whoever shows it.
+ * This file has the text for each value.
  */
 
 import { el, icon } from '../dom.js';
 import { counted } from '../format.js';
 
-/* What a calendar searched for nothing in particular is said to be
- * searched for.  An empty query string is a value rather than an
- * absence: it returns the whole window, which is what makes a search
- * miss impossible on a calendar configured with one. */
+/* The text for an empty search term, which returns every event. */
 const EVERYTHING = 'All events';
 
-/* Stood in for a list the deployment configured nothing in. */
+/* The text for an empty list. */
 const NOTHING = '—';
 
 /* How a list of terms is joined. */
 const TERM_GAP = ', ';
 
-/* The note under the settings table.  The zone above is the one a
- * window's dates are read in, and it belongs to the service rather
- * than to whoever is looking at this page. */
+/* The text below the table, which explains that the time zone is the
+ * service's. */
 const TIMEZONE_NOTE = (
   'Runs use the configured time zone to read and display calendar data.'
 );
@@ -42,9 +33,7 @@ const SEARCH_NOTE = [
     + 'as "Not Collected" and may be added to a run manually.'
 ];
 
-/* What each row of the settings table is called and how its value is
- * worded.  A table rather than three builders, because the difference
- * between the rows is data. */
+/* Each setting's name, and a function to format its value. */
 const SETTINGS = [
   {
     name: 'Time zone',
@@ -60,11 +49,8 @@ const SETTINGS = [
   }
 ];
 
-/* What is kept, for how long, and why that is the window it is on.
- * Three axes rather than one: the first two expire by age and
- * the third is answered by the data model coming to match a title,
- * and a single window over all three would delete the thing one of
- * them measures. */
+/* Each type of data, its retention period, and why it is kept.
+ * Unmatched titles are also removed when the data model matches them. */
 const STORES = [
   {
     name: 'Job Logs',
@@ -120,11 +106,8 @@ function searchedFor(calendar) {
 function pairTable(heading, second, rows) {
   return el(
     'table',
-    /* The preview's table, which is the one table this interface
-     * has. A second one styled separately would be two things that
-     * have to look identical and no reason for them to stay that
-     * way; what `settings-table` adds is the column widths, because
-     * a name and a value are not a preview's five columns. */
+    /* Use the same table style as the preview. `settings-table` sets
+     * the column widths. */
     { class: 'table settings-table' },
     el(
       'thead',
@@ -192,10 +175,9 @@ export function resolvedSettings(config) {
   ];
 }
 
-/** Return what is kept and for how long.
+/** Return the retention period for each type of data.
  *
- * @param {Object} retention The windows, as the configuration
- *     publishes them.
+ * @param {Object} retention The retention periods from the API.
  * @returns {HTMLElement} The rows.
  */
 export function stateRows(retention) {

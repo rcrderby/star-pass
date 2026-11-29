@@ -55,7 +55,7 @@ document.addEventListener('pointerdown', (event) => {
 }, true);
 
 /**
- * A button, and what it opens beside itself.
+ * A control and the panel that it opens.
  */
 export class Popover {
   /** Create the control and set the panel's contents.

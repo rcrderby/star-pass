@@ -66,7 +66,7 @@ function metaText(run) {
 }
 
 /**
- * The list, and what it is in the middle of doing.
+ * The runs list and its state.
  */
 export class RunsScreen {
   /** Save the runs and show them.

@@ -1,22 +1,18 @@
 /* Settings: what this service is running on, and what it will not do.
  *
- * Read only.  **There is no way to write a credential**, so nothing
- * here asks for one; rotation is changing the secret and restarting,
- * which this screen says out loud.
+ * Read-only. **Do not add a way to change a credential.** To change
+ * one, change the secret and restart the service.
  *
- * **No credential is read when the screen opens.**  A test is a real
- * request to Amplify or the League Calendar, rate-limited for that
- * reason, so each card says it has not been checked until it has been
- * and the last four characters arrive with the answer.
+ * **Do not test credentials when the screen opens**, because tests send
+ * requests and have a rate limit. Before a test, show that the
+ * credential has not been checked.
  *
- * **The motion setting lives here**, in three levels, with the theme
- * control in the top bar as the other half of the same choice.  Both
- * are kept in this browser and nowhere else.
+ * **This screen has the motion setting**, with three levels. The top
+ * bar has the theme setting. The browser stores both.
  *
- * One call in flight at a time for each credential, the answer is what
- * the screen redraws from, and a refused call is a line beside what it was about.  The
- * read this screen is made of is the exception: there is nothing else
- * to look at when it fails.
+ * Each credential can have one active request. Show a refused request
+ * beside its credential. If the settings cannot be read, show an error
+ * for the whole screen.
  */
 
 import {
@@ -37,7 +33,7 @@ const MOTIONS = [
   { key: 'smooth', word: 'Smooth' }
 ];
 
-/* What is said when the screen itself could not be read. */
+/* The heading when the settings cannot be read. */
 const UNREADABLE = 'These settings could not be read';
 
 /* The heading and the line under it. */
@@ -46,12 +42,10 @@ const LEDE = (
   'Service and state configuration'
 );
 
-/* Said of everything above the appearance section: it is the
- * service's, and this screen only reports it. */
+/* The label for the service's settings. */
 const READ_ONLY = 'read only';
 
-/* Said of the appearance section, which is the one thing on this
- * screen that is not the service's. */
+/* The label for settings that the browser stores. */
 const THIS_BROWSER = 'this browser';
 
 const CREDENTIALS_HEADING = 'Credentials';
@@ -78,10 +72,8 @@ const APPEARANCE_NOTE = (
 );
 const MOTION_LABEL = 'Motion';
 
-/* What each credential card says about itself, and the call that
- * tests it.  The label names the service it is for rather than the
- * variable it is set in: which variable that is is a fact about the
- * deployment, and no field publishes it. */
+/* Each credential's text, and the function that tests it. Use the name
+ * of its service, and not of its environment variable. */
 const CREDENTIALS = [
   {
     key: 'amplify',
@@ -103,16 +95,13 @@ const CREDENTIALS = [
 /* How each calendar is named under the League Calendar card. */
 const CALENDAR_LABEL = '{calendar} calendar';
 
-/* How often each credential may be tested, from the service's
- * configuration. */
+/* The text for a credential test's rate limit. */
 const TEST_NOTE = 'Allows {attempts} {tests} per {window}.';
 
-/* What the four published characters are shown as.  Said as an ending
- * rather than printed alone, so nobody reads them as the credential. */
+/* Hides all but the last four characters of a credential. */
 const MASK = '••••••••••••••••••••';
 
-/* The three things the card can say about the credential, and the
- * fourth it says before anything has been asked. */
+/* The text before a test, during a test, and for each result. */
 const UNCHECKED = 'Not checked yet';
 const CHECKING = 'Checking now';
 const WORKING = 'Working';
@@ -121,47 +110,41 @@ const NOT_WORKING = 'Not working';
 const TEST = 'Test';
 const TESTING = 'Checking';
 
-/* Said above the reason when the test itself was refused, rather than
- * answered.  A different thing from a credential Amplify would not
- * take: nothing reached Amplify at all. */
+/* The message when a test is refused. This does not mean that the
+ * credential failed. */
 const REFUSED = 'The credential could not be tested.';
 
-/* Said only where there is no number to count down from.  When there
- * is one, the wait is on the button instead: a sentence and a control
- * counting the same seconds down together are two things to read, and
- * the one worth watching is the one that becomes usable. */
+/* The message for a rate limit with no time to wait. Otherwise, the
+ * button shows the time. */
 const COME_BACK_SOON = 'Try again shortly.';
 
-/* What the button says while it is waiting, in place of 'Test'. */
+/* The button's label during the wait. */
 const COME_BACK = 'Try again in {seconds}s';
 
 /* Where the version is shown, and what it is called. */
 const VERSION_LABEL = 'Running star-pass';
 
-/** Return what a credential's card holds before it has been tested.
+/** Return the state of a credential that has not been tested.
  *
- * @returns {Object} No answer, nothing in the air, nothing refused.
+ * @returns {Object} The state, with no result, request, or error.
  */
 function untested() {
   return {
     answer: null,
     testing: false,
     refusal: null,
-    /* When the service will take another test, as a timestamp.
-     * Zero when nothing is waiting. */
+    /* The time when another test is allowed, or 0. */
     waitUntil: 0
   };
 }
 
 /** Return how many whole seconds the caller still has to wait.
  *
- * Worked out from a deadline each time it is asked rather than
- * decremented on a tick: a background tab has its timers throttled,
- * and a counter that lost ticks would still be counting down when the
- * service had long since stopped refusing.
+ * Uses the end time, because browsers can delay timers in background
+ * tabs.
  *
  * @param {Object} test A credential test's state.
- * @returns {number} Seconds left, and never below zero.
+ * @returns {number} The number of seconds, which is not below 0.
  */
 function secondsLeft(test) {
   if (test.waitUntil === 0) {
@@ -177,7 +160,7 @@ function secondsLeft(test) {
  * @param {string} options.heading What it is called.
  * @param {string} [options.tag] The pill beside the heading.
  * @param {string} options.note The line under the heading.
- * @param {...(Node|Array|null)} contents What it holds.
+ * @param {...(Node|Array|null)} contents The section's contents.
  * @returns {HTMLElement} The section.
  */
 function section({ heading, tag = '', note }, ...contents) {
@@ -195,7 +178,7 @@ function section({ heading, tag = '', note }, ...contents) {
   );
 }
 
-/** Return the words and icon for an answer that came back.
+/** Return the text and icon for a test's result.
  *
  * @param {boolean} working Whether it worked.
  * @returns {Object} The words and the icon beside them.
@@ -206,7 +189,7 @@ function answeredStatus(working) {
     : { words: NOT_WORKING, glyph: 'warning-circle', alert: true };
 }
 
-/** Return what the card says the credential is.
+/** Return the credential's status.
  *
  * @param {Object} test A credential test's state.
  * @returns {Object} The words and the icon beside them.
@@ -223,9 +206,9 @@ function credentialStatus(test) {
   return answeredStatus(test.answer.working);
 }
 
-/** Return what a status line is drawn as.
+/** Return the CSS class for a status.
  *
- * @param {Object} status What the line says.
+ * @param {Object} status The status.
  * @param {boolean} [checking] Whether a test is in the air.
  * @returns {string} Its classes.
  */
@@ -245,7 +228,7 @@ function statusClass(status, checking = false) {
 
 /** Return a status line: an icon and the words beside it.
  *
- * @param {Object} status What the line says.
+ * @param {Object} status The status.
  * @param {boolean} [checking] Whether a test is in the air.
  * @returns {HTMLElement} The line.
  */
@@ -258,14 +241,12 @@ function statusLine(status, checking = false) {
   );
 }
 
-/** Return the line naming the last four characters, where there are
- * any to name.
+/** Return the text for a credential's last four characters.
  *
- * Absent until a test has answered, because the four characters are
- * part of that answer and nothing else publishes them.
+ * Only a test returns these characters.
  *
  * @param {Object} test A credential test's state.
- * @returns {HTMLElement|null} The line, or nothing to show yet.
+ * @returns {HTMLElement|null} The text, or null before a test.
  */
 function maskedValue(test) {
   if (test.answer === null || !test.answer.lastFour) {
@@ -278,20 +259,18 @@ function maskedValue(test) {
   });
 }
 
-/** Return why nothing was asked of the service a credential is for.
+/** Return the reason a test was refused.
  *
- * Asked too often is shown as the service worded it, which states the
- * limit.  Every other refusal follows the sentence saying the
- * credential could not be tested.
+ * For a rate limit, shows only the service's message. Otherwise, also
+ * says that the credential could not be tested.
  *
- * @param {ApiError} refusal What came back instead of an answer.
+ * @param {ApiError} refusal The error from the request.
  * @param {boolean} waiting Whether the button is counting down.
  * @returns {HTMLElement} The line.
  */
 function refusalLine(refusal, waiting) {
-  /* A refusal with seconds on it has them on the button, which is
-   * counting them down.  One without still has to say that waiting is
-   * what to do about it. */
+  /* The button shows the time to wait. If there is no time, say to
+   * wait. */
   const said = refusal.isTooOften
     ? `${refusal.detail}${waiting ? '' : ` ${COME_BACK_SOON}`}`
     : `${REFUSED} ${refusal.detail}`;
@@ -311,11 +290,10 @@ function refusalLine(refusal, waiting) {
   );
 }
 
-/** Return the button that asks, and says why it cannot be pressed.
+/** Return the test button.
  *
- * Disabled while a test is in the air and again while the service is
- * still refusing, because a control that can be pressed to be told
- * "not yet" is one that teaches a reader to press it and wait.
+ * Disable the button during a test and during the wait for the rate
+ * limit.
  *
  * @param {Object} test A credential test's state.
  * @param {Function} onTest What pressing it does.
@@ -370,13 +348,12 @@ function testButton(test, onTest) {
   );
 }
 
-/** Return what each calendar answered, under the League Calendar card.
+/** Return each calendar's result.
  *
- * Absent until a test has answered, and for a credential whose answer
- * has no calendars in it.
+ * Only a League Calendar test returns these results.
  *
  * @param {Object} test A credential test's state.
- * @returns {HTMLElement|null} The list, or nothing to show.
+ * @returns {HTMLElement|null} The list, or null.
  */
 function calendarList(test) {
   if (test.answer === null || !test.answer.calendars?.length) {
@@ -429,7 +406,7 @@ function perWindow(seconds) {
 /** Return how often each credential may be tested.
  *
  * @param {Object|null} limit The service's 'credentialTestLimit'.
- * @returns {string|null} The note, or nothing when there is no limit.
+ * @returns {string|null} The text, or null when there is no limit.
  */
 function testNote(limit) {
   if (!limit) {
@@ -467,8 +444,7 @@ function credentialCard(credential, test, note, onTest) {
     ),
     el('span', { class: 'muted note', text: credential.need }),
     note === null ? null : el('span', { class: 'muted micro', text: note }),
-    /* Why the service would not take it, which is an answer rather
-     * than a failure and is written for a person. */
+    /* The reason the credential was refused. */
     test.answer === null || test.answer.reason === null
       ? null
       : el('p', {
@@ -477,9 +453,8 @@ function credentialCard(credential, test, note, onTest) {
         text: test.answer.reason
       }),
     calendarList(test),
-    /* Nothing reached the service at all: too many attempts, or this
-     * service could not answer. A 4xx carries the reason, and at 500
-     * and above only the reference is real. */
+    /* The test was refused. An error with a status of 500 or above has
+     * a reference and no reason. */
     test.refusal === null
       ? null
       : refusalLine(test.refusal, secondsLeft(test) > 0)
@@ -515,15 +490,15 @@ function motionControl(appearance, onChoose) {
 }
 
 /**
- * What the service was configured with, and what it will not do.
+ * The settings screen and its state.
  */
 export class SettingsScreen {
-  /** Prepare the screen, and read what it is made of.
+  /** Set up the screen, and load the settings.
    *
-   * @param {Object} what What it is drawn from.
+   * @param {Object} what The screen's data.
    * @param {Appearance} what.appearance The page's theme and motion.
    * @param {Object} handlers The screen's navigation handlers.
-   * @param {Function} handlers.onBack Return to what was showing.
+   * @param {Function} handlers.onBack Returns to the previous screen.
    */
   constructor({ appearance }, handlers) {
     this.appearance = appearance;
@@ -539,8 +514,7 @@ export class SettingsScreen {
       )
     };
 
-    /* The tick that redraws the countdowns, and nothing while there is
-     * no countdown to redraw. */
+    /* The timer that updates the time to wait, or null. */
     this.ticking = null;
 
     this.element = el('div', { class: 'screen settings' });
@@ -550,9 +524,8 @@ export class SettingsScreen {
 
   /** Read the settings and the version, and draw them.
    *
-   * Asked for together rather than one after another: neither is
-   * worth a screen of its own, and two sequential reads would draw a
-   * screen assembled from two moments.
+   * Sends both requests at the same time, so that their results are
+   * consistent.
    *
    * @returns {Promise<void>} Resolves after the screen displays.
    */
@@ -590,14 +563,12 @@ export class SettingsScreen {
     });
   }
 
-  /** Ask the service a credential is for whether it works.
+  /** Test a credential.
    *
-   * The answer replaces whatever the card said before it, including
-   * the reason a previous attempt gave: a card showing this answer
-   * beside the last one's complaint would be showing two.
+   * Replaces the previous result and any error.
    *
    * @param {Object} credential Which credential, from 'CREDENTIALS'.
-   * @returns {Promise<void>} When the card says what it found.
+   * @returns {Promise<void>} Resolves when the result is shown.
    */
   async test(credential) {
     const test = this.state.tests[credential.key];
@@ -625,7 +596,8 @@ export class SettingsScreen {
     }
   }
 
-  /** Redraw once a second until no card has anything left to wait for.
+  /** Redraw the screen every second until no credential has a time to
+   * wait.
    *
    * @returns {void}
    */
@@ -638,14 +610,11 @@ export class SettingsScreen {
       () => {
         const tests = Object.values(this.state.tests);
 
-        /* The refusal goes with the wait it was counting: it said
-         * the test had been asked for too often, which stops being
-         * true at this tick.  The card goes back to saying the
-         * credential has not been checked.
+        /* Clear the rate limit message at the end of the wait. The
+         * status is then unchecked.
          *
-         * Only ever the too-often refusal: nothing else sets a
-         * deadline, and the button is disabled for its whole
-         * length. */
+         * Only a rate limit sets a time to wait, and the button is
+         * disabled until then. */
         tests
           .filter((test) => test.waitUntil !== 0 && secondsLeft(test) === 0)
           .forEach((test) => {
@@ -653,10 +622,8 @@ export class SettingsScreen {
             test.waitUntil = 0;
           });
 
-        /* The last tick is the one that puts the buttons back, so the
-         * timer is let go of before the draw rather than after: a
-         * draw that threw would otherwise leave it running against a
-         * screen nothing is redrawing. */
+        /* Stop the timer before the redraw, so that an error does not
+         * leave it running. */
         if (tests.every((test) => test.waitUntil === 0)) {
           this.stopTicking();
         }
@@ -678,11 +645,10 @@ export class SettingsScreen {
     }
   }
 
-  /** Let go of anything still running when the screen goes.
+  /** Stop the timer when the user leaves the screen.
    *
-   * Called by the shell as it puts another screen on.  Without it a
-   * countdown left behind would go on redrawing an element no longer
-   * in the page, once a second, for as long as the tab is open.
+   * Otherwise, it would keep redrawing a screen that is not on the
+   * page.
    *
    * @returns {void}
    */
@@ -700,7 +666,8 @@ export class SettingsScreen {
     this.draw();
   }
 
-  /** Return the head, which is on screen before anything is read.
+  /** Return the top of the screen, which is shown before the settings
+   * load.
    *
    * @returns {HTMLElement} The heading, its line, and the way back.
    */
@@ -725,16 +692,10 @@ export class SettingsScreen {
         el('h1', { class: 'screen-title', text: TITLE }),
         el('span', { class: 'muted meta', text: LEDE }),
 
-        /* Under the lede rather than at the foot of the page.  This
-         * is the screen somebody opens to ask what the deployment is,
-         * and the version is the shortest answer to it -- read once,
-         * from a standing start, by somebody who will not scroll to
-         * the bottom of a settings page to find it.
+        /* Show the version at the top of the screen, so that it is easy
+         * to find.
          *
-         * Drawn only once there is one: the head is on screen before
-         * the read that fetches it lands, and 'draw' refills the head
-         * as well as the body, so an empty line here would be a line
-         * of nothing until it arrives. */
+         * Show it only after it loads, so that there is no empty line. */
         this.state.version === ''
           ? null
           : el(
@@ -747,9 +708,9 @@ export class SettingsScreen {
     );
   }
 
-  /** Return the sections, once there is something to draw them from.
+  /** Return the sections, after the settings load.
    *
-   * @returns {Array<Node>} What the screen holds.
+   * @returns {Array<Node>} The sections.
    */
   sections() {
     const { config } = this.state;
@@ -791,8 +752,7 @@ export class SettingsScreen {
     ];
   }
 
-  /** Return what goes under the head: the sections, the failure that
-   * replaced them, or nothing while the read is in the air.
+  /** Return the sections, an error, or nothing while the settings load.
    *
    * @returns {Array<Node>|Node|null} The body.
    */

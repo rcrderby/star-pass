@@ -92,12 +92,12 @@ function heading(state) {
 }
 
 /**
- * A collection, followed until it is over.
+ * The progress of a collection.
  */
 export class CollectingScreen {
-  /** Watch one collection.
+  /** Set up the screen.
    *
-   * @param {Object} what What is being collected.
+   * @param {Object} what The collection to show.
    * @param {Object} what.job The job doing it.
    * @param {string} [what.calendar] The calendar, if this page started
    *     the collection. Otherwise, it is read from the run.

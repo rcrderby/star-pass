@@ -1,22 +1,12 @@
-/* What sending this run would create, before it does.
+/* Shows the preview of a send.
  *
- * **The preview is the duplicate check.**  The design draws them as
- * two things -- a table, and a spinner beside the send button saying
- * Amplify is being asked -- because the prototype worked the totals
- * out in the page and then went looking for what already existed.
- * One request answers both here: every opportunity the revision
- * touches is read from Amplify while the preview is built, so
- * `willCreate` is already net of what Amplify holds and `skipped`
- * names each row that will not arrive.  So the spinner is this
- * request being in flight, and "Check again" asks for the preview
- * again.
+ * **The preview request checks Amplify for existing shifts.**
+ * `willCreate` does not include them, and `skipped` lists them. The
+ * loading icon is shown during this request, and "Check again" repeats
+ * it.
  *
- * Nothing on this screen is worked out from the events.  Every figure
- * is the server's -- counted by shift identity rather than by rows,
- * grouped by Amplify opportunity rather than by category, and net of
- * a live read.  A second implementation of any of it would be a
- * screen that could disagree with the send about what is about to
- * happen.
+ * Use only the numbers from the API. Do not calculate them from the
+ * events, because they could be different from the send.
  */
 
 import { el, icon } from '../dom.js';
@@ -26,26 +16,20 @@ import { phrase } from '../phrases.js';
 /* The columns, in the order the design gives them. */
 const HEADERS = ['Opportunity', 'New shifts', 'Dates'];
 
-/* What the row's date cell says when a send would create nothing
- * under this opportunity, which is what an opportunity Amplify
- * already holds every shift for looks like. */
+/* The date text for an opportunity with no new shifts. */
 const NOTHING_LEFT = 'Already in Amplify';
 
-/* While the preview is being read, and when it could not be.  The
- * lead says what this screen knows -- the check did not happen, so
- * nothing will be sent -- and what stopped it is the service's own
- * sentence beside it.  This screen cannot tell an Amplify refusal
- * from a star-pass API that never answered, and naming one of them
- * for both is how a reader is sent to look at the wrong service. */
+/* The messages while the preview loads, and when it fails. Show the
+ * service's reason, because this screen does not know which service
+ * failed. */
 const CHECKING = 'Checking Amplify first';
 const CHECK_FAILED = (
   'The check for existing shifts in Amplify was unsuccessful. You may '
   + 'not send this run until the check succeeds.'
 );
 
-/* When the run asks for nothing Amplify does not already have. Its
- * own sentence rather than a disabled button with no explanation,
- * because it is the one blocked state that is not a fault. */
+/* The message when all of the shifts are already in Amplify. This is
+ * not an error. */
 const NOTHING_TO_SEND = (
   'Amplify already has shifts for each line in this run.'
 );
@@ -53,7 +37,8 @@ const NOTHING_TO_SEND = (
 /** Return the days a row's new shifts fall on.
  *
  * @param {Object} row One preview row.
- * @returns {string} One day, a span, or what an empty row says.
+ * @returns {string} One date, the first and last dates, or the text for
+ *     no new shifts.
  */
 function datesText(row) {
   if (row.firstDate === null || row.lastDate === null) {
@@ -65,10 +50,10 @@ function datesText(row) {
     : `${shortDay(row.firstDate)} to ${shortDay(row.lastDate)}`;
 }
 
-/** Return the note under an opportunity naming what it already holds.
+/** Return the text for an opportunity's existing shifts.
  *
  * @param {Object} row One preview row.
- * @returns {HTMLElement|null} The note, or nothing to say.
+ * @returns {HTMLElement|null} The text, or null.
  */
 function skippedNote(row) {
   if (row.alreadyInAmplify === 0) {
@@ -110,9 +95,8 @@ function previewRow(row) {
 
 /** Return the sentence under the heading.
  *
- * Says what a send would do, what stops it and what Amplify already
- * has, in one place, because the table below it is grouped by opportunity
- * and a reader counting rows would not arrive at the same figure.
+ * Includes the new shifts, the events that block the send, and the
+ * shifts already in Amplify.
  *
  * @param {Object} preview A preview from the API.
  * @returns {string} The line.
@@ -147,11 +131,11 @@ export function summaryLine(preview) {
 
 /** Return why the send button is not available.
  *
- * Reasons are the ones the preview published, worded here and grouped
- * into one sentence for each reason.
+ * Has one sentence for each reason in the preview.
  *
  * @param {Object} preview A preview from the API.
- * @returns {string} The line, or an empty string when nothing blocks.
+ * @returns {string} The text, or an empty string if nothing blocks the
+ *     send.
  */
 export function blockedReason(preview) {
   if (preview.totals.blockingEvents === 0) {
@@ -174,12 +158,9 @@ export function blockedReason(preview) {
     .join(' ');
 }
 
-/* What a line of the Checks card can be. **A finding is not a
- * fault**: a shift Amplify already holds, a row asked for twice and a
- * length an opportunity shortened are all things a reader should be
- * told and none of them is wrong. Drawn as problems, they would put
- * three warnings on a card describing a run with nothing the matter
- * with it, and the two that *are* problems would stop standing out. */
+/* The styles for each check. **Only use the problem style for
+ * problems.** Existing shifts, repeated events, and shortened shifts
+ * are not problems. */
 const GOOD = { class: 'check', glyph: 'check-circle' };
 const NOTED = { class: 'check check-noted', glyph: 'info' };
 const BAD = { class: 'check check-bad', glyph: 'warning-circle' };
@@ -187,9 +168,8 @@ const BAD = { class: 'check check-bad', glyph: 'warning-circle' };
 /** Return one line of the Checks card.
  *
  * @param {Object} kind One of `GOOD`, `NOTED` or `BAD`.
- * @param {string} words What it says.
- * @param {string} [glyph] An icon of its own, where the kind's is not
- *     the one the design gives this line.
+ * @param {string} words The check's text.
+ * @param {string} [glyph] An icon to use in place of the style's icon.
  * @returns {HTMLElement} The line.
  */
 function check(kind, words, glyph = null) {
@@ -201,15 +181,13 @@ function check(kind, words, glyph = null) {
   );
 }
 
-/** Return what the Checks card says, in the design's order.
+/** Return the checks, in order.
  *
- * Each is stated whichever way it came out. A card that listed only
- * problems would be a card a reader could not tell from one that had
- * not finished.
+ * Always shows every check, including those with no problems.
  *
  * @param {Object} preview A preview from the API.
- * @param {Object} run The run, for the two figures the preview does
- *     not carry: shortened shifts and the changes made in review.
+ * @param {Object} run The run, which has its shortened shifts and
+ *     changes. These are not in the preview.
  * @returns {Array<HTMLElement>} The lines.
  */
 export function checks(preview, run) {
@@ -287,7 +265,7 @@ export function checksCard(preview, run) {
   );
 }
 
-/** Return the table of what each opportunity would receive.
+/** Return the table of opportunities.
  *
  * @param {Object} preview A preview from the API.
  * @returns {HTMLElement} The table, or what stands in for an empty one.
@@ -318,10 +296,8 @@ export function previewTable(preview) {
 
 /** Return the row of controls under the table.
  *
- * The button says the number, which is the number the confirmation
- * restates and the number `expectedShiftCount` carries: one figure,
- * said three times, so that what somebody clicks is what the service
- * checks.
+ * The button opens the confirmation dialog, which has the number of
+ * shifts.
  *
  * @param {Object} state The screen's state.
  * @param {Object} handlers The event handlers.
@@ -344,13 +320,8 @@ export function previewActions(state, handlers) {
         onclick: handlers.onConfirm
       },
 
-      /* It opens the confirmation, and the confirmation is what
-       * sends. A button saying "Send 12 shifts to Amplify" over a
-       * screen whose whole job is to be read first is a button
-       * claiming to be the last one, and the count belongs to the
-       * step that acts on it -- which is where the number in the
-       * title, the number in the button and the number the request
-       * carries all have to be the same one. */
+      /* Do not use "Send" in this label, because the button only opens
+       * the confirmation dialog. */
       icon('magnifying-glass'),
       'Review this send'
     ),

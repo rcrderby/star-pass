@@ -62,13 +62,10 @@ function remember(key, value) {
 }
 
 /**
- * The page's theme and how much it moves.
- *
- * One object because the two settings are set the same way, are kept
- * the same way, and are both written onto the same root element.
+ * The page's theme and motion settings.
  */
 export class Appearance {
-  /** Read what was remembered and put it on the page.
+  /** Load the saved settings and apply them.
    *
    * @param {HTMLElement} [root] The element to set the attributes on.
    *     Defaults to the root element, which includes the page's

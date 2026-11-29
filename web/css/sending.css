@@ -1,12 +1,8 @@
-/* The three screens a run leaves by: what a send would create, the
- * confirmation, and the send as it happens.
+/* The preview, the confirmation dialog, and the progress of a send.
  *
- * Two column layouts and a modal, at the handoff's interface density.
- * The one thing worth saying twice: **no size here is set from a
- * script through a `style` attribute**. The Content Security Policy
- * is `default-src 'self'` with no `unsafe-inline`, which refuses one
- * -- so the progress bar's width arrives as a custom property, which
- * a script may set and this file reads.
+ * **Do not set styles with a `style` attribute**, because the
+ * Content-Security-Policy does not allow them. JavaScript sets a CSS
+ * property for the width of the progress bar.
  */
 
 .screen {
@@ -115,10 +111,8 @@
   animation: om-spin 1s linear infinite;
 }
 
-/* Against the first line of the words rather than the middle of them:
- * the sentence carries the service's own reason and runs to two lines
- * on a narrow window, and an icon halfway down a paragraph reads as
- * belonging to neither line. */
+/* Align the icon with the first line of the text, because the message
+ * can wrap. */
 .preview-failed,
 .preview-blocked {
   align-items: baseline;
@@ -126,10 +120,8 @@
   text-wrap: pretty;
 }
 
-/* The sentence and the reference are one item beside the icon, the
- * shape `refusalNotice` already uses: as separate items they are
- * separate things to wrap, and a sentence long enough to take the
- * whole line leaves the icon alone on the one above it. */
+/* Keep the message and the reference together, so that the icon stays
+ * beside them when the text wraps. */
 .failed-words {
   display: flex;
   gap: 8px;
@@ -275,9 +267,8 @@
   background: color-mix(in srgb, var(--color-text) 10%, transparent);
 }
 
-/* The width is a custom property a script sets, because the policy
- * refuses a `style` attribute and a stylesheet cannot know how far a
- * send has got. */
+/* JavaScript sets a CSS property for the width. The
+ * Content-Security-Policy does not allow a `style` attribute. */
 .progress-fill {
   width: var(--progress, 0%);
   height: 100%;
@@ -335,9 +326,8 @@
   color: inherit;
 }
 
-/* After the plain row, because each of these outranks it and a rule
- * that outranks one it precedes is a rule whose order nobody can
- * reason about. */
+/* Keep these after the main rule for rows, because they are more
+ * specific. */
 .send-row-sending > .icon {
   color: var(--color-accent);
   animation: om-spin 1s linear infinite;
@@ -367,10 +357,8 @@
   color: var(--color-alert);
 }
 
-/* The opportunity an interrupted send was working on. Marked, because
- * it is the one thing on the screen nobody knows the answer to, and
- * not in the alert colour, because nothing refused anything -- what
- * happened to it is a question rather than a fault. */
+/* The active opportunity of an interrupted send. Do not use the alert
+ * color, because its result is unknown. */
 .send-row-unknown {
   border-left-color: var(--color-accent-600);
 }

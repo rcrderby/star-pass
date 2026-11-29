@@ -271,7 +271,7 @@ function toolbar(state, shown, handlers) {
 }
 
 /**
- * One run on screen, and the client-only state of looking at it.
+ * The review screen and its state.
  */
 export class ReviewScreen {
   /** Save the data and set up the screen.

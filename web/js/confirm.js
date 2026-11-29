@@ -15,10 +15,10 @@ import { el, icon } from './dom.js';
 import { Modal } from './modal.js';
 
 /**
- * A confirmation, and the focus it takes and gives back.
+ * A dialog that confirms an action.
  */
 export class ConfirmDialog {
-  /** Build the dialog over whatever opened it.
+  /** Create the dialog.
    *
    * @param {Object} what The action to confirm.
    * @param {string} what.title The question, as a heading.
