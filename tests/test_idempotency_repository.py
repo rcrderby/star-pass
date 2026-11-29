@@ -115,8 +115,7 @@ class TestClaimingAKey:
         idempotency: IdempotencyRepository,
         run_id: str
     ) -> None:
-        # One is not allowed to answer for the other, and a claim
-        # that quietly did nothing would read back as neither.
+        # Each operation has its own keys.
         reserve(idempotency=idempotency, run_id=run_id)
         reserve(
             idempotency=idempotency,
@@ -152,8 +151,7 @@ class TestClaimingAKey:
         self,
         idempotency: IdempotencyRepository
     ) -> None:
-        # 'OR IGNORE' gives way to the primary key and to nothing
-        # else, so a run that does not exist still fails.
+        # 'OR IGNORE' ignores only an existing key.
         with pytest.raises(ValidationError):
             reserve(idempotency=idempotency, run_id='no-such-run')
 
@@ -193,8 +191,7 @@ class TestAKeyThatHasAlreadyBeenUsed:
         idempotency: IdempotencyRepository,
         run_id: str
     ) -> None:
-        # The repository reports the difference rather than judging
-        # it: only the caller knows what its own fingerprint means.
+        # The caller must compare the fingerprints.
         reserve(idempotency=idempotency, run_id=run_id)
 
         assert reserve(
@@ -292,9 +289,7 @@ class TestWhatAClaimOutlives:
         runs: RunRepository,
         run_id: str
     ) -> None:
-        # Unlike the record of what was sent, a claim is about one
-        # request rather than about duplicate safety, so it has no
-        # reason to outlive the run it was made against.
+        # Deleting a run also deletes its keys, but not its sent shifts.
         reserve(idempotency=idempotency, run_id=run_id)
         complete(idempotency=idempotency)
         runs.delete(run_id=run_id)

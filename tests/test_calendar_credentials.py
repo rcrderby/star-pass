@@ -1,10 +1,8 @@
 #!/usr/bin/env python3
-""" Asking each League Calendar whether the key this process holds works.
+""" Tests for checking the League Calendar key.
 
-    What these pin follows the Amplify check: never the key, never
-    more of it than four characters, and a refusal answered rather
-    than raised.  The addition is that each configured calendar is
-    asked on its own and answers on its own.
+    Never return more than the key's last four characters.  Return a
+    refused request as a result.  Check each calendar separately.
 """
 
 # pylint: disable=missing-function-docstring,missing-class-docstring
@@ -26,13 +24,13 @@ from star_pass._credentials import (
 from star_pass._exceptions import UpstreamError
 
 # Constants
-# What the suite configures for the key and the two calendars.
+# The test key and calendars.
 KEY = 'test-gcal-token'
 EVENTS_ID = 'test-events-calendar-id'
 PRACTICES_ID = 'test-practices-calendar-id'
 
-# Written out rather than sliced from the key, for the reason the
-# Amplify tests give.
+# Do not calculate this value.  It tests the number of characters that
+# can be shown.
 KEY_ENDS = 'oken'
 
 
@@ -40,7 +38,7 @@ KEY_ENDS = 'oken'
 def fixture_calendars_accept(
     answer_requests: Callable[[Callable[[dict], dict]], list]
 ) -> List[Dict[str, Any]]:
-    """ Have every calendar take the key, and return what was asked. """
+    """ Accept the key for every calendar, and return the requests. """
     return answer_requests(lambda _request: {'items': []})
 
 
@@ -48,7 +46,7 @@ def fixture_calendars_accept(
 def fixture_practices_refuses(
     monkeypatch: pytest.MonkeyPatch
 ) -> List[Dict[str, Any]]:
-    """ Have the practices calendar refuse the key and events take it. """
+    """ Refuse the key only for the practices calendar. """
     asked: List[Dict[str, Any]] = []
 
     def send(
@@ -56,7 +54,7 @@ def fixture_practices_refuses(
         api_request_data: Dict[str, Any],
         **_ignored: Any
     ) -> Response:
-        """ Answer one read, refusing the practices calendar. """
+        """ Return the response, or refuse the practices calendar. """
         asked.append(api_request_data)
 
         if PRACTICES_ID in api_request_data['url']:
@@ -177,10 +175,10 @@ class TestARefusalQuotingTheKey:
         self,
         monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        # The real request path, with only the session replaced: a
-        # refused read quotes its address, and the key is in it.
+        # Replace only the session, because the error includes the URL
+        # and its key.
         class Refusing:
-            """ A session answering every read with a 400. """
+            """ An HTTP session that always returns 400. """
 
             def request(self, **request: Any) -> Response:
                 """ Refuse one read, quoting its address. """

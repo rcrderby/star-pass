@@ -1,8 +1,7 @@
 """ Shared pytest configuration and fixtures.
 
-    Sets dummy credentials/config in the environment *before* any
-    star_pass module is imported, so import-time getenv() calls succeed
-    and no test requires a real .env file or network access.
+    Sets test values in the environment *before* importing star_pass.
+    Tests must not need a .env file or network access.
 """
 
 # Imports - Python Standard Library
@@ -17,49 +16,33 @@ from typing import Any, Callable, Dict, Iterator, List
 # Imports - Third-Party
 import dotenv
 
-# Neutralize the .env load before star_pass is imported.
-# 'star_pass._defaults' calls 'load_dotenv' at import time with a path
-# relative to the working directory, so running pytest from a checkout
-# that has a real .env let deployment settings decide test results: a
-# value set there and read after the load (for example
-# 'SLACK_SUMMARY_EMOJI') reached the code under test, and the suite
-# passed in continuous integration -- where no .env exists -- while
-# failing on a contributor's machine.  Stubbing the function here is
-# what makes "tests require no .env" true rather than merely intended.
+# Do not load a real .env file, because its values could change the test
+# results.  star_pass loads it when it is imported, so replace
+# 'load_dotenv' first.
 dotenv.load_dotenv = lambda *args, **kwargs: False
 
-# Populate dummy environment variables prior to importing star_pass.
-# Values are intentionally fake; no test may make a live API call.
+# Set these before importing star_pass.  Do not use real values.
 os.environ.setdefault('AMPLIFY_TOKEN', 'test-amplify-token')
 os.environ.setdefault('GCAL_TOKEN', 'test-gcal-token')
-# The two calendars a collection reads.  They carry no default, so the
-# API service will not start without them; set here for the same reason
-# the credentials above are, and fake for the same reason.
+# Test IDs for the calendars, which have no default values.
 os.environ.setdefault('GCAL_EVENTS_CAL_ID', 'test-events-calendar-id')
 os.environ.setdefault('GCAL_PRACTICES_CAL_ID', 'test-practices-calendar-id')
-# Set so the run-mode credential preflight passes. Tests that exercise a
-# missing credential delete the variable with monkeypatch.
+# Tests for a missing credential must delete it with monkeypatch.
 os.environ.setdefault('SLACK_BOT_TOKEN', 'test-slack-not-a-real-token')
-# Long enough to pass the service's minimum-length check, which is
-# what a deployment's real token has to clear.
+# This must meet the API token's minimum length.
 os.environ.setdefault(
     'STAR_PASS_API_TOKEN',
     'test-star-pass-api-value-not-a-real-one'
 )
-# What the front end signs a session with, long enough to clear its
-# own minimum. Its cookies are marked insecure here because the test
-# client speaks plain HTTP, and a browser drops a Secure cookie from
-# an insecure origin -- which would look like sessions not working.
+# This must meet the session secret's minimum length.  The test client
+# uses HTTP, so turn off Secure cookies.
 os.environ.setdefault(
     'STAR_PASS_SESSION_SECRET',
     'test-star-pass-signing-value-not-a-real-one'
 )
 os.environ.setdefault('STAR_PASS_COOKIES_SECURE', 'false')
 
-# Fixtures that stand in for a service outside this process, which
-# are their own subject and their own module.  Registered here because
-# a plugin is how a fixture reaches every test without being imported
-# by each one.
+# The fixtures that replace external services.
 pytest_plugins = ('_upstream',)
 
 # Imports below intentionally follow the env setup above.
@@ -67,9 +50,7 @@ pytest_plugins = ('_upstream',)
 
 # Imports - Third-Party
 import pytest  # noqa: E402
-# Imported rather than defined here: pytest finds a fixture by its
-# presence in this module's namespace, so these are reachable from
-# every test while living beside the other answer documents.
+# Pytest finds fixtures that are imported here.
 # pylint: disable-next=unused-import
 from documents import (  # noqa: E402,F401
     fixture_make_event_document,
@@ -121,16 +102,15 @@ from star_pass_cli._commands import run_command  # noqa: E402
 from star_pass_cli._mode import API_URL_VARIABLE  # noqa: E402
 
 
-# Path to the entry point, which is executed as a script rather than
-# imported, so nothing puts it on the import path.
+# The entry point is a script, so it is not on the import path.
 ENTRY_POINT = Path(__file__).resolve().parent.parent / 'app' / '__main__.py'
 
 
 def load_entry_point() -> Any:
     """ Return 'app/__main__.py' as an importable module.
 
-        Loaded under a name other than '__main__', so the guard at the
-        foot of the file does not run the application on import.
+        Uses a name other than '__main__', so that the script does not
+        run when it is imported.
     """
     spec = importlib.util.spec_from_file_location(
         'star_pass_main',
@@ -144,7 +124,7 @@ def load_entry_point() -> Any:
 
 @pytest.fixture(name='entry_point')
 def fixture_entry_point() -> Any:
-    """ Return the entry point, with nothing replaced. """
+    """ Return the entry point. """
     return load_entry_point()
 
 
@@ -174,8 +154,8 @@ def fixture_connect_to_database(
 ) -> Callable[[], sqlite3.Connection]:
     """ Return a way to open a connection to the test's database.
 
-        A connection belongs to the thread that opened it, so anything
-        working on another thread is given this rather than one.
+        A SQLite connection must stay on one thread, so other threads
+        use this function to open their own.
     """
     return partial(connect, path=database_path)
 
@@ -283,10 +263,9 @@ def fixture_collected(
     revision: int,
     make_event: Callable[..., Event]
 ) -> str:
-    """ Return a run whose first revision holds one event.
+    """ Return a run with one event in its first revision.
 
-        Left 'unsent', which is where a real collection leaves a run
-        it has finished filling in.
+        The run's status is 'unsent', as it is after a collection.
     """
     events.add(
         run_id=run_id,
@@ -317,8 +296,6 @@ def fixture_edited(
 
 
 @pytest.fixture(name='populated')
-# Seven fixtures because the run has something of everything in it, and
-# a shorter list would be a run that agrees by accident.
 # pylint: disable-next=too-many-arguments,too-many-positional-arguments
 def fixture_populated(
     add_log_entry: Callable[..., None],
@@ -329,11 +306,10 @@ def fixture_populated(
     make_opportunity: Callable[..., Opportunity],
     runs: RunRepository
 ) -> str:
-    """ Return a run with something of everything in it.
+    """ Return a run with several types of data.
 
-        Two revisions, a repeat, a blocked event, a fuzzy match, an
-        opportunity and a change log entry: a run holding one plain
-        event is read correctly by code wrong about everything else.
+        Has two revisions, a repeated event, an event that blocks the
+        run, a fuzzy match, an opportunity, and a change log entry.
     """
     del job_id
 
@@ -375,9 +351,8 @@ def fixture_not_collected(
 ) -> Callable[[str], List[Any]]:
     """ Return a way to record what a run's window left out.
 
-        One of each reason, only the first addable.  The dates are
-        deliberately not in the order the reasons are declared, so a
-        group order taken from the row order would show.
+        Has one event for each reason.  Only the first can be added.
+        The dates are not in the same order as the reasons.
     """
 
     def record(run_id: str) -> List[Any]:
@@ -427,11 +402,7 @@ def fixture_add_second_event(
     revision: int,
     make_event: Callable[..., Event]
 ) -> Callable[..., None]:
-    """ Return a way to add one more event to the collected run.
-
-        A figure over a revision is only interesting once there is
-        more than one event in it.
-    """
+    """ Return a way to add one more event to the collected run. """
 
     def add(**overrides: Any) -> None:
         """ Add an event, replacing any field named in 'overrides'. """
@@ -458,8 +429,7 @@ def fixture_add_log_entry(
     ) -> None:
         """ Append one entry, recorded against the one principal.
 
-            A nudge unless a test says otherwise: most tests of the
-            log want an entry to exist rather than a particular one.
+            Adds a nudge by default.
         """
         change_log.add(
             run_id=run_id,
@@ -473,7 +443,7 @@ def fixture_add_log_entry(
 
 @pytest.fixture(name='job_principal')
 def fixture_job_principal() -> str:
-    """ Return the principal ID a test's jobs are asked for by. """
+    """ Return the principal ID for test jobs. """
     return 'static-token'
 
 
@@ -497,12 +467,7 @@ def fixture_finished_job(
     job_principal: str,
     run_id: str
 ) -> str:
-    """ Return a job that has ended, with an entry in its log.
-
-        Shared by the three that want one: the retention policy, the
-        service that applies it at startup, and the command that
-        applies it by hand.
-    """
+    """ Return a job that has ended, with an entry in its log. """
     job = jobs.create(
         run_id=run_id,
         kind=JOB_KIND_SEND,
@@ -546,9 +511,7 @@ def fixture_cli(
 ) -> Callable[..., int]:
     """ Return a way to run a command against the test's database.
 
-        Nothing is stubbed: the command picks its own client, so the
-        mode selection is exercised rather than replaced.  Only the
-        database it opens is redirected.
+        Uses the real client with a test database.
     """
     del service_database
 
@@ -565,12 +528,7 @@ def fixture_cli(
 def fixture_working_on(
     jobs: JobRepository
 ) -> Callable[..., Any]:
-    """ Return a way to put a running job on a run.
-
-        The arrangement more than one test of "something else is
-        already working on this" needs, made once: what a run refuses
-        while a job holds it is asked of every write.
-    """
+    """ Return a way to put a running job on a run. """
 
     def start(
         run_id: str,
@@ -593,12 +551,7 @@ def fixture_working_on(
 def an_event(**overrides: Any) -> Event:
     """ Return an event, replacing any field named in 'overrides'.
 
-        The day and the hours are stated once for every test that
-        needs an event.
-
-        The matched category follows the category unless a test names
-        it, which is what a collection produces and what leaves a row
-        saying nothing was changed.
+        The collected category is the same as the category by default.
     """
     fields: dict = {
         'id': 'event-1',
@@ -636,17 +589,12 @@ def fixture_make_event() -> Callable[..., Event]:
 def fixture_matching_model(shift_model: Callable[..., None]) -> None:
     """ Install a data model the fixture event's category is in.
 
-        'make_event' names a category and a need ID that the shipped
-        data model does not hold, so a test about what the model says
-        of an event has to arrange one that answers.
+        The data model does not have the category and need ID in
+        'make_event', so this adds them.
 
-        The offsets and the count reproduce the event's own shift
-        times, so an event nothing has touched is one the model agrees
-        with.
+        The offsets and volunteer count match the event's.
 
-        Only the calendar the 'run_id' fixture collects from holds it,
-        so a reading that went elsewhere finds nothing rather than the
-        same answer by accident.
+        Adds the category only to the run's calendar.
     """
     shift_model(
         categories={
@@ -670,9 +618,7 @@ def fixture_moved_event(
 ) -> str:
     """ Return the collected run, its event's shift start moved.
 
-        A run holding something an undo would change.  Arranged with
-        the stand-in model, because what says the row was moved is the
-        model disagreeing with its shift times.
+        The event's shift times do not match the data model.
     """
     del matching_model
     events.replace(
@@ -731,11 +677,9 @@ def fixture_api() -> FastAPI:
 
 @pytest.fixture(name='client')
 def fixture_client(api: FastAPI) -> TestClient:
-    """ Return a client that returns problems rather than raising.
+    """ Return a client that returns errors as responses.
 
-        An unhandled exception is a response the service produces, so a
-        test has to be able to read it; the default re-raises it in the
-        test instead.
+        The default client raises unexpected exceptions.
     """
     return TestClient(
         app=api,
@@ -769,8 +713,7 @@ def fixture_service_database(
 ) -> Path:
     """ Point the service at the test's own database.
 
-        The service opens the configured database by name rather than
-        being handed a connection, so a test redirects the name.
+        Changes the path of the service's database.
     """
     monkeypatch.setattr(_database, 'DATABASE_FILE', database_path)
 
@@ -784,9 +727,8 @@ def fixture_start_service(
 ) -> Callable[[], Any]:
     """ Return a way to start a service on the test's database.
 
-        A started service is one whose startup and shutdown work has
-        run; the plain client fixture skips it, which is what most
-        tests want.
+        Runs the service's startup and shutdown.  The other client does
+        not.
     """
     del service_database
 
@@ -804,12 +746,10 @@ def fixture_start_service(
 
 
 class WaitingRunner(JobRunner):
-    """ The real runner, with a way to wait for what it was given.
+    """ A job runner that can wait for its jobs.
 
-        A job runs on a thread, so a test reading the database
-        straight after asking for one would race it.  This is the real
-        runner, keeping the futures it returns so a test can wait on
-        the last one.
+        Saves each job's future.  Tests must wait for a job before they
+        read its results.
     """
 
     def __init__(self, connect_to: Any) -> None:
@@ -818,7 +758,7 @@ class WaitingRunner(JobRunner):
         self.futures: list = []
 
     def submit(self, job_id: str, work: Any) -> Any:
-        """ Submit the job and keep what it returned. """
+        """ Start a job, and save its future. """
         future = super().submit(job_id=job_id, work=work)
         self.futures.append(future)
 
@@ -845,7 +785,7 @@ def fixture_finish_jobs(
     """ Return a way to wait for every job the service has started. """
 
     def wait() -> None:
-        """ Wait for each future the runner kept. """
+        """ Wait for all of the jobs. """
         for future in started_client.app.state.runner.futures:
             future.result()
 
@@ -877,10 +817,7 @@ def fixture_running_client(
         yield client
 
 
-# The shift data model, as a test arranges one.  Here rather than in
-# either test module: collection and editing both read what a category
-# asks for, and two builders would let the two see different models
-# while both claimed to describe the same one.
+# The data model for collection and editing tests.
 SHIFT_CALENDAR = 'events'
 REPEATING_SHIFT_CALENDAR = 'practices'
 SHIFT_NEED_ID = '879609'
@@ -920,10 +857,9 @@ def a_model(
     categories: Dict[str, Any],
     calendars: tuple = (SHIFT_CALENDAR, REPEATING_SHIFT_CALENDAR)
 ) -> Dict[str, Any]:
-    """ Return a shift data model holding one set of categories.
+    """ Return a data model.
 
-        Every named calendar is given the same categories, so a test
-        can read either one without arranging a second model.
+        Each calendar has the same categories.
     """
     entry = {
         'categories': categories,

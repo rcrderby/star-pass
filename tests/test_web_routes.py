@@ -1,23 +1,19 @@
 #!/usr/bin/env python3
-""" The page's route table, held to what the front end answers.
+""" Tests that the page and the frontend service have the same paths.
 
-    The page routes itself with the History API, so a screen is a
-    path: a person reloads one or opens one in a second tab, and the
-    request reaches the front end before the page's own code runs.
+    Each screen has its own path, which is sent to the service when a
+    user reloads the page.
 
-    Two lists say what those paths are -- 'ROUTES' in
-    'web/js/router.js' and 'SCREEN_PATHS' in the front end -- and they
-    have to be the same list.  A path the page routes and the service
-    refuses is a screen that works until somebody reloads it; a path
-    the service answers and the page does not route is a blank screen
-    at a 200.
+    The paths are in 'ROUTES' in 'web/js/router.js' and in
+    'SCREEN_PATHS' in the frontend service.  If a path is missing from
+    the service, reloading that screen fails.  If it is missing from the
+    page, the screen is blank.
 
-    A Python test for a JavaScript table, as 'test_web_page.py' is:
-    there is no JavaScript test runner here, so the table is read as
-    text rather than parsed.
+    There are no JavaScript tests, so this Python test reads the route
+    table as text.
 
-    The refusal is tested as well as the answer: a catch-all would
-    hand the browser the page where it asked for a module, at a 200.
+    Other paths must return a 404 error, because a missing module must
+    not return the page.
 """
 
 # pylint: disable=missing-function-docstring,missing-class-docstring
@@ -34,17 +30,15 @@ import pytest
 # Imports - Local
 from star_pass_bff import _defaults, create_app
 
-# Where the page keeps its table, from this file.
+# The path to the page's route table.
 ROUTER_PATH = Path(__file__).parent.parent / 'web' / 'js' / 'router.js'
 
-# One entry of it: the path each route is written with.  The names on
-# either side are each language's own, so only the paths are compared.
+# Finds the path of each route.  Compare only the paths, because the
+# names are different.
 ROUTE = r'\{\s*name:\s*\w+,\s*path:\s*\'([^\']+)\'\s*\}'
 
-# What a path names its parameter, which the two lists spell
-# differently on purpose: '{runId}' is what the rest of the page is
-# written in and '{run_id}' is what the rest of the service is.  What
-# has to match is where the parameter is, not what it is called.
+# Finds each parameter.  The page uses '{runId}' and the service uses
+# '{run_id}', so compare only their positions.
 PARAMETER = r'\{[^}]+\}'
 
 
@@ -60,7 +54,7 @@ def shaped(paths: List[str]) -> List[str]:
 
 @pytest.fixture(name='browser')
 def fixture_browser() -> TestClient:
-    """ Return a client of the front end, as a browser reaches it. """
+    """ Return a client for the frontend service. """
     return TestClient(create_app())
 
 
@@ -69,22 +63,19 @@ class TestTheTwoListsAgree:
         assert ROUTER_PATH.is_file()
 
     def test_the_table_was_read(self) -> None:
-        # Guards both directions of the comparison below from passing
-        # on an empty list, which is what a changed spelling in the
-        # table would leave it.
+        # Check that this is not empty.  Otherwise, the next test could
+        # compare two empty lists.
         assert len(routed()) > 1
 
     def test_every_path_the_page_routes_is_answered_with_the_page(
         self
     ) -> None:
-        # The screen that works until somebody reloads it.
+        # Otherwise, reloading a screen would fail.
         assert shaped(routed()) == shaped(list(_defaults.SCREEN_PATHS))
 
     def test_the_root_is_one_of_them(self) -> None:
-        # The one path that would work either way, because the mount
-        # answers it with 'html=True' whether it is enumerated or not
-        # -- so it is the one that could fall out of the list without
-        # anything noticing.
+        # The mount also returns the page for '/', so another test would
+        # not find that this path is missing.
         assert '/' in routed()
         assert '/' in _defaults.SCREEN_PATHS
 
@@ -104,29 +95,22 @@ class TestWhatTheFrontEndAnswers:
         self,
         browser: TestClient
     ) -> None:
-        # The trap the enumerated fallback exists to avoid: answering
-        # this with the page and a 200 turns a loud 404 into a screen
-        # that never draws, and 'test_web_page.py' is the test that
-        # would stop meaning anything.
+        # A missing module must return a 404 error, and not the page.
         assert browser.get('/js/review/tabel.js').status_code == 404
 
     def test_a_path_below_a_screen_is_refused(
         self,
         browser: TestClient
     ) -> None:
-        # A run identifier is one segment. A deeper path is a
-        # different address rather than a run with a slash in its
-        # name, and the page's own matching says the same.
+        # A run ID is only one part of a path.
         assert browser.get('/runs/a-run/preview/extra').status_code == 404
 
     def test_every_screen_answers_its_trailing_slash_form(
         self,
         browser: TestClient
     ) -> None:
-        # Deleting the run identifier out of '/runs/<id>' leaves
-        # '/runs/', which is not an enumerated path -- so the mount
-        # answered it, found no file of that name and returned a
-        # refusal document as raw JSON.  Every screen had it.
+        # For example, deleting the ID from '/runs/<id>' leaves
+        # '/runs/'.
         for path in _defaults.SCREEN_PATHS:
             if path == '/':
                 continue
@@ -141,8 +125,7 @@ class TestWhatTheFrontEndAnswers:
         self,
         browser: TestClient
     ) -> None:
-        # The redirect is worth nothing if what it points at is not
-        # the screen.
+        # The redirect must go to the page.
         answer = browser.get('/runs/')
 
         assert answer.status_code == 200
@@ -153,10 +136,8 @@ class TestWhatTheFrontEndAnswers:
         self,
         browser: TestClient
     ) -> None:
-        # The address is rebuilt from the request rather than from the
-        # path the route was registered with, which carries the
-        # parameter's name where an identifier goes -- so this is what
-        # says the rebuilt one is the whole address.
+        # The redirect must use the request's path, which has the run's
+        # ID, and not the route's path.
         answer = browser.get(
             '/runs/a-run/preview/?revision=2',
             follow_redirects=False
@@ -170,9 +151,7 @@ class TestWhatTheFrontEndAnswers:
         self,
         browser: TestClient
     ) -> None:
-        # The redirect is registered per screen, not as a rule about
-        # trailing slashes: a rule would answer anything one segment
-        # deeper than a screen, which is the catch-all to avoid.
+        # Only the screens' paths are redirected.
         for path in ('/nope/', '/js/', '/runs/a-run/preview/extra/'):
             assert browser.get(
                 path,
@@ -180,12 +159,8 @@ class TestWhatTheFrontEndAnswers:
             ).status_code == 404, path
 
     def test_the_root_is_given_no_redirect(self) -> None:
-        # Its trailing-slash form is '//', which is not an address of
-        # anything: the root already answers the root.  Asked of the
-        # route table rather than of a request, because a request for
-        # '//' is answered by the mount whether the route is there or
-        # not -- so the arrangement is the only thing that can say
-        # this, and a test of the answer passes either way.
+        # '//' is not a valid path.  Check the routes and not a
+        # response, because the mount also answers '//'.
         registered = [
             getattr(route, 'path', '')
             for route in create_app().routes
@@ -198,8 +173,7 @@ class TestWhatTheFrontEndAnswers:
         self,
         browser: TestClient
     ) -> None:
-        # What the refusals above are worth nothing without: the mount
-        # still serves the page's own files, as themselves.
+        # Check that the mount still returns the page's files.
         answer = browser.get('/js/router.js')
 
         assert answer.status_code == 200

@@ -1,11 +1,7 @@
 #!/usr/bin/env python3
 """ Editing the events in a run's current revision.
 
-    Nothing here touches the database: 'apply' answers with the events
-    as they would be and the lines to log, and a caller decides when
-    that becomes durable.  The shift data model is replaced, because
-    what a category asks for is an input to an edit and not something
-    these tests are about.
+    These tests do not use the database, and replace the data model.
 """
 
 # pylint: disable=missing-function-docstring,missing-class-docstring
@@ -14,9 +10,7 @@
 import pytest
 
 # Imports - Local
-# 'fixture_edit' is imported rather than defined here: pytest finds a
-# fixture by its presence in this module's namespace, and the reading
-# beside this one applies operations the same way.
+# Pytest finds fixtures that are imported here.
 # pylint: disable-next=unused-import
 from _editing_events import (  # noqa: F401
     a_role,
@@ -63,7 +57,6 @@ class TestSettingTheShiftTimes:
         assert result.events[0].shift_end == '22:00'
 
     def test_the_calendar_times_do_not_move(self, edit):
-        # They are what the calendar said, which is what an undo reads.
         result = edit([
             Operation(op=OP_SET_START, event_ids=('gcal-1',), time='18:45')
         ])
@@ -72,9 +65,7 @@ class TestSettingTheShiftTimes:
         assert result.events[0].calendar_end == '21:00'
 
     def test_a_maximum_does_not_pull_a_chosen_end_back(self, edit):
-        # The maximum shortens what the offsets produced.  A person
-        # setting a time has overridden that, and silently shortening
-        # it would read as the edit not having worked.
+        # The maximum does not apply to a time that the user sets.
         result = edit([
             Operation(op=OP_SET_END, event_ids=('gcal-1',), time='23:30')
         ])
@@ -165,9 +156,7 @@ class TestSettingSlots:
             )
         ])
 
-        # The default stays what the event was collected with. Moving
-        # it with the count would leave the reset nothing to go back
-        # to.
+        # A reset needs the original default.
         assert result.events[0].roles == (
             a_role(
                 need_id=NEED_ID,
@@ -231,8 +220,8 @@ class TestSettingSlots:
         assert 'Ask for none or more' in str(error.value)
 
     def test_none_wanted_is_allowed(self, edit):
-        # Zero is a real answer: a shift nobody is wanted for is one
-        # the preview reports as blocked, not one an edit refuses.
+        # 0 is allowed here, but the preview reports that it blocks the
+        # send.
         result = edit([
             Operation(
                 op=OP_SET_SLOTS,
@@ -247,8 +236,7 @@ class TestSettingSlots:
 
 class TestResettingSlots:
     def test_the_role_s_own_default_is_what_comes_back(self, edit):
-        # What the role was collected with, not today's data model: an
-        # event collected again can arrive asking for another number.
+        # Use the role's default, because the data model can change.
         edited = an_event(
             roles=(a_role(slots=4, edited=True, default_slots=9),)
         )
@@ -265,8 +253,8 @@ class TestResettingSlots:
     def test_a_role_the_run_holds_no_opportunity_for_still_resets(
         self, edit
     ):
-        # The role carries its own default, so a reset reads it there
-        # rather than from an opportunity the run may not hold.
+        # Use the role's default, because the run may not have the
+        # opportunity.
         stray = an_event(
             roles=(
                 a_role(
@@ -312,9 +300,8 @@ class TestSettingTheCategory:
         )
 
     def test_the_times_are_worked_out_again(self, edit):
-        # The new category's offsets apply to the calendar times, so a
-        # category with no offsets leaves the shift on the calendar's
-        # own hours.
+        # This category has no offsets, so the shift uses the calendar
+        # times.
         result = edit(
             [
                 Operation(
@@ -334,8 +321,7 @@ class TestSettingTheCategory:
         assert result.events[0].shift_end == '21:00'
 
     def test_the_match_is_dropped(self, edit):
-        # Nothing matched: somebody decided.  A run that recorded a
-        # match here would claim the model did work it did not do.
+        # The user chose the category, so there is no match.
         result = edit(
             [
                 Operation(
@@ -351,9 +337,7 @@ class TestSettingTheCategory:
         assert result.events[0].match is None
 
     def test_what_the_collection_matched_is_kept(self, edit):
-        # The one thing a change of category cannot recompute.  Left
-        # as it is, the row can say it was changed and an undo has
-        # somewhere to put it back to.
+        # An undo needs the collected category.
         result = edit(
             [
                 Operation(
@@ -381,8 +365,7 @@ class TestSettingTheCategory:
 
 
 class TestUnassigning:
-    # Unassigned is where a row starts when the collection matched
-    # nothing, and the only row it is a state of.
+    # Only an event with no match in the collection can be unassigned.
 
     def a_row_that_matched_nothing(self, **overrides):
         return an_event(
@@ -401,8 +384,6 @@ class TestUnassigning:
         assert result.events[0].roles == ()
 
     def test_the_calendar_times_become_the_shift_times(self, edit):
-        # There are no offsets left to apply, which is what an event
-        # serving no opportunity is stored with.
         result = edit(
             [Operation(op=OP_UNASSIGN, event_ids=('gcal-1',))],
             events=[self.a_row_that_matched_nothing()]
@@ -412,8 +393,7 @@ class TestUnassigning:
         assert result.events[0].shift_end == '21:00'
 
     def test_what_the_collection_matched_is_still_nothing(self, edit):
-        # It has to stay empty, or the row would lose the one thing
-        # that says it may be unassigned again.
+        # It must stay empty, so that the event can be unassigned again.
         result = edit(
             [Operation(op=OP_UNASSIGN, event_ids=('gcal-1',))],
             events=[self.a_row_that_matched_nothing()]
@@ -430,9 +410,6 @@ class TestUnassigning:
         assert result.events[0].match is None
 
     def test_a_row_the_collection_matched_is_refused(self, edit):
-        # What such a row wants when it should create no shift is to
-        # be removed; unassigning it would leave a row behind that
-        # blocks the whole run.
         with pytest.raises(ValidationError) as error:
             edit([Operation(op=OP_UNASSIGN, event_ids=('gcal-1',))])
 
@@ -440,9 +417,7 @@ class TestUnassigning:
         assert 'remove it from the run' in str(error.value)
 
     def test_one_matched_row_refuses_the_whole_selection(self, edit):
-        # A call is applied whole or not at all, and a bulk unassign
-        # that took the rows it could would leave a selection the
-        # reviewer cannot see the shape of.
+        # If one event cannot be unassigned, do not change any of them.
         with pytest.raises(ValidationError) as error:
             edit(
                 [Operation(
@@ -485,9 +460,7 @@ class TestUndo:
         )
 
     def test_the_category_goes_back_to_the_collected_one(self, edit):
-        # With the times and the volunteers that category asks for:
-        # putting the row back under it and leaving it timed by the
-        # one somebody chose would be a row collection never produced.
+        # Also restore the category's times and volunteer counts.
         chosen = a_row_under_another_category()
 
         result = edit(
@@ -509,8 +482,7 @@ class TestUndo:
         self,
         edit
     ):
-        # The round trip, through the operations a reviewer presses
-        # rather than through an event written out by hand.
+        # Use a real edit, and then undo it.
         result = edit(
             [
                 Operation(
@@ -530,11 +502,8 @@ class TestUndo:
         self,
         edit
     ):
-        # Where the collection matched nothing, that is what an undo
-        # goes back to: unassigned, on the calendar's own times and
-        # serving nothing.  It is a state a person can see and choose
-        # their way out of again, so landing there is putting the row
-        # back rather than stranding it.
+        # There was no match in the collection, so an undo removes the
+        # category and uses the calendar times.
         assigned = an_event(category='adult_game', collected_category=None)
 
         result = edit(
@@ -548,8 +517,6 @@ class TestUndo:
         assert result.events[0].shift_end == '21:00'
 
     def test_an_undo_after_an_edit_in_the_same_call_undoes_it(self, edit):
-        # Operations are applied in order, each seeing what the one
-        # before produced.
         result = edit([
             Operation(op=OP_SET_START, event_ids=('gcal-1',), time='08:00'),
             Operation(op=OP_UNDO, event_ids=('gcal-1',))
@@ -607,11 +574,7 @@ class TestWhatIsRefused:
             assert operation in message
 
     def test_every_operation_offered_has_something_that_does_it(self):
-        # The published list and the table that answers it are two
-        # halves of one fact.  An operation added to the list and not
-        # to the table is refused as unknown while the message beside
-        # the refusal lists it, which is a contradiction nothing else
-        # would notice.
+        # Every operation must have a function.
         assert set(HANDLERS) == set(EDIT_OPERATIONS)
 
     def test_an_operation_naming_no_event_is_refused(self, edit):
@@ -635,8 +598,6 @@ class TestWhatIsRefused:
     def test_a_refused_operation_leaves_the_earlier_ones_unapplied(
         self, edit
     ):
-        # The call is applied whole or not at all: a bulk action that
-        # would break one row of thirty leaves all thirty alone.
         events = [
             an_event(id='gcal-1'),
             an_event(id='gcal-2', title='Axles of Evil')
@@ -659,7 +620,6 @@ class TestWhatIsRefused:
                 events=events
             )
 
-        # Nothing was written, so the caller's own events are untouched.
         assert events[0].shift_start == '19:15'
 
 
@@ -673,9 +633,8 @@ class TestWhatIsLogged:
         assert len(result.entries) == 2
 
     def test_the_action_is_recorded_and_not_a_sentence(self, edit):
-        # An entry the clients word.  Nothing here reads as English,
-        # which is what lets the wording change without every entry
-        # already written still saying the old thing.
+        # Entries have an action and its values, and clients have the
+        # text.
         result = edit([
             Operation(op=OP_SET_START, event_ids=('gcal-1',), time='18:45')
         ])
@@ -692,8 +651,6 @@ class TestWhatIsLogged:
         assert result.entries[0].subject_count == 1
 
     def test_a_selection_is_counted_and_not_named(self, edit):
-        # A line listing thirty titles is one nobody reads, so a
-        # selection carries how many rather than which.
         events = [
             an_event(id='gcal-1'),
             an_event(id='gcal-2', title='Axles of Evil')
@@ -714,8 +671,6 @@ class TestWhatIsLogged:
         assert result.entries[0].subject_count == 2
 
     def test_a_nudge_records_signed_minutes(self, edit):
-        # A size and a direction is a sentence; the value is one
-        # number and each client says which way it went.
         result = edit([
             Operation(
                 op=OP_NUDGE,
@@ -727,8 +682,7 @@ class TestWhatIsLogged:
         assert result.entries[0].minutes == -15
 
     def test_a_category_is_recorded_as_the_model_names_it(self, edit):
-        # The key, not the label.  What a category is called belongs
-        # to whoever is showing it.
+        # Store the category's key, and not its label.
         result = edit(
             [
                 Operation(
@@ -743,8 +697,7 @@ class TestWhatIsLogged:
         assert result.entries[0].category == 'junior_game'
 
     def test_slots_are_recorded_against_the_need_id(self, edit):
-        # The identifier rather than the Amplify title, which a reader
-        # of the run already holds beside it.
+        # Store the need ID, and not the opportunity's title.
         result = edit([
             Operation(
                 op=OP_SET_SLOTS,

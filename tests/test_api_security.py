@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-""" Tests for who the service lets in, and what it lets them ask for. """
+""" Tests for the API's authentication and scopes. """
 
 # pylint: disable=missing-function-docstring,missing-class-docstring
 
@@ -34,21 +34,17 @@ def status_for_authorization(
     api: FastAPI,
     value: bytes
 ) -> int:
-    """ Return the status one raw 'Authorization' header is answered
-        with.
+    """ Return the status code for an 'Authorization' header.
 
-        Driven against the ASGI application rather than through the
-        test client, because httpx encodes a header value as ASCII and
-        so cannot send the byte these tests are about.  An exception
-        out of the application propagates here rather than becoming a
-        response, which is the failure being held against.
+        Calls the application directly, because httpx cannot send
+        non-ASCII headers.  Unexpected exceptions are raised here.
 
         Args:
             api (FastAPI):
-                The service to ask.
+                The application.
 
             value (bytes):
-                The header value, exactly as it arrives on the wire.
+                The header's value.
 
         Returns:
             status (int):
@@ -58,7 +54,7 @@ def status_for_authorization(
     sent: List[Dict[str, Any]] = []
 
     async def receive() -> Dict[str, Any]:
-        """ Answer with an empty body. """
+        """ Return an empty request body. """
         return {'type': 'http.request', 'body': b'', 'more_body': False}
 
     async def send(message: Dict[str, Any]) -> None:
@@ -101,7 +97,7 @@ def fixture_scoped_client(
     api: FastAPI,
     api_credential: str
 ) -> Callable[..., TestClient]:
-    """ Return a factory mounting a route behind the given scopes. """
+    """ Return a function that adds a route with the required scopes. """
 
     def build(*scopes: str) -> TestClient:
         """ Return an authenticated client for a route needing 'scopes'. """
@@ -132,8 +128,7 @@ class TestAnUnidentifiedCaller:
         self,
         client: TestClient
     ) -> None:
-        # RFC 9110 requires the challenge on a 401, and it is what
-        # tells a client what to send.
+        # RFC 9110 requires a challenge in a 401 response.
         response = client.get(VERSION_PATH)
 
         assert response.headers[AUTHENTICATE_HEADER] == (
@@ -177,8 +172,7 @@ class TestAnUnidentifiedCaller:
         client: TestClient,
         api_credential: str
     ) -> None:
-        # A query string lands in access logs and in browser history,
-        # so the credential is only ever read from the header.
+        # Access logs and browser history can include query strings.
         response = client.get(f'{VERSION_PATH}?token={api_credential}')
 
         assert response.status_code == 401
@@ -200,10 +194,7 @@ class TestAnUnidentifiedCaller:
         self,
         api: FastAPI
     ) -> None:
-        # Starlette decodes a header latin-1, so a byte above 0x7F
-        # reaches the comparison as a character.  It is a credential
-        # nobody configured and belongs on the refusal path, not on
-        # the one that answers 500 and logs a traceback.
+        # A non-ASCII token must return 401, and not raise an error.
         status = status_for_authorization(
             api=api,
             value='Bearer t\u00f6k\u00e9n-not-the-configured-value'.encode(
@@ -218,8 +209,7 @@ class TestAnUnidentifiedCaller:
         api: FastAPI,
         api_credential: str
     ) -> None:
-        # Holds the test above to something: without this, a driver
-        # that refused everything would pass it.
+        # Check that the correct token is accepted.
         status = status_for_authorization(
             api=api,
             value=f'Bearer {api_credential}'.encode('latin-1')
@@ -242,8 +232,6 @@ class TestAnIdentifiedCaller:
         self,
         scoped_client: Callable[..., TestClient]
     ) -> None:
-        # One value while the credential is a static token, and it is
-        # what a write records.
         document = scoped_client(SCOPE_CONFIG_READ).get('/scoped').json()
 
         assert document['id'] == _defaults.API_PRINCIPAL_ID
@@ -262,9 +250,8 @@ class TestScopes:
         self,
         scoped_client: Callable[..., TestClient]
     ) -> None:
-        # The single principal holds every declared scope, so this asks
-        # for one that does not exist: the check has to be right before
-        # there is a second principal to exercise it.
+        # The API token has every scope, so use a scope that does not
+        # exist.
         response = scoped_client('nothing:granted').get('/scoped')
 
         assert response.status_code == 403
@@ -273,8 +260,8 @@ class TestScopes:
         self,
         scoped_client: Callable[..., TestClient]
     ) -> None:
-        # The credential was accepted; repeating the challenge would
-        # invite another one for a decision that was not about it.
+        # The token is valid, so the response must not include a
+        # challenge.
         response = scoped_client('nothing:granted').get('/scoped')
 
         assert AUTHENTICATE_HEADER not in response.headers
@@ -344,8 +331,6 @@ class TestStartupConfiguration:
         self,
         monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        # A deployment missing its token fails at startup rather than
-        # at the first request that mattered.
         monkeypatch.setattr(_defaults, 'API_TOKEN', None)
 
         with pytest.raises(ConfigurationError) as error:
@@ -380,10 +365,8 @@ class TestStartupConfiguration:
         self,
         monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        # Checked at startup for the reason the service's own token
-        # is.  Without it the service starts, answers, and fails
-        # inside a job: a collect after minting a run, and a send
-        # partway through, which leaves it 'partly_sent'.
+        # A missing credential could stop a send after it creates some
+        # shifts, so check for it at startup.
         monkeypatch.delenv('AMPLIFY_TOKEN', raising=False)
 
         with pytest.raises(ConfigurationError) as error:
@@ -400,10 +383,8 @@ class TestStartupConfiguration:
         name: str,
         monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        # Neither carries a default, because a default is one
-        # organization's calendar: an installation that forgot the
-        # variable would collect somebody else's events and have
-        # nothing on any screen to say so.  Named at startup instead.
+        # These have no default values, which could be another
+        # organization's calendars.
         monkeypatch.delenv(name, raising=False)
 
         with pytest.raises(ConfigurationError) as error:
@@ -426,8 +407,7 @@ class TestStartupConfiguration:
         self,
         monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        # One restart per missing value is one more than is needed,
-        # and the operator is reading .env either way.
+        # The error must list every missing value.
         monkeypatch.delenv('AMPLIFY_TOKEN', raising=False)
         monkeypatch.delenv('GCAL_TOKEN', raising=False)
 
@@ -441,8 +421,6 @@ class TestStartupConfiguration:
         self,
         monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        # What a copied .env.example with the placeholder stripped
-        # leaves behind.
         monkeypatch.setenv('AMPLIFY_TOKEN', '')
 
         with pytest.raises(ConfigurationError) as error:

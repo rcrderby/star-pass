@@ -1,20 +1,18 @@
 #!/usr/bin/env python3
-""" What both modes are asked for.
+""" Requests that are sent in both modes.
 
-    A module of its own rather than the conftest beside it, because
-    'conftest' is a name pytest gives to more than one file and a test
-    importing from it would be importing whichever one a reader
-    guessed at.
+    These are not in 'conftest.py', because more than one directory has
+    a file with that name.
 """
 
-# What both modes are asked to collect.
+# The request to collect a run.
 A_COLLECTION = {
     'calendar': 'events',
     'window': {'start': '2026-09-01', 'end': '2026-10-01'}
 }
 
-# A recollection of a run nothing has been done to since.
+# The request to recollect a run with no changes.
 NO_CHANGES = {'expectedChangeCount': 0}
 
-# What a run holding no events is asked to send.
+# The request to send a run with no shifts.
 NOTHING_TO_SEND = {'expectedShiftCount': 0}

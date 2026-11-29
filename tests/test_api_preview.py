@@ -1,18 +1,9 @@
 #!/usr/bin/env python3
-""" Asking the service what sending a run would create.
+""" Tests for the API's preview of a send.
 
-    What a preview holds is pinned in 'test_preview.py'.  These tests
-    ask the narrower question this endpoint raises: that it reads the
-    current revision, that its rows are grouped by Amplify
-    opportunity, that a shift Amplify already holds is reported as
-    skipped rather than counted, and that a caller with no credential
-    is refused.
-
-    Its own module rather than a class in 'test_api_runs.py', which
-    the thousand-line cap the linter holds a module to had run out of
-    room in.  The preview is the one to move: it is a different
-    endpoint answering a different shape, and the only fixture it
-    shares with the rest is the run it reads.
+    'test_preview.py' tests the preview.  These tests check that the API
+    uses the current revision, groups rows by opportunity, skips
+    existing shifts, and requires authentication.
 """
 
 # pylint: disable=missing-function-docstring,missing-class-docstring
@@ -52,14 +43,12 @@ def fixture_read_preview(
 ) -> Callable[[str], Dict[str, Any]]:
     """ Return a way to read one run's preview.
 
-        Amplify answers that its opportunities hold nothing unless the
-        test says otherwise.  A preview reads every one of them live,
-        so a test that arranged nothing would be making a request.
+        Amplify has no shifts by default.  There are no live requests.
     """
     amplify_holds()
 
     def read(run_id: str) -> Dict[str, Any]:
-        """ Read the preview, failing the test if it was not found. """
+        """ Read the preview, and check that the request succeeds. """
         response = running_client.get(preview_path(run_id=run_id))
 
         assert response.status_code == 200
@@ -88,8 +77,7 @@ class TestPreviewingASend:
         labelled: str,
         add_second_event: Callable[..., None]
     ) -> None:
-        # Several categories share one Amplify listing, so grouping by
-        # category would show that listing twice under two names.
+        # Two categories can use the same opportunity.
         add_second_event(date='2026-09-10', category='junior_game')
 
         rows = read_preview(labelled)['rows']
@@ -120,7 +108,6 @@ class TestPreviewingASend:
         collected: str,
         add_second_event: Callable[..., None]
     ) -> None:
-        # Counted by identity, never by how many events there are.
         add_second_event()
 
         assert read_preview(collected)['totals'] == {
@@ -186,8 +173,7 @@ class TestPreviewingASend:
         edited: str,
         make_event: Callable[..., Event]
     ) -> None:
-        # Revision 2 moved the event and holds one more; revision 1 is
-        # history and is not what a send would work from.
+        # Revision 2 moved the event and added another one.
         events.add(
             run_id=edited,
             revision=2,
@@ -203,8 +189,8 @@ class TestPreviewingASend:
         make_amplify_shift: Callable[..., dict],
         collected: str
     ) -> None:
-        # Read from the opportunity itself, not from any record of what
-        # this run sent: a shift somebody created by hand is in neither.
+        # The preview must use the shifts in Amplify, and not the run's
+        # sent shifts.
         amplify_holds({'905196': [make_amplify_shift()]})
 
         document = read_preview(collected)

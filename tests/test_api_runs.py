@@ -1,10 +1,8 @@
 #!/usr/bin/env python3
 """ Tests for reading runs, and for reading one in full.
 
-    What each derived figure means is pinned in 'test_derived.py' and
-    'test_run_figures.py'.  These tests ask a narrower question: that
-    the endpoint publishes the answer, under the name and in the shape
-    the contract promises.
+    'test_derived.py' and 'test_run_figures.py' test the values.  These
+    tests check that the API returns them in the correct format.
 """
 
 # pylint: disable=missing-function-docstring,missing-class-docstring
@@ -44,8 +42,7 @@ from star_pass_api._security import SCOPE_RUNS_READ
 # Constants
 RUNS_PATH = f'{_defaults.API_VERSION_PREFIX}/runs'
 
-# Where the zone a run reports is read, so a test can separate the
-# calendar's setting from the league's.
+# The module that reads the calendar's time zone.
 SETTINGS_READ_IN = 'star_pass_contract._views'
 
 
@@ -66,7 +63,7 @@ def fixture_read_run(
     """ Return a way to read one run and get the document back. """
 
     def read(run_id: str) -> Dict[str, Any]:
-        """ Read the run, failing the test if it was not found. """
+        """ Read the run, and check that the request succeeds. """
         response = running_client.get(run_path(run_id=run_id))
 
         assert response.status_code == 200
@@ -83,7 +80,7 @@ def fixture_first_event(
     """ Return a way to read a run's first event. """
 
     def read(run_id: str) -> Dict[str, Any]:
-        """ Read the run and return the first event it holds. """
+        """ Read the run, and return its first event. """
         return read_run(run_id)['events'][0]
 
     return read
@@ -104,8 +101,6 @@ class TestListingRuns:
         self,
         running_client: TestClient
     ) -> None:
-        # An empty list, not a 404: the question "which runs are
-        # there" has an answer even when the answer is none.
         response = running_client.get(RUNS_PATH)
 
         assert response.status_code == 200
@@ -116,8 +111,6 @@ class TestListingRuns:
         running_client: TestClient,
         collected: str
     ) -> None:
-        # Enough to decide what to open without reading each run in
-        # turn, which is what the list is for.
         listed = running_client.get(RUNS_PATH).json()[0]
 
         assert listed['id'] == collected
@@ -134,9 +127,6 @@ class TestListingRuns:
         not_collected: Callable[[str], list],
         collected: str
     ) -> None:
-        # The figure beside the run and the list behind it are one
-        # answer, so a reader is never told to look at rows that are
-        # not there.
         left_out = not_collected(collected)
 
         counts = running_client.get(
@@ -163,9 +153,8 @@ class TestListingRuns:
         run_id: str,
         job_id: str
     ) -> None:
-        # An interrupted job is finished, so the run reports nothing
-        # active -- and resuming one is a deliberate act, which
-        # a caller with no way to name it could not carry out.
+        # An interrupted job is not active.  Clients need its ID to
+        # resume it.
         del run_id
 
         jobs.interrupt_unfinished()
@@ -194,8 +183,6 @@ class TestListingRuns:
         run_id: str,
         job_id: str
     ) -> None:
-        # Both are the same statement, and a screen that opened a run
-        # from the list would otherwise lose the offer to resume.
         jobs.interrupt_unfinished()
 
         assert running_client.get(
@@ -207,8 +194,6 @@ class TestListingRuns:
         running_client: TestClient,
         collected: str
     ) -> None:
-        # A list of runs is not a list of every event in every run,
-        # even though this one has an event to leave out.
         listed = running_client.get(RUNS_PATH).json()[0]
 
         assert listed['id'] == collected
@@ -234,8 +219,6 @@ class TestReadingOneRun:
         self,
         running_client: TestClient
     ) -> None:
-        # The repository reports a value it cannot use and a missing
-        # run the same way, so the endpoint says which it asked for.
         response = running_client.get(run_path(run_id='no-such-run'))
 
         assert response.status_code == 404
@@ -268,8 +251,7 @@ class TestReadingOneRun:
         read_run: Callable[[str], Dict[str, Any]],
         run_id: str
     ) -> None:
-        # Exclusive on the wire: a run covering September carries the
-        # first of October, and whoever displays it says September.
+        # The window for September ends on October 1.
         window = read_run(run_id)['window']
 
         assert window['start'] == '2026-09-01'
@@ -280,10 +262,7 @@ class TestReadingOneRun:
         read_run: Callable[[str], Dict[str, Any]],
         run_id: str
     ) -> None:
-        # Published rather than left to each client. Every client
-        # showing a window has to say it this way, and the subtraction
-        # written once per client is a client that can disagree with
-        # the server about which days a run covers.
+        # Clients must not calculate the last day.
         window = read_run(run_id)['window']
 
         assert window['lastDay'] == '2026-09-30'
@@ -293,8 +272,8 @@ class TestReadingOneRun:
         read_run: Callable[[str], Dict[str, Any]],
         runs: RunRepository
     ) -> None:
-        # The edge the exclusive end is easiest to get wrong at: one
-        # day covered is two consecutive dates on the wire.
+        # The end of a window is exclusive, so a one-day window has two
+        # different dates.
         run_id = runs.create(
             calendar='practices',
             window_start='2026-09-01',
@@ -310,8 +289,6 @@ class TestReadingOneRun:
         read_run: Callable[[str], Dict[str, Any]],
         run_id: str
     ) -> None:
-        # What a client publishing the end under the other name would
-        # produce, which reads as a run covering a day it does not.
         window = read_run(run_id)['window']
 
         assert window['lastDay'] != window['end']
@@ -322,11 +299,7 @@ class TestReadingOneRun:
         read_run: Callable[[str], Dict[str, Any]],
         run_id: str
     ) -> None:
-        # The zone a bound without a UTC offset is read in, which is
-        # the calendar's rather than the league's.  A deployment whose
-        # calendar keeps a different clock sets that one, and a run
-        # naming the other would be reporting a zone its own dates
-        # were not read in.
+        # Use the calendar's time zone, and not the league's.
         monkeypatch.setattr(f'{SETTINGS_READ_IN}.GCAL_TIMEZONE', 'Asia/Tokyo')
 
         assert read_run(run_id)['window']['timezone'] == 'Asia/Tokyo'
@@ -337,9 +310,7 @@ class TestReadingOneRun:
         read_run: Callable[[str], Dict[str, Any]],
         run_id: str
     ) -> None:
-        # The two settings are the same until a deployment separates
-        # them, so a test that never separates them would pass against
-        # either.
+        # The time zones must be different for this test.
         monkeypatch.setattr(f'{SETTINGS_READ_IN}.GCAL_TIMEZONE', 'Asia/Tokyo')
 
         assert LOCAL_TIMEZONE != 'Asia/Tokyo'
@@ -352,8 +323,8 @@ class TestTheEventsOfARun:
         read_run: Callable[[str], Dict[str, Any]],
         run_id: str
     ) -> None:
-        # A run before its first revision reports revision 0, which
-        # holds nothing and reads back as nothing.
+        # A run with no revisions has revision number 0, which has no
+        # events.
         document = read_run(run_id)
 
         assert document['currentRevision'] == 0
@@ -364,8 +335,7 @@ class TestTheEventsOfARun:
         read_run: Callable[[str], Dict[str, Any]],
         edited: str
     ) -> None:
-        # Revision 1 holds the event starting at 19:15; revision 2
-        # moved it, and revision 2 is the one being edited.
+        # Revision 2 is the current one, and has a different shift time.
         document = read_run(edited)
 
         assert document['currentRevision'] == 2
@@ -378,8 +348,6 @@ class TestTheEventsOfARun:
         first_event: Callable[[str], Dict[str, Any]],
         collected: str
     ) -> None:
-        # The timing is the role's, so it is returned with the role
-        # rather than with the run's opportunity.
         assert first_event(collected)['roles'] == [ROLE_DOCUMENT]
 
     def test_how_a_title_matched_is_returned(
@@ -418,7 +386,7 @@ class TestWhatAnEventDoesNotStore:
         first_event: Callable[[str], Dict[str, Any]],
         collected: str
     ) -> None:
-        # 19:15 to 21:30 is the duration Amplify is given.
+        # This is the length from 19:15 to 21:30.
         assert first_event(collected)['lengthMinutes'] == 135
 
     def test_a_shift_no_maximum_shortened_names_no_cap(
@@ -438,9 +406,8 @@ class TestWhatAnEventDoesNotStore:
         make_event: Callable[..., Event],
         make_role: Callable[..., EventRole]
     ) -> None:
-        # Two calendar hours and a quarter of an hour of offsets would
-        # run 135 minutes; the maximum allows 120, which is why the
-        # stored shift ends at 21:15.
+        # With its offsets, the shift would be 135 minutes.  The maximum
+        # is 120 minutes, so it ends at 21:15.
         del runs
         events.add(
             run_id=run_id,
@@ -485,10 +452,8 @@ class TestWhatAnEventDoesNotStore:
 
 
 class TestWhetherAnEventHasBeenEdited:
-    # The review screen offers an undo per row, and this is what says
-    # which rows have one.  Nothing stored answers it: the calendar
-    # times never move, so what says a person changed an event is that
-    # its shift times no longer follow from them.
+    # Clients use this value to show the undo button.  An event is
+    # edited if an undo would change it.
 
     def test_an_event_as_collection_left_it_is_not_edited(
         self,
@@ -515,10 +480,8 @@ class TestWhetherAnEventHasBeenEdited:
         revision: int,
         make_event: Callable[..., Event]
     ) -> None:
-        # No model is installed, so the event's category is one this
-        # deployment does not hold.  Undo would be refused for the same
-        # reason the answer cannot be worked out, and a row said to be
-        # edited is a row offered a control that fails.
+        # The data model does not have the event's category, so an undo
+        # would fail.
         events.replace(
             run_id=collected,
             revision=revision,
@@ -534,8 +497,6 @@ class TestWhatIsShownBesideARun:
         read_run: Callable[[str], Dict[str, Any]],
         labelled: str
     ) -> None:
-        # Every review row is labelled with an Amplify title, so they
-        # are stored with the run rather than looked up at preview.
         returned = read_run(labelled)['opportunities']
 
         assert [
@@ -584,9 +545,6 @@ class TestWhatIsShownBesideARun:
         run_id: str,
         revision: int
     ) -> None:
-        # Recorded from the first entry, while there is still one
-        # principal, so the field is already populated when there is
-        # more than one.
         change_log.add(
             run_id=run_id,
             revision=revision,
@@ -607,7 +565,7 @@ class TestWhatIsShownBesideARun:
 
 
 class TestWhetherARunMayBeDeleted:
-    """ The answer the list draws its delete control from. """
+    """ Clients use this value to show the delete button. """
 
     def test_a_run_that_never_sent_may_go(
         self,
@@ -624,9 +582,7 @@ class TestWhetherARunMayBeDeleted:
         runs: RunRepository,
         collected: str
     ) -> None:
-        # Read off 'sent_at' rather than off the status, because
-        # 'mark_sent' writes it for both of the statuses that mean
-        # shifts reached Amplify.
+        # Both sent and partly sent runs set 'sent_at'.
         runs.mark_sent(run_id=collected, status=RUN_STATUS_SENT)
 
         assert running_client.get(RUNS_PATH).json()[0]['mayDelete'] is False
@@ -643,9 +599,7 @@ class TestWhetherARunMayBeDeleted:
         run_id: str,
         job_id: str
     ) -> None:
-        # The temporary refusal: this run becomes deletable when the
-        # work finishes, which is why the control goes rather than
-        # being drawn and refused.
+        # The run can be deleted after the job ends.
         del run_id, job_id
 
         assert running_client.get(RUNS_PATH).json()[0]['mayDelete'] is False
@@ -656,9 +610,6 @@ class TestWhetherARunMayBeDeleted:
         runs: RunRepository,
         collected: str
     ) -> None:
-        # Both are the same statement. A screen that opened a run from
-        # the list and drew a delete there would otherwise disagree
-        # with the list it came from.
         runs.mark_sent(run_id=collected, status=RUN_STATUS_SENT)
 
         assert running_client.get(
@@ -672,13 +623,10 @@ class TestWhetherARunMayBeDeleted:
         collected: str,
         other_run_id: str
     ) -> None:
-        # What publishing it is for: a caller that draws its control
-        # from this field never offers one the operation would refuse,
-        # and never withholds one it would accept.
+        # This value must match the result of a deletion.
         #
-        # Two runs rather than one asked twice, because the answer
-        # this is checking against is a deletion, and a run that has
-        # been deleted cannot be asked a second question.
+        # Use two runs, because a deletion can be tested only once for
+        # each.
         runs.mark_sent(run_id=collected, status=RUN_STATUS_SENT)
 
         answered = {
@@ -767,8 +715,6 @@ class TestListingRevisions:
         running_client: TestClient,
         edited: str
     ) -> None:
-        # Everything below it is history and is never written to
-        # again, which is what the flag tells a reader.
         listed = running_client.get(revisions_path(run_id=edited)).json()
 
         assert [item['current'] for item in listed] == [False, True]
@@ -790,9 +736,7 @@ class TestListingRevisions:
         running_client: TestClient,
         edited: str
     ) -> None:
-        # A value rather than part of a sentence, so a client can put
-        # it into its own. Null for the one a collection filled, which
-        # was made from a calendar and not from a revision.
+        # A revision from a collection does not have a source revision.
         listed = running_client.get(revisions_path(run_id=edited)).json()
 
         assert [item['sourceRevision'] for item in listed] == [None, 1]
@@ -802,8 +746,6 @@ class TestListingRevisions:
         running_client: TestClient,
         run_id: str
     ) -> None:
-        # A run that exists and has no revision is a different fact
-        # from a run that does not exist, and reads differently.
         response = running_client.get(revisions_path(run_id=run_id))
 
         assert response.status_code == 200
@@ -867,9 +809,7 @@ class TestWhatWasDoneInARevision:
         running_client: TestClient,
         edited: str
     ) -> None:
-        # The count says what was done while each revision was the
-        # current one, so an edit made now belongs to the second and
-        # leaves the first as it was.
+        # Each change counts only in the revision that was current.
         change_log.add(
             run_id=edited,
             revision=2,

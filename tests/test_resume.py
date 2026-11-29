@@ -1,11 +1,8 @@
 #!/usr/bin/env python3
 """ What running an interrupted job again actually runs.
 
-    The endpoint tests replace this, because what they ask is whether a
-    job is queued again and handed over.  What is handed over is asked
-    here: a resumed collection has to collect and a resumed send has to
-    send, and a half that ran the wrong one would put a revision where
-    a volunteer system was expecting shifts, or the other way round.
+    Other tests cover the API.  These tests check that each kind of job
+    runs the correct work.
 """
 
 # pylint: disable=missing-function-docstring,missing-class-docstring
@@ -28,7 +25,7 @@ from star_pass._repository import JobRepository
 from star_pass._resume import resume_key, work_for
 
 # Constants
-# Who asked for the resume.
+# Who resumes the job.
 PRINCIPAL_ID = 'whoever-clicked'
 
 
@@ -36,11 +33,7 @@ PRINCIPAL_ID = 'whoever-clicked'
 def fixture_recorded(
     monkeypatch: pytest.MonkeyPatch
 ) -> List[Tuple[str, dict]]:
-    """ Replace the work itself, keeping what each was asked for.
-
-        What collecting and sending do is pinned where each is tested;
-        this is about which of them a job reaches and with what.
-    """
+    """ Replace the collection and the send, and record their arguments. """
     seen: List[Tuple[str, dict]] = []
 
     def collecting(**parameters: Any) -> None:
@@ -98,8 +91,6 @@ class TestWhichWorkAJobReaches:
         recorded: List[Tuple[str, dict]],
         resuming: Callable[..., Any]
     ) -> None:
-        # Collecting again is the same work; what differed was only
-        # whether anything was there before.
         resuming(JOB_KIND_RECOLLECT)
 
         assert [kind for kind, _asked in recorded] == [JOB_KIND_COLLECT]
@@ -121,8 +112,7 @@ class TestWhatAResumedSendIsRecordedAs:
         recorded: List[Tuple[str, dict]],
         resuming: Callable[..., Any]
     ) -> None:
-        # They caused this work, not whoever asked for the attempt that
-        # was interrupted.
+        # Record the user who resumed the job.
         resuming(JOB_KIND_SEND)
 
         assert recorded[0][1]['principal_id'] == PRINCIPAL_ID

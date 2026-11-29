@@ -1,8 +1,7 @@
 """ Unit tests for star_pass._progress.
 
-    No terminal is involved: the spinner writes to an in-memory stream
-    and the animation is either forced on with a short interval or
-    forced off, so the tests stay fast and deterministic.
+    Uses a stream in memory.  The animation is off, or has a short
+    interval.
 """
 # pylint: disable=missing-function-docstring,missing-class-docstring
 # pylint: disable=protected-access
@@ -58,7 +57,6 @@ class TestSpinnerEnabled:
         assert 'Reading opportunity 2 of 5' in stream.getvalue()
 
     def test_clears_the_line_on_exit(self):
-        # The run should leave the terminal as it found it.
         stream = io.StringIO()
 
         with Spinner(
@@ -104,8 +102,7 @@ class TestSpinnerEnabled:
         assert spinner._thread is None
 
     def test_an_error_in_the_block_still_stops_the_spinner(self):
-        # A failure must not be hidden, and must not leave the thread
-        # animating over the traceback.
+        # The error must be raised, and the thread must stop.
         stream = io.StringIO()
         spinner = Spinner(
             message='Working',
@@ -124,8 +121,6 @@ class TestSpinnerEnabled:
 
 class TestSpinnerDisabled:
     def test_writes_nothing_when_disabled(self):
-        # A scheduled run redirects its output, where animation frames
-        # would be noise in a log file.
         stream = io.StringIO()
 
         with Spinner(
@@ -159,8 +154,7 @@ class TestSpinnerDisabled:
 
 class TestSpinnerStreamErrors:
     def test_a_closed_stream_disables_the_display(self):
-        # The display is cosmetic; a closed stream must not take the
-        # run down with it.
+        # A closed stream must not stop the run.
         stream = io.StringIO()
         spinner = Spinner(
             message='Working',

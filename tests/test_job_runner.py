@@ -33,13 +33,11 @@ from star_pass._reporting import (
 from star_pass._repository import JobRepository
 
 # Constants
-# How long a test waits for a job before calling it stuck.  Generous:
-# it is a failure threshold, not an expected duration.
+# The maximum time to wait for a job.
 JOB_TIMEOUT_SECONDS = 15
 
-# A message shaped like the ones a defect can carry, which must not
-# reach what the job stores. The name avoids the words bandit reads as
-# a credential being assigned here.
+# A job must not store this text.  Bandit reports names that look like
+# credentials.
 WITHHELD_REASON = 'connection refused for token abcd1234secret'
 
 
@@ -102,8 +100,6 @@ class TestRunningAJob:
         jobs: JobRepository,
         job_id: str
     ) -> None:
-        # Whatever is already running it would otherwise gain a second
-        # worker writing the same events.
         jobs.start(job_id=job_id)
 
         with pytest.raises(ValidationError):
@@ -119,8 +115,8 @@ class TestRunningAJob:
         jobs: JobRepository,
         job_id: str
     ) -> None:
-        # A SQLite connection belongs to the thread that opened it, so
-        # a job writing at all proves it did not borrow this one.
+        # This would fail if the job used the test's connection, because
+        # it must stay on one thread.
         recorded: List[str] = []
 
         def work(reporter: Reporter) -> None:
@@ -154,8 +150,7 @@ class TestWhenWorkFails:
         jobs: JobRepository,
         job_id: str
     ) -> None:
-        # Written for the person who asked for the run, and already
-        # redacted, so it is what the job records.
+        # This message is safe to store.
         def work(reporter: Reporter) -> None:
             del reporter
             raise UpstreamError('Amplify answered 503')
@@ -170,10 +165,8 @@ class TestWhenWorkFails:
         jobs: JobRepository,
         job_id: str
     ) -> None:
-        # A configuration fault describes the inside of the service --
-        # here the path a database could not be opened at -- and a
-        # request answers one by withholding it behind a 500.  A job
-        # publishes its detail to the same screens.
+        # The message can include private details, such as the
+        # database's path, and the API returns it.
         def work(reporter: Reporter) -> None:
             del reporter
             raise ConfigurationError(
@@ -211,8 +204,7 @@ class TestWhenWorkFails:
         jobs: JobRepository,
         job_id: str
     ) -> None:
-        # A defect's message can carry a credential or an upstream
-        # body, and what the job stores is read back over the API.
+        # The message can include credentials, and the API returns it.
         def work(reporter: Reporter) -> None:
             del reporter
             raise RuntimeError(WITHHELD_REASON)
@@ -246,8 +238,6 @@ class TestWhenWorkFails:
         jobs: JobRepository,
         job_id: str
     ) -> None:
-        # A job left running is one a restart has to sweep, and a
-        # caller watching it waits for nothing in the meantime.
         def work(reporter: Reporter) -> None:
             del reporter
             raise RuntimeError('anything')
@@ -309,9 +299,7 @@ class TestTheReporterBridge:
         jobs: JobRepository,
         job_id: str
     ) -> None:
-        # The total a screen counts against, which is nowhere else in
-        # the stream: a client that reattaches after a reload replays
-        # this frame and has it again.
+        # The screen uses this total after it is reloaded.
         JobReporter(
             jobs=jobs,
             job_id=job_id
@@ -326,9 +314,7 @@ class TestTheReporterBridge:
         jobs: JobRepository,
         job_id: str
     ) -> None:
-        # The identifier and not a sentence: this log is read back
-        # over the API by clients that word what the contract
-        # publishes themselves.
+        # Clients have the text for each step.
         JobReporter(
             jobs=jobs,
             job_id=job_id
@@ -359,8 +345,6 @@ class TestTheReporterBridge:
         jobs: JobRepository,
         job_id: str
     ) -> None:
-        # It is built from the shifts, so storing both keeps two copies
-        # of one fact.
         JobReporter(jobs=jobs, job_id=job_id).opportunity_sent(
             batch=ShiftBatch(
                 index=1,
@@ -385,9 +369,8 @@ class TestTheReporterBridge:
         jobs: JobRepository,
         job_id: str
     ) -> None:
-        # The skip note the sending screen shows, and the only source
-        # for it while a send runs: reading the preview again would
-        # ask Amplify about a run being written to.
+        # The sending screen needs this number, because it does not read
+        # a preview during a send.
         JobReporter(jobs=jobs, job_id=job_id).opportunity_sent(
             batch=ShiftBatch(
                 index=2,

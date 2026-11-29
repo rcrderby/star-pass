@@ -1,11 +1,8 @@
 """ Tests for star_pass._gcal_time.resolve_window.
 
-    A run carries its own search window, so the bounds arrive as
-    arguments.  What is pinned here is how a bound is read: a value
-    without a UTC offset is local time in 'GCAL_TIMEZONE', and the zone
-    supplies the offset in effect on that date.  Writing the window in
-    UTC instead shifts it eight hours earlier in winter, which drops
-    evening events on its final day.
+    A time with no UTC offset is in 'GCAL_TIMEZONE'.  If a window were
+    in UTC, it would be up to eight hours early and would not include
+    the last evening.
 """
 # pylint: disable=missing-function-docstring,missing-class-docstring
 
@@ -15,8 +12,7 @@ import pytest
 # Imports - Local
 from star_pass._gcal_time import resolve_window
 
-# What a caller names its two bounds.  'star_pass._collect' passes
-# these, so a message a test asserts is one an operator would read.
+# The same names that 'star_pass._collect' uses in error messages.
 START_NAME = 'The first day'
 END_NAME = 'the last day'
 
@@ -52,8 +48,6 @@ class TestTheZoneAppliedToAnOffsetLessValue:
         assert window_start == f'{date_value}T00:00:00{expected_offset}'
 
     def test_a_plain_date_starts_at_local_midnight(self, monkeypatch):
-        # The whole point: a plain date must not drift into the previous
-        # day, which is what a UTC-written window does in winter.
         monkeypatch.delenv('GCAL_TIMEZONE', raising=False)
 
         assert _resolve('2026-01-01', '2026-02-01') == (
@@ -71,7 +65,6 @@ class TestTheZoneAppliedToAnOffsetLessValue:
         assert window_start == '2026-07-01T09:30:00-07:00'
 
     def test_honors_a_value_that_carries_its_own_offset(self, monkeypatch):
-        # An explicit offset is used as written, whatever the zone says.
         monkeypatch.setenv('GCAL_TIMEZONE', 'America/Los_Angeles')
 
         window_start, _window_end = _resolve(
@@ -105,8 +98,6 @@ class TestAWindowThatCannotBeUsed:
         with pytest.raises(ValueError) as error:
             _resolve(bad_value, '2099-02-01')
 
-        # The caller's own name for the bound, so a reader is told which
-        # of their two values is the wrong one.
         assert START_NAME in str(error.value)
 
     def test_names_the_end_when_the_end_is_the_bad_one(self, monkeypatch):
@@ -130,7 +121,6 @@ class TestAWindowThatCannotBeUsed:
         )
 
     def test_raises_when_the_window_is_empty(self, monkeypatch):
-        # Equal bounds select nothing, which collects zero events.
         monkeypatch.delenv('GCAL_TIMEZONE', raising=False)
 
         with pytest.raises(ValueError, match='must be on or before'):
@@ -139,8 +129,7 @@ class TestAWindowThatCannotBeUsed:
     def test_orders_a_window_that_mixes_local_and_offset_values(
             self, monkeypatch
     ):
-        # 00:00-08:00 is 08:00 UTC, so a UTC bound of 04:00 the same day
-        # is earlier than a local midnight and must be rejected.
+        # 00:00-08:00 is 08:00 in UTC, which is after 04:00 in UTC.
         monkeypatch.delenv('GCAL_TIMEZONE', raising=False)
 
         with pytest.raises(ValueError, match='must be earlier than'):

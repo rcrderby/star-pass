@@ -1,16 +1,13 @@
 #!/usr/bin/env python3
-""" The browser reaching the API only through the front end.
+""" Tests for the frontend service's proxy.
 
     Two claims, and the tests are mostly about the second.
 
-    The first is that the proxy is faithful: what the API answered is
-    what the browser gets, including an answer that arrives over time.
+    The browser must receive the API's response without changes,
+    including streams.
 
-    The second is that the browser never holds a credential and cannot
-    be made to spend one.  The credential is added here and never
-    forwarded from the request, and a write has to prove it came from
-    this page -- a session, a token derived from it in a header, and
-    nothing saying it came from another site.
+    The browser must never receive the API token.  A write requires a
+    session and a CSRF token, and must come from the same site.
 """
 
 # pylint: disable=missing-function-docstring,missing-class-docstring
@@ -32,17 +29,16 @@ from star_pass_bff._sessions import carries_our_token, csrf_token
 # Constants
 RUNS_PATH = f'{_defaults.API_PREFIX}/v1/runs'
 
-# What the stub answers with, so a test can tell the body it sent from
-# anything the proxy might have invented.
+# The response from the API.
 ANSWER = {'runs': []}
 
-# An event stream, as the job endpoint answers one.
+# An event stream from the API.
 STREAM_BODY = b'event: step\ndata: {"label": "Reading"}\n\n'
 
 
 @pytest.fixture(name='asked')
 def fixture_asked() -> List[httpx2.Request]:
-    """ Return the list the stub records what it was asked into. """
+    """ Return the list of requests to the API. """
     return []
 
 
@@ -50,7 +46,7 @@ def fixture_asked() -> List[httpx2.Request]:
 def fixture_answering(
     asked: List[httpx2.Request]
 ) -> Callable[..., Any]:
-    """ Return a way to say what the API answers, and with what. """
+    """ Return a function that sets the API's response. """
 
     def script(
         status_code: int = 200,
@@ -58,17 +54,16 @@ def fixture_answering(
         headers: Dict[str, str] = None,
         content: bytes = None
     ) -> httpx2.MockTransport:
-        """ Answer every request the same way, recording each. """
+        """ Set the response to every request, and record the requests. """
 
         def handle(request: httpx2.Request) -> httpx2.Response:
-            """ Record one request and answer it. """
+            """ Record a request, and return the response. """
             asked.append(request)
 
             if content is not None:
-                # An async iterator rather than bytes, so the answer
-                # is a stream the way the job endpoint's is. Given
-                # bytes, the proxy would be passing on something
-                # already complete and the test would prove nothing.
+                # Use an async iterator, so that this is a stream.  With
+                # bytes, the test would not check that the proxy streams
+                # it.
                 return httpx2.Response(
                     status_code,
                     content=_arriving(content=content),
@@ -92,14 +87,12 @@ def fixture_browser(
 ) -> Callable[..., Iterator[TestClient]]:
     """ Return a way to open a browser onto the front end.
 
-        The connection to the API is replaced after the application
-        has started, because starting it is what opens the real one --
-        the client belongs to the running process rather than to the
-        module.
+        Replace the API connection after the application starts, because
+        startup creates the real one.
     """
 
     def opened(**answers: Any) -> Tuple[TestClient, Any]:
-        """ Return a client and the stub it will reach. """
+        """ Return a client and the replaced API. """
         api = create_app()
         client = TestClient(api)
         client.__enter__()  # pylint: disable=unnecessary-dunder-call
@@ -119,8 +112,8 @@ def fixture_loaded(
 ) -> Callable[..., Tuple[TestClient, Any]]:
     """ Return a way to open a browser that has loaded the page.
 
-        Loading the page is what gives it a session.  The page rather
-        than an API path, so nothing the proxy records is priming.
+        Loading the page starts a session.  Do not use an API path,
+        because the request would be recorded.
     """
 
     def opened(**answers: Any) -> Tuple[TestClient, Any]:
@@ -136,7 +129,7 @@ def fixture_loaded(
 def writing(
     client: TestClient
 ) -> Dict[str, str]:
-    """ Return the headers a write from this page carries. """
+    """ Return the headers for a write. """
     return {
         _defaults.CSRF_HEADER: client.cookies[_defaults.CSRF_COOKIE]
     }
@@ -157,9 +150,7 @@ class TestWhatTheBrowserIsGiven:
         self,
         browser: Callable[..., Any]
     ) -> None:
-        # What script cannot read, injected script cannot send
-        # anywhere, which is the whole point of holding the credential
-        # here instead.
+        # Scripts must not be able to read the session cookie.
         client, _api = browser()
 
         answer = client.get(RUNS_PATH)
@@ -173,8 +164,8 @@ class TestWhatTheBrowserIsGiven:
         self,
         browser: Callable[..., Any]
     ) -> None:
-        # Deliberately: the page has to send it back in a header, and
-        # a header is the half an off-site form cannot set.
+        # The web UI must read this cookie to send its value in a
+        # header.
         client, _api = browser()
 
         answer = client.get(RUNS_PATH)
@@ -261,8 +252,6 @@ class TestWhatReachesTheApi:
         asked: List[httpx2.Request],
         loaded: Callable[..., Tuple[TestClient, Any]]
     ) -> None:
-        # A page that could choose what the API is asked with would be
-        # a page worth attacking for it.
         client, _api = loaded()
 
         client.get(RUNS_PATH, headers={'Authorization': 'Bearer made-up'})
@@ -287,8 +276,7 @@ class TestWhatReachesTheApi:
         asked: List[httpx2.Request],
         loaded: Callable[..., Tuple[TestClient, Any]]
     ) -> None:
-        # The contract requires one on the keyed writes, so a proxy
-        # that dropped it would make them unreachable.
+        # Keyed writes require this header.
         client, _api = loaded()
 
         client.post(
@@ -320,8 +308,6 @@ class TestWhatComesBack:
         self,
         loaded: Callable[..., Tuple[TestClient, Any]]
     ) -> None:
-        # A client that handles failures by media type would stop
-        # recognising them otherwise.
         client, _api = loaded(
             status_code=409,
             headers={'content-type': 'application/problem+json'}
@@ -346,8 +332,6 @@ class TestWhatComesBack:
         self,
         loaded: Callable[..., Tuple[TestClient, Any]]
     ) -> None:
-        # A job somebody is watching, rather than silence and then a
-        # dump at the end.
         client, _api = loaded(
             content=STREAM_BODY,
             headers={'content-type': 'text/event-stream'}
@@ -357,9 +341,7 @@ class TestWhatComesBack:
 
         assert answer.headers['content-type'] == 'text/event-stream'
         assert answer.content == STREAM_BODY
-        # What says it was passed on rather than gathered up: an
-        # answer read to the end before being sent would know its own
-        # length.
+        # A response with a known length is not a stream.
         assert 'content-length' not in answer.headers
 
     def test_an_api_that_cannot_be_reached_is_a_bad_gateway(
@@ -375,8 +357,7 @@ class TestWhatComesBack:
         answer = client.get(RUNS_PATH)
 
         assert answer.status_code == 502
-        # The reason names a service the browser cannot reach and has
-        # nothing to do about, so it is not in the answer.
+        # The response must not include the API's address.
         assert _defaults.API_URL not in answer.text
 
 
@@ -386,8 +367,8 @@ class TestWhatMakesAReadOurs:
         asked: List[httpx2.Request],
         browser: Callable[..., Any]
     ) -> None:
-        # Without a session, a read carries the service's credential
-        # and no check, so network reach alone would read the database.
+        # Reads also require a session, because the proxy adds the API
+        # token.
         client, _api = browser()
         before = len(asked)
 
@@ -473,8 +454,8 @@ class TestHowMuchAWriteMayCarry:
         asked: List[httpx2.Request],
         loaded: Callable[..., Tuple[TestClient, Any]]
     ) -> None:
-        # A chunked body declares no length, so the count as it
-        # arrives is the only bound.
+        # This request does not have a length, so the proxy must measure
+        # the body while reading it.
         client, _api = loaded()
         before = len(asked)
 
@@ -527,10 +508,9 @@ class TestWhatMakesAWriteOurs:
     def test_a_write_carrying_a_non_ascii_token_is_refused(
         self
     ) -> None:
-        # Asked of the check directly, because httpx encodes a header
-        # value as ASCII and so cannot send the byte this is about.
-        # Starlette decodes one latin-1, so it arrives as a character
-        # the comparison has to answer for rather than raise on.
+        # Call the function directly, because httpx cannot send
+        # non-ASCII headers.  A non-ASCII token must be refused, and not
+        # raise an error.
         carried = carries_our_token(
             request=_carrying('t\u00f6k\u00e9n'.encode('latin-1')),
             session='a-session'
@@ -541,8 +521,7 @@ class TestWhatMakesAWriteOurs:
     def test_asked_directly_this_session_token_is_ours(
         self
     ) -> None:
-        # Holds the test above to something: without this, a check
-        # that refused everything would pass it.
+        # Check that the correct token is accepted.
         carried = carries_our_token(
             request=_carrying(csrf_token(session='a-session').encode()),
             session='a-session'
@@ -581,8 +560,7 @@ class TestWhatMakesAWriteOurs:
         self,
         loaded: Callable[..., Tuple[TestClient, Any]]
     ) -> None:
-        # The browser's own account of where a request came from,
-        # which is the one an attacker cannot rewrite.
+        # Scripts on other sites cannot change this header.
         client, _api = loaded()
 
         answer = client.post(
@@ -612,8 +590,6 @@ class TestWhatMakesAWriteOurs:
         self,
         loaded: Callable[..., Tuple[TestClient, Any]]
     ) -> None:
-        # Reading changes nothing, and a token on every read would be
-        # a token in every link.
         client, _api = loaded()
 
         assert client.get(RUNS_PATH).status_code == 200
@@ -622,7 +598,7 @@ class TestWhatMakesAWriteOurs:
 async def _arriving(
     content: bytes
 ) -> Any:
-    """ Yield an answer in pieces, as a service sending one does. """
+    """ Yield a response in several parts. """
     for piece in content.splitlines(keepends=True):
         yield piece
 
@@ -632,9 +608,7 @@ class TestWhatIsServedAtTheRoot:
         self,
         browser: Callable[..., Any]
     ) -> None:
-        # It is served from here because it can be served nowhere
-        # else: the token a write carries is a cookie the page has to
-        # read, and a write from a second origin is refused.
+        # The web UI must have the same origin as this service.
         client, _api = browser()
 
         answer = client.get('/')
@@ -646,9 +620,7 @@ class TestWhatIsServedAtTheRoot:
         self,
         browser: Callable[..., Any]
     ) -> None:
-        # Which is the point of serving it here rather than mounting a
-        # directory somewhere: opening the page is the round trip that
-        # sets the cookies, so the first write needs no other.
+        # Loading the page sets both cookies.
         client, _api = browser()
 
         client.get('/')
@@ -661,10 +633,8 @@ class TestWhatIsServedAtTheRoot:
         asked: List[httpx2.Request],
         loaded: Callable[..., Tuple[TestClient, Any]]
     ) -> None:
-        # The page answers everything under the root, so the order the
-        # two are added in is the whole of what keeps an API call from
-        # being answered with a file -- or with the refusal a missing
-        # one produces.
+        # The mount at the root matches every path, so the proxy must be
+        # added before it.
         client, _api = loaded()
 
         client.get(f'{RUNS_PATH}/r-1')
@@ -675,9 +645,6 @@ class TestWhatIsServedAtTheRoot:
         self,
         browser: Callable[..., Any]
     ) -> None:
-        # A caller of this service sees problem documents whichever
-        # side refused, and a path that is neither the page nor the
-        # API is still this service refusing.
         client, _api = browser()
 
         answer = client.get('/not-a-page')
@@ -689,7 +656,7 @@ class TestWhatIsServedAtTheRoot:
 
 
 def _carrying(token: bytes) -> Request:
-    """ Return a request whose CSRF header holds exactly these bytes. """
+    """ Return a request with this CSRF token. """
     return Request({
         'type': 'http',
         'method': 'POST',
@@ -708,7 +675,7 @@ def _writing_body(
     client: TestClient,
     content: Any
 ) -> Any:
-    """ Return the answer to one write from this page. """
+    """ Send a write, and return the response. """
     return client.post(
         RUNS_PATH,
         headers=writing(client=client),

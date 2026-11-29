@@ -1,9 +1,7 @@
 #!/usr/bin/env python3
-""" What a log line is, and where it goes.
+""" Tests for the log's format and output.
 
-    Plan section 8 asks for structured logs.  A line was prose, so the
-    reference id that ties a screen's refusal to the line that produced
-    it could only be got at with a regular expression.
+    Each log entry is one line of JSON.
 """
 
 # pylint: disable=missing-function-docstring,missing-class-docstring
@@ -32,11 +30,8 @@ def _formatter() -> _logging.JSONFormatter:
 def _written():
     """ Read what the real handler writes.
 
-        Not 'capsys': the handler binds 'sys.stderr' when it is built,
-        which is at import, and pytest replaces that object afterwards
-        -- so the handler goes on writing to the stream capsys is no
-        longer watching.  Swapping the stream on the handler itself is
-        what puts a test on the path a record actually takes.
+        Do not use 'capsys'.  The log handler saves 'sys.stderr' before
+        pytest replaces it, so replace the handler's stream.
     """
 
     _logging.configure_logging()
@@ -92,17 +87,14 @@ class TestALineIsJSON:
         assert written['time'].startswith('20')
 
     def test_the_time_is_stamped_in_utc(self, formatter):
-        # A container usually runs in UTC and a laptop does not, so a
-        # stamp without a zone is two different times depending on
-        # where the process happened to be.
+        # The time must include a time zone.
         written = json.loads(formatter.format(_record()))
 
         assert written['time'].endswith('+00:00')
 
     def test_a_record_is_one_line(self, formatter):
-        # The whole point of a line: anything reading this a line at a
-        # time has to get one record per line, and a message can carry
-        # a newline -- an upstream sentence, a traceback.
+        # A message can include newlines, but the entry must be one
+        # line.
         line = formatter.format(_record(message='first\nsecond'))
 
         assert '\n' not in line
@@ -111,9 +103,7 @@ class TestALineIsJSON:
     def test_the_arguments_are_rendered_into_the_message(
         self, formatter
     ):
-        # Call sites log '%s' style, and the redaction they apply is
-        # applied to the value they pass -- so the message has to be
-        # the rendered one, not the template.
+        # Use the complete message, which has its redacted values.
         written = json.loads(
             formatter.format(
                 _record(message='key=%s', args=('REDACTED',))
@@ -127,13 +117,9 @@ class TestWhatIsNotSerialized:
     def test_nothing_a_caller_attached_reaches_the_line(
         self, formatter
     ):
-        # Full upstream detail is redacted at the call site, on its way
-        # into the message.  A formatter that serialized 'extra' would
-        # be a second way into the log, one nothing had redacted.
-        # The attribute is named for what it is rather than for what
-        # a caller might put in one: bandit reads a name holding
-        # 'token' beside a string as a credential somebody hardcoded
-        # (B105), and this file would be the place it was wrong.
+        # Extra attributes are not redacted, so do not include them.
+        # Bandit reports names that look like credentials, so this name
+        # does not include 'token'.
         record = _record()
         record.carried = 'nothing-redacted-this'
 
@@ -145,9 +131,6 @@ class TestWhatIsNotSerialized:
 
 class TestAnExceptionIsKept:
     def test_the_traceback_survives(self, formatter):
-        # Nothing logs with 'exc_info' today.  The previous formatter
-        # would have appended a traceback if something started to, and
-        # dropping it silently would lose it with no sign it had gone.
         try:
             raise ValueError('boom')
         except ValueError:
@@ -165,9 +148,8 @@ class TestAnExceptionIsKept:
 
 class TestWhereALineGoes:
     def test_the_handler_is_on_the_root(self):
-        # Per package was the arrangement this replaced, and it is
-        # what produced the split: the core was configured, the API
-        # service was not, and its records fell to 'lastResort'.
+        # The root logger's handler formats the records from every
+        # package.
         _logging.configure_logging()
         root = logging.getLogger()
 
@@ -177,11 +159,8 @@ class TestWhereALineGoes:
         )
 
     def test_it_is_standard_error(self):
-        # Plan section 8 says standard output.  One logger serves both
-        # the services and the command line, and the command line
-        # writes what a person asked for to standard output -- so log
-        # lines there would interleave with the answer to 'runs list'.
-        # Docker captures both streams, so nothing is lost by this.
+        # Use standard error, because the command line writes its
+        # results to standard output.
         _logging.configure_logging()
         ours = [
             handler
@@ -193,9 +172,8 @@ class TestWhereALineGoes:
         assert all(handler.stream is sys.stderr for handler in ours)
 
     def test_configuring_twice_adds_no_second_handler(self):
-        # Every 'get_logger' call configures, so a handler added per
-        # call would print each record as many times as the process had
-        # asked for a logger.
+        # 'get_logger' can be called many times, but must add only one
+        # handler.
         _logging.configure_logging()
         before = len(logging.getLogger().handlers)
         _logging.configure_logging()
@@ -203,17 +181,14 @@ class TestWhereALineGoes:
         assert len(logging.getLogger().handlers) == before
 
     def test_it_still_propagates(self):
-        # The handler is on the root now, so a package logger that
-        # stopped propagating would stop being logged at all -- and
-        # 'caplog' captures through the root too.
+        # The handler is on the root logger, so the package logger must
+        # propagate.
         assert _logging.configure_logging().propagate is True
 
 
 class TestEveryPackageIsHeard:
     def test_each_one_talks_at_the_configured_level(self):
-        # Every package is set to the level, not only 'star_pass'.
-        # One left at the root's WARNING would have everything it says
-        # at INFO discarded before anything could format it.
+        # Every package must use this level.
         _logging.configure_logging()
 
         for name in _logging.APPLICATION_LOGGERS:
@@ -222,17 +197,15 @@ class TestEveryPackageIsHeard:
             )
 
     def test_the_service_packages_are_among_them(self):
-        # Named rather than inferred, so that dropping one from the
-        # tuple is a failure here rather than a package that quietly
-        # goes quiet.
+        # Check the name, so that this test fails if the package is
+        # removed from the list.
         assert 'star_pass' in _logging.APPLICATION_LOGGERS
         assert 'star_pass_api' in _logging.APPLICATION_LOGGERS
         assert 'star_pass_bff' in _logging.APPLICATION_LOGGERS
 
     def test_a_service_record_comes_out_as_json(self, written):
-        # The line this exists for: the reference id on a refusal is
-        # logged from 'star_pass_api._problems', which is not under
-        # 'star_pass' and used to reach the stream as bare text.
+        # This logger is not inside the 'star_pass' logger, but must
+        # also use the format.
         logging.getLogger('star_pass_api._problems').warning(
             '422 Unprocessable request [abc123] POST /v1/runs'
         )
@@ -244,15 +217,13 @@ class TestEveryPackageIsHeard:
         assert 'abc123' in line['message']
 
     def test_a_service_record_at_info_is_not_dropped(self, written):
-        # A package left at the root's WARNING would say nothing here
-        # at all.
+        # This package must also use the INFO level.
         logging.getLogger('star_pass_api._problems').info('still here')
 
         assert written()[-1]['message'] == 'still here'
 
     def test_a_library_nobody_named_is_still_formatted(self, written):
-        # The reason the handler is on the root: being left out of the
-        # tuple makes a logger quieter, not unformatted.
+        # Other packages also use the root logger's handler.
         logging.getLogger('some_library').warning('a warning')
 
         assert written()[-1]['logger'] == 'some_library'
@@ -260,9 +231,7 @@ class TestEveryPackageIsHeard:
 
 class TestTheServerIsSentTheSameWay:
     def test_uvicorn_keeps_no_handler_of_its_own(self):
-        # It arrives with one per logger and 'propagate' off, so a
-        # container's output was JSON from the application and plain
-        # text from the server carrying it.
+        # Uvicorn adds its own handlers and turns off propagation.
         for name in _logging.SERVER_LOGGERS:
             logging.getLogger(name).addHandler(logging.NullHandler())
             logging.getLogger(name).propagate = False
@@ -275,11 +244,8 @@ class TestTheServerIsSentTheSameWay:
 
     def test_a_server_line_comes_out_as_json(self, written):
         _logging.send_server_logs_the_same_way()
-        # A message already built, which is how this application logs
-        # ('logging-format-style=new' in the pylint configuration, and
-        # a note saying to pass the variable).  What is under test is
-        # that the record reaches the handler at all; the rendering of
-        # arguments has its own test, on a record built directly.
+        # Use a complete message.  Another test checks messages with
+        # arguments.
         access = logging.getLogger('uvicorn.access')
         access.warning('POST /v1/runs 202')
 
@@ -298,8 +264,6 @@ class TestTheLevelADeploymentAsksFor:
         assert _logging._resolve_level('  debug ') == logging.DEBUG
 
     def test_a_name_that_is_not_a_level_is_refused(self):
-        # Answering a typo by logging at INFO leaves a service quieter
-        # than it was asked to be, for the month until somebody looks.
         with pytest.raises(ConfigurationError) as error:
             _logging._resolve_level('INF')
 
@@ -307,8 +271,6 @@ class TestTheLevelADeploymentAsksFor:
         assert 'INF' in str(error.value)
 
     def test_an_attribute_of_the_logging_module_is_not_one(self):
-        # 'logging.BASIC_FORMAT' is a string in capitals, and a lookup
-        # on the module rather than on a mapping would return it, to be
-        # refused later by 'setLevel' and further from the cause.
+        # 'logging.BASIC_FORMAT' is not a log level.
         with pytest.raises(ConfigurationError):
             _logging._resolve_level('BASIC_FORMAT')

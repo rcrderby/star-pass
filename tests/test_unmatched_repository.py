@@ -1,11 +1,9 @@
 #!/usr/bin/env python3
 """ Titles the data model did not match, and how often.
 
-    A sighting is stored and an entry is read back, so what these pin
-    is mostly the difference between the two: that recording the same
-    title twice counts to two rather than overwriting anything, that a
-    calendar is part of what a title is, and that the log belongs to
-    no run and survives one being deleted.
+    Each sighting is stored, and an entry counts a title's sightings.
+    Each calendar has its own titles.  Deleting a run keeps its
+    sightings.
 """
 
 # pylint: disable=missing-function-docstring,missing-class-docstring
@@ -20,9 +18,8 @@ import pytest
 from star_pass._repository import RunRepository, UnmatchedTitleRepository
 
 # Constants
-# A title the model has no alias for, and the calendar it turned up
-# in.  Two calendars, because the categories a title is matched
-# against belong to one.
+# A title with no alias, and two calendars.  Each calendar has its own
+# categories.
 TITLE = 'Jet City vs Cherry City'
 OTHER_TITLE = 'Rat City Invitational'
 CALENDAR = 'events'
@@ -31,10 +28,8 @@ OTHER_CALENDAR = 'practices'
 # Who recorded it.
 RECORDED_BY = 'static-token'
 
-# Two moments a month apart.  Written rather than waited for: the
-# times this layer records are whole seconds, so two sightings a test
-# takes to record are the same instant, and an entry that reported the
-# latest as its earliest would read as correct.
+# Two times that are a month apart.  Stored times are in whole seconds,
+# so new sightings could have the same time.
 EARLIER = '2026-01-01T00:00:00+00:00'
 LATER = '2026-02-01T00:00:00+00:00'
 
@@ -50,7 +45,7 @@ def fixture_record(
         calendar: str = CALENDAR,
         run_id: Any = None
     ) -> Any:
-        """ Record it and return the entry as the log now holds it. """
+        """ Record a sighting, and return its entry. """
         return unmatched.record(
             calendar=calendar,
             title=title,
@@ -82,7 +77,6 @@ class TestRecordingASighting:
         self,
         record: Callable[..., Any]
     ) -> None:
-        # What the model has to match is the thing somebody typed.
         assert record().title == TITLE
 
     def test_the_first_sighting_counts_one(
@@ -95,8 +89,7 @@ class TestRecordingASighting:
         self,
         record: Callable[..., Any]
     ) -> None:
-        # Read back rather than assembled from the row just written:
-        # what the caller is given is the count over all of them.
+        # The result includes every sighting.
         record()
 
         assert record().times_seen == 2
@@ -106,8 +99,6 @@ class TestRecordingASighting:
         record: Callable[..., Any],
         unmatched: UnmatchedTitleRepository
     ) -> None:
-        # A list showing the same title eleven times is a list nobody
-        # works through.
         record()
         record()
 
@@ -118,8 +109,6 @@ class TestRecordingASighting:
         at: Callable[[str], None],
         record: Callable[..., Any]
     ) -> None:
-        # The pair says how long a title has been turning up, which is
-        # a different question from how often.
         at(EARLIER)
         record()
         at(LATER)
@@ -147,9 +136,7 @@ class TestWhatMakesTwoTitlesDifferent:
         record: Callable[..., Any],
         unmatched: UnmatchedTitleRepository
     ) -> None:
-        # The categories a title is matched against belong to a
-        # calendar, so the same title can be matched in one and
-        # unmatched in the other.
+        # Each calendar has its own categories.
         record()
 
         record(calendar=OTHER_CALENDAR)
@@ -190,8 +177,6 @@ class TestReadingTheLog:
         record: Callable[..., Any],
         unmatched: UnmatchedTitleRepository
     ) -> None:
-        # A title that has just started turning up is read before one
-        # somebody has already decided about.
         record()
         record(title=OTHER_TITLE)
 
@@ -206,8 +191,7 @@ class TestWhatTheLogOutlives:
         record: Callable[..., Any],
         unmatched: UnmatchedTitleRepository
     ) -> None:
-        # Recorded without one, because a title can be noticed
-        # somewhere other than in a run.
+        # A sighting may have no run.
         record()
 
         assert unmatched.list_all()[0].times_seen == 1
@@ -219,8 +203,7 @@ class TestWhatTheLogOutlives:
         runs: RunRepository,
         unmatched: UnmatchedTitleRepository
     ) -> None:
-        # The whole reason it is stored outside a run: what the model
-        # is missing outlives the window that showed it.
+        # Unmatched titles are still useful after their run is deleted.
         record(run_id=run_id)
 
         runs.delete(run_id=run_id)
@@ -234,8 +217,7 @@ class TestHowOftenOneRunMayBeCounted:
         record: Callable[..., Any],
         run_id: str
     ) -> None:
-        # A run saw a title or it did not; saying so twice adds
-        # nothing to what the count is asked for.
+        # Count a title only once for each run.
         record(run_id=run_id)
 
         assert record(run_id=run_id).times_seen == 1
@@ -256,8 +238,7 @@ class TestHowOftenOneRunMayBeCounted:
         run_id: str,
         unmatched: UnmatchedTitleRepository
     ) -> None:
-        # The rule holds a run to one sighting of a *title*, not to
-        # one sighting.
+        # A run can have a sighting of each title.
         record(run_id=run_id)
         record(title=OTHER_TITLE, run_id=run_id)
 
@@ -269,8 +250,7 @@ class TestHowOftenOneRunMayBeCounted:
         self,
         record: Callable[..., Any]
     ) -> None:
-        # Nothing can say it is the same sighting as another, so it is
-        # not treated as one.
+        # Without a run, each sighting is counted.
         record()
 
         assert record().times_seen == 2

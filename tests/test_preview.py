@@ -1,10 +1,5 @@
 #!/usr/bin/env python3
-""" Tests for what sending a revision would create.
-
-    These are the numbers a person decides on before writing to a live
-    volunteer system, so each test says what one of them means rather
-    than only that it is produced.
-"""
+""" Tests for the preview of a send. """
 
 # pylint: disable=missing-function-docstring,missing-class-docstring
 
@@ -22,8 +17,7 @@ from star_pass._preview import (
 from star_pass._records import Event, EventRole, Opportunity
 
 # Constants
-# The row the default event would create, which is what a test saying
-# "Amplify already has it" arranges.
+# The default event's shift.
 IDENTITY = ('905196', '2026-09-03', '19:15', '21:30')
 
 
@@ -54,8 +48,7 @@ class TestBlockers:
         self,
         make_event: Callable[..., Event]
     ) -> None:
-        # Amplify is sent a start and a duration, and a duration of
-        # zero is a row it would reject.
+        # Amplify rejects a shift with a length of 0.
         assert blockers(
             event=make_event(shift_start='19:15', shift_end='19:15')
         ) == (BLOCKER_ENDS_BEFORE_START,)
@@ -72,8 +65,6 @@ class TestBlockers:
         self,
         make_event: Callable[..., Event]
     ) -> None:
-        # A person fixing one and finding another would be back where
-        # they started.
         assert blockers(
             event=make_event(
                 shift_start='21:30',
@@ -98,8 +89,7 @@ class TestWhatWouldBeCreated:
         self,
         make_event: Callable[..., Event]
     ) -> None:
-        # A scrimmage wanting both skating and non-skating officials
-        # creates two.
+        # Each role creates a shift.
         event = make_event(
             roles=(
                 EventRole(need_id='905196', slots=4),
@@ -117,7 +107,6 @@ class TestWhatWouldBeCreated:
         self,
         make_event: Callable[..., Event]
     ) -> None:
-        # Counted by identity, never by how many events there are.
         result = preview(
             events=[
                 make_event(id='event-1'),
@@ -153,8 +142,8 @@ class TestWhatWouldBeCreated:
         self,
         make_event: Callable[..., Event]
     ) -> None:
-        # Amplify is sent a start and a duration, so two rows starting
-        # together and running for different lengths are two shifts.
+        # Shifts with the same start and different lengths are not the
+        # same.
         result = preview(
             events=[
                 make_event(id='event-1', shift_end='21:30'),
@@ -171,9 +160,8 @@ class TestWhatWouldBeCreated:
         self,
         make_event: Callable[..., Event]
     ) -> None:
-        # Event-level de-duplication would drop both of the second
-        # event's shifts, and one of them is a row Amplify does not
-        # have yet.
+        # Compare each shift, and not each event.  Only one of the
+        # second event's shifts is a repeat.
         result = preview(
             events=[
                 make_event(id='event-1'),
@@ -224,8 +212,7 @@ class TestTheRowsAPreviewGroups:
         self,
         make_event: Callable[..., Event]
     ) -> None:
-        # Several categories share one Amplify listing, so grouping by
-        # category would show the same listing twice under two names.
+        # Two categories can use the same opportunity.
         events = [
             make_event(id='event-1', category='adult_game'),
             make_event(
@@ -264,10 +251,8 @@ class TestTheRowsAPreviewGroups:
         make_event: Callable[..., Event],
         make_opportunity: Callable[..., Opportunity]
     ) -> None:
-        # The two orders disagree for the real pair: 607934 sorts
-        # before 628861, and "Non-Skating Officials" sorts before
-        # "Skating Officials".  A row order taken from the need ID
-        # would come back the other way round.
+        # These titles and need IDs are in different orders, to check
+        # that the rows are ordered by title.
         skating = make_opportunity(
             need_id='607934',
             title='Adult Scrimmages: Skating Officials'
@@ -303,10 +288,9 @@ class TestTheRowsAPreviewGroups:
         make_event: Callable[..., Event],
         make_opportunity: Callable[..., Opportunity]
     ) -> None:
-        # The need ID stands in for the title a client would draw, and
-        # the title here is chosen to sort *before* it: an untitled row
-        # ordered as an empty string would come first instead, which is
-        # what every other pairing of a number and a word would hide.
+        # A row with no title uses its need ID for the order.  This
+        # title must be before the need ID, so that the test fails if an
+        # empty string is used.
         titled = make_opportunity(
             need_id='628861',
             title='2026 Playoffs: Non-Skating Officials'
@@ -333,9 +317,7 @@ class TestTheRowsAPreviewGroups:
         make_event: Callable[..., Event],
         make_opportunity: Callable[..., Opportunity]
     ) -> None:
-        # Unfolded, every capital sorts before every lower case letter,
-        # so "Zebra" would come before "adult" and a reader scanning
-        # the column would find two alphabets in it.
+        # Ignore case, so that 'Zebra' is after 'adult'.
         upper = make_opportunity(need_id='607934', title='Zebra Duty')
         lower = make_opportunity(need_id='628861', title='adult warmup')
 
@@ -361,8 +343,6 @@ class TestTheRowsAPreviewGroups:
         self,
         make_event: Callable[..., Event]
     ) -> None:
-        # The shifts would still be created, so the row belongs; the
-        # missing title is what says collection resolved nothing.
         rows = preview(
             events=[make_event()],
             opportunities={},
@@ -416,8 +396,7 @@ class TestTheRowsAPreviewGroups:
         self,
         make_event: Callable[..., Event]
     ) -> None:
-        # The later event is blocked, so it is not what is about to
-        # arrive and does not stretch the range a reader checks.
+        # The later event is blocked, so its date is not included.
         events = [
             make_event(id='event-1', date='2026-09-03'),
             make_event(
@@ -510,8 +489,6 @@ class TestWhatAmplifyAlreadyHas:
         self,
         make_event: Callable[..., Event]
     ) -> None:
-        # The total is what the confirmation restates, so it has
-        # to be the number of rows that will arrive.
         result = preview(
             events=[make_event()],
             opportunities={},
@@ -541,9 +518,6 @@ class TestWhatAmplifyAlreadyHas:
         self,
         make_event: Callable[..., Event]
     ) -> None:
-        # A count says how many rows will not arrive; the reader
-        # deciding whether that is right is deciding about days and
-        # times.
         result = preview(
             events=[make_event()],
             opportunities={},
@@ -564,8 +538,7 @@ class TestWhatAmplifyAlreadyHas:
         self,
         make_event: Callable[..., Event]
     ) -> None:
-        # A list that reordered itself between two readings of one run
-        # would look like a change.
+        # The order must be the same each time.
         later = ('905196', '2026-09-10', '19:15', '21:30')
         result = preview(
             events=[
@@ -614,8 +587,6 @@ class TestWhatAmplifyAlreadyHas:
         self,
         make_event: Callable[..., Event]
     ) -> None:
-        # A skipped shift exists already, wanting whatever it was
-        # created wanting.
         rows = preview(
             events=[
                 make_event(id='event-1'),
@@ -635,8 +606,6 @@ class TestWhatAmplifyAlreadyHas:
         self,
         make_event: Callable[..., Event]
     ) -> None:
-        # The row is what says a send has nothing left to do for this
-        # opportunity, which an absent row could not.
         rows = preview(
             events=[make_event()],
             opportunities={},
@@ -651,8 +620,7 @@ class TestWhatAmplifyAlreadyHas:
         self,
         make_event: Callable[..., Event]
     ) -> None:
-        # The dates are the days about to arrive in Amplify, and none
-        # are.
+        # There are no new shifts, so there are no dates.
         rows = preview(
             events=[make_event()],
             opportunities={},

@@ -1,8 +1,6 @@
 """ Characterization tests for star_pass.gcal_data.GCALData.
 
-    Covers the calendar item filter and the paged calendar read.
-    Construction sends no request, so an instance can be built without
-    reaching Google Calendar.
+    Creating a 'GCALData' object does not send a request.
 """
 # pylint: disable=missing-function-docstring,missing-class-docstring
 # pylint: disable=protected-access,redefined-outer-name
@@ -32,8 +30,7 @@ def gcal() -> GCALData:
 
 
 def _mock_response(payload: dict) -> Mock:
-    # Build a stand-in for a requests.Response whose .json() returns
-    # the supplied payload.
+    # Return a response with this JSON.
     response = Mock()
     response.json.return_value = payload
     return response
@@ -49,7 +46,7 @@ def _timed_item(summary: str, start: str, end: str) -> dict:
 
 
 def _all_day_item(summary: str, start: str, end: str) -> dict:
-    # An all-day event carries 'date' instead of 'dateTime'.
+    # An all-day event has 'date' and not 'dateTime'.
     return {
         'summary': summary,
         'start': {'date': start},
@@ -58,8 +55,6 @@ def _all_day_item(summary: str, start: str, end: str) -> dict:
 
 
 class TestFilterGcalItems:
-    # Filtering runs before shifts are built, so an unusable item cannot
-    # raise and a filtered-out event is never matched against the model.
 
     def test_keeps_an_ordinary_event(self, gcal):
         items = [
@@ -93,8 +88,8 @@ class TestFilterGcalItems:
         assert gcal.filter_gcal_items(items) == []
 
     def test_drops_all_day_events(self, gcal, caplog):
-        # An all-day event has no 'dateTime', so building a shift from
-        # one raises an uncaught KeyError.
+        # Without this filter, a missing 'dateTime' would raise
+        # KeyError.
         items = [_all_day_item('Board Retreat', '2099-01-05', '2099-01-06')]
 
         with caplog.at_level(logging.WARNING, logger='star_pass'):
@@ -105,8 +100,7 @@ class TestFilterGcalItems:
         assert 'all-day' in caplog.text
 
     def test_drops_untitled_events(self, gcal, caplog):
-        # An event with no 'summary' raises an uncaught KeyError while
-        # the shift is being built.
+        # Without this filter, a missing 'summary' would raise KeyError.
         items = [
             {
                 'start': {'dateTime': '2099-01-05T18:00:00-08:00'},
@@ -140,9 +134,7 @@ class TestFilterGcalItems:
 
 
 class TestWhyAnItemIsNotCollected:
-    # The filter and the record of what a run left out read one
-    # answer, so a reviewer is never given a reason for an item the
-    # run collected anyway.
+    # The filter and the stored reasons use the same function.
 
     def test_a_usable_item_has_no_reason(self):
         assert exclusion_reason(
@@ -154,8 +146,6 @@ class TestWhyAnItemIsNotCollected:
         ) is None
 
     def test_an_untitled_item_is_untitled_rather_than_excluded(self):
-        # The title is read before it is matched against the excluded
-        # terms, so an item with none is named for what it lacks.
         assert exclusion_reason(
             gcal_item={
                 'start': {'dateTime': '2099-01-05T18:00:00-08:00'},
@@ -182,9 +172,7 @@ class TestWhyAnItemIsNotCollected:
         ) == UNCOLLECTED_ALL_DAY
 
     def test_a_cancelled_all_day_item_is_reported_as_excluded(self):
-        # Both reasons hold.  The excluded one is the useful answer:
-        # an all-day event is one somebody may want pulled in and a
-        # cancelled one never is.
+        # An excluded all-day event must have the 'excluded' reason.
         assert exclusion_reason(
             gcal_item=_all_day_item(
                 'CANCELLED: Board Retreat',
@@ -195,16 +183,13 @@ class TestWhyAnItemIsNotCollected:
 
 
 class TestReadingAWindowWhole:
-    # A run has to be able to say what it did not collect, and the
-    # events nobody looked for are the ones the configured query
-    # strings never returned.
 
     def test_a_searched_calendar_is_read_again_without_a_query(
         self,
         monkeypatch
     ):
-        # 'practices' is searched for two terms, neither of them the
-        # empty string, so the whole window is a third request.
+        # 'practices' has two search terms, so it is also read without
+        # one.
         gcal = GCALData(gcal_name='practices')
         queries = []
 
@@ -228,9 +213,7 @@ class TestReadingAWindowWhole:
         self,
         monkeypatch
     ):
-        # 'events' is configured with the empty query string, so its
-        # search is the whole window and a second request would be the
-        # same request.
+        # 'events' has an empty search term, so it is read only once.
         gcal = GCALData(gcal_name='events')
         queries = []
 
@@ -251,18 +234,15 @@ class TestReadingAWindowWhole:
 
 
 class TestACalendarWithoutAnIdentifier:
-    # 'GCAL_EVENTS_CAL_ID' and 'GCAL_PRACTICES_CAL_ID' carry no
-    # default, so a deployment that never set one has to be stopped
-    # here rather than sending Google a request for no calendar.
+    # These IDs have no default values, so do not send a request without
+    # one.
 
     @pytest.mark.parametrize('missing', (None, ''))
     def test_it_is_refused_however_it_is_missing(
         self, monkeypatch, missing
     ):
-        # Absent and present-but-empty are the same mistake, and the
-        # empty one is what a '.env' written from '.env.example' and
-        # never finished holds -- the template ships the key with no
-        # value, so this is the case a real deployment reaches.
+        # An empty value is also an error, because '.env.example' has
+        # empty values.
         gcal = GCALData(gcal_name='events')
         monkeypatch.setitem(
             gcal_data.GCAL_CALENDARS['events'], 'gcal_id', missing
@@ -276,12 +256,7 @@ class TestACalendarWithoutAnIdentifier:
     def test_no_search_terms_is_a_setting_rather_than_a_fault(
         self, monkeypatch
     ):
-        # A query-string variable set to nothing reads as [], which
-        # '_get_env_list' documents as what an unset repository
-        # variable produces.  It is a calendar configured to search
-        # for nothing, not a calendar missing its configuration, so
-        # the identity test on this half is deliberate: loosening it
-        # to falsiness the way the identifier's was would refuse it.
+        # An empty list is valid.  Reject only None.
         gcal = GCALData(gcal_name='events')
         monkeypatch.setitem(
             gcal_data.GCAL_CALENDARS['events'], 'gcal_id', 'a-calendar'
@@ -296,8 +271,7 @@ class TestACalendarWithoutAnIdentifier:
         assert query_strings == []
 
     def test_an_identifier_that_is_there_is_used(self, monkeypatch):
-        # The other half: a guard that refused everything would pass
-        # the test above and collect nothing ever again.
+        # Check that a valid ID is accepted.
         gcal = GCALData(gcal_name='events')
         monkeypatch.setitem(
             gcal_data.GCAL_CALENDARS['events'], 'gcal_id', 'a-calendar'
@@ -311,9 +285,8 @@ class TestACalendarWithoutAnIdentifier:
     def test_an_identifier_carrying_the_separator_is_refused(
         self, monkeypatch
     ):
-        # The separator is the URL's.  One in the value builds a path
-        # holding '//', which Google answers with a 404 that says
-        # nothing about the cause.
+        # The URL already has this '/'.  Another one would cause a 404
+        # error.
         gcal = GCALData(gcal_name='events')
         monkeypatch.setitem(
             gcal_data.GCAL_CALENDARS['events'], 'gcal_id', '/a-calendar'
@@ -327,9 +300,6 @@ class TestACalendarWithoutAnIdentifier:
 
 class TestTheAddressRead:
     def test_the_separator_comes_from_the_url(self, monkeypatch):
-        # The configured value is the identifier Google shows, with no
-        # leading slash, so the path between the collection root and
-        # the identifier is built here.
         gcal = GCALData(gcal_name='events')
         monkeypatch.setitem(
             gcal_data.GCAL_CALENDARS['events'], 'gcal_id', 'a-calendar'
@@ -357,8 +327,7 @@ class TestTheAddressRead:
 
 
 class TestGetGcalShiftData:
-    # The 'events' calendar has a single query string, which keeps the
-    # pagination assertions focused on the page loop itself.
+    # The 'events' calendar has only one search term.
 
     def test_follows_next_page_token(self, monkeypatch):
         gcal = GCALData(gcal_name='events')

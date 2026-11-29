@@ -1,11 +1,9 @@
 #!/usr/bin/env python3
-""" Reading what an Amplify opportunity already holds.
+""" Tests for reading existing shifts from Amplify.
 
-    This is the answer duplicate safety rests on, so the tests
-    are about what happens to a shift the read cannot make sense of as
-    much as about the ones it can.  Amplify is reached through
-    'Helpers.send_api_request', which the 'amplify_holds' fixture
-    replaces: no test here makes a live request.
+    A send uses these shifts to prevent duplicates, so the tests include
+    invalid ones.  'amplify_holds' replaces 'Helpers.send_api_request',
+    so there are no live requests.
 """
 
 # pylint: disable=missing-function-docstring,missing-class-docstring
@@ -26,14 +24,12 @@ from star_pass._opportunities import (
 from star_pass._records import Event, EventRole
 
 # Constants
-# The opportunity the default event sends to, and the row it would
-# create there.
+# The default event's opportunity and shift.
 NEED_ID = '905196'
 OTHER_NEED_ID = '905197'
 IDENTITY = (NEED_ID, '2026-09-03', '19:15', '21:30')
 
-# What the shared fixture calls an opportunity, so a test asserting a
-# title asserts the answer rather than its own arrangement.
+# The title from the fixture.
 NEED_TITLE = f'Need {NEED_ID}'
 
 
@@ -41,7 +37,7 @@ def held_by(
     helpers: Helpers,
     need_id: str = NEED_ID
 ) -> set:
-    """ Return the shifts one opportunity holds, read from Amplify. """
+    """ Return an opportunity's shifts from Amplify. """
     return shifts_in(
         need_id=need_id,
         need=read_need(helpers=helpers, need_id=need_id)
@@ -65,7 +61,6 @@ class TestReadingAnOpportunity:
         amplify_holds: Callable[..., None],
         helpers: Helpers
     ) -> None:
-        # A row labelled with nothing reads as a rendering fault.
         amplify_holds(titled=False)
 
         assert title_of(
@@ -108,8 +103,8 @@ class TestTheShiftsAnOpportunityHolds:
         make_amplify_shift: Callable[..., dict],
         helpers: Helpers
     ) -> None:
-        # Amplify writes some datetimes without seconds, and a shift
-        # this read failed to recognize would be created a second time.
+        # Amplify's times may not include seconds.  If this shift were
+        # not found, it would be created again.
         amplify_holds(
             {
                 NEED_ID: [
@@ -129,8 +124,6 @@ class TestTheShiftsAnOpportunityHolds:
         make_amplify_shift: Callable[..., dict],
         helpers: Helpers
     ) -> None:
-        # The duration is the field star-pass sends, so it is the one
-        # certainly there.
         amplify_holds(
             {NEED_ID: [make_amplify_shift(end=None, duration=135)]}
         )
@@ -143,8 +136,7 @@ class TestTheShiftsAnOpportunityHolds:
         make_amplify_shift: Callable[..., dict],
         helpers: Helpers
     ) -> None:
-        # Collection refuses to store one, so no run could have created
-        # it and nothing this run sends can repeat it.
+        # star-pass cannot create a shift that ends after midnight.
         amplify_holds(
             {
                 NEED_ID: [
@@ -165,8 +157,7 @@ class TestTheShiftsAnOpportunityHolds:
         helpers: Helpers,
         caplog: Any
     ) -> None:
-        # The one case where a row that does exist is counted as
-        # absent, so it is not allowed to pass in silence.
+        # Log a warning, because this shift exists but is not found.
         amplify_holds(
             {
                 NEED_ID: [
@@ -242,8 +233,8 @@ class TestWhichOpportunitiesAreAsked:
         make_amplify_shift: Callable[..., dict],
         make_event: Callable[..., Event]
     ) -> None:
-        # Reading only the first would leave the second's shifts
-        # unknown, and a send would create them again.
+        # Read both opportunities.  Otherwise, a send could create
+        # duplicate shifts.
         amplify_holds(
             {
                 NEED_ID: [make_amplify_shift()],

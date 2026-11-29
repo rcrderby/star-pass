@@ -1,15 +1,9 @@
 #!/usr/bin/env python3
-""" The commands that change something, from the command line.
+""" Tests for commands that make changes.
 
-    A module of its own beside the reading commands, because the two
-    are two things: one asks what is stored and one collects a
-    calendar, replaces what a run holds, or runs an interrupted job
-    again.
-
-    The work itself is replaced throughout.  What collecting and
-    resuming do is pinned where each is tested; these ask whether the
-    command reaches them with what the operator typed, and shows what
-    came back.
+    The collections, sends, and resumed jobs are replaced, because other
+    tests cover them.  These tests check the commands' arguments and
+    output.
 """
 
 # pylint: disable=missing-function-docstring,missing-class-docstring
@@ -47,11 +41,9 @@ NEED_ID = '905196'
 def fixture_collecting_locally(
     monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """ Replace the collecting a local command carries out.
+    """ Replace a local collection.
 
-        What a collection does is pinned in 'test_collect.py'.  These
-        tests ask whether the command reaches it with what the operator
-        typed, and shows the job it ended as.
+        'test_collect.py' tests collections.
     """
 
     def nothing(
@@ -110,11 +102,9 @@ def fixture_interrupted_locally(
 def fixture_watching(
     monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """ Answer a watch with two reports, without a service.
+    """ Return two events from a job, without the API service.
 
-        The stream itself is pinned in 'test_stream_events.py'.  What
-        this arranges is a client that hands the dispatcher events, so
-        the question is what the dispatcher does with each of them.
+        'test_stream_events.py' tests the stream.
     """
 
     class Watched:
@@ -171,9 +161,8 @@ class TestCollectingFromTheCommandLine:
         runs: RunRepository,
         calendar: str
     ) -> None:
-        # Both of them, so that a command line reaching a fixed
-        # calendar rather than the one it was given fails on one of
-        # the two whichever it was fixed to.
+        # Use two calendars, to check that the command uses its
+        # argument.
         del collecting_locally
 
         cli(
@@ -189,8 +178,8 @@ class TestCollectingFromTheCommandLine:
         self,
         build_parser: Callable[[], Any]
     ) -> None:
-        # A write takes what it takes; a flag defaulted here would be
-        # the command line deciding what to collect.
+        # Every option is required, because the user must choose what to
+        # collect.
         with pytest.raises(SystemExit):
             build_parser().parse_args(
                 [
@@ -206,9 +195,8 @@ class TestCollectingFromTheCommandLine:
         collecting_locally: None,
         runs: RunRepository
     ) -> None:
-        # The window crosses the wire with an exclusive end and is
-        # spoken about by the last day it covers, so a command line
-        # asking for the thirtieth means the thirtieth.
+        # The command uses the window's last day, and the API uses the
+        # day after it.
         del collecting_locally
 
         cli(
@@ -266,8 +254,7 @@ class TestCollectingARunAgain:
         collecting_locally: None,
         collected: str
     ) -> None:
-        # The refusal is the service's own words, which is what makes
-        # one mode readable to somebody who learned the other.
+        # The local client must use the same message as the API.
         del collecting_locally
 
         status = cli(
@@ -284,8 +271,7 @@ class TestReadingWhatAFlagCarries:
         self,
         build_parser: Callable[[], Any]
     ) -> None:
-        # The contract takes a number; a flag left as text would be
-        # refused by the service rather than by the person typing it.
+        # This option must be a number.
         with pytest.raises(SystemExit):
             build_parser().parse_args(
                 ['runs', 'recollect', 'a-run', '--expected-changes', 'lots']
@@ -309,8 +295,7 @@ class TestFollowingAJob:
         build_parser: Callable[[], Any],
         watching: None
     ) -> None:
-        # Gathered and written at the end, a watch would tell somebody
-        # what happened rather than what is happening.
+        # Print each event when it is received, and not at the end.
         del watching
 
         status = run_command(
@@ -327,8 +312,6 @@ class TestFollowingAJob:
 
 class TestHowAJobsReportsAreShown:
     def test_a_report_is_worded_for_a_reader(self) -> None:
-        # The kinds are named by the reporting methods that produced
-        # them, which is right for a program and wrong for a person.
         line = _sending.event_line(
             answer=StreamEvent(
                 kind='step_started',
@@ -344,9 +327,7 @@ class TestHowAJobsReportsAreShown:
         )
 
     def test_a_step_is_worded_with_what_it_is_working_on(self) -> None:
-        # The send reads each opportunity before writing to it, and
-        # the stream names which one as a value beside the step rather
-        # than as words inside it.
+        # The step's subject is the opportunity's need ID.
         line = _sending.event_line(
             answer=StreamEvent(
                 kind='step_started',
@@ -362,8 +343,8 @@ class TestHowAJobsReportsAreShown:
         )
 
     def test_a_finished_opportunity_names_itself(self) -> None:
-        # Reported for every opportunity, including one Amplify
-        # already held every shift for.
+        # A send reports every opportunity, including one with no new
+        # shifts.
         line = _sending.event_line(
             answer=StreamEvent(
                 kind='opportunity_sent',
@@ -381,8 +362,7 @@ class TestHowAJobsReportsAreShown:
         )
 
     def test_a_report_with_no_wording_names_itself(self) -> None:
-        # A kind added to the core and not to the list should say what
-        # it is rather than vanish.
+        # Use the event's kind if it has no text.
         line = _sending.event_line(
             answer=StreamEvent(kind='something_new', payload={})
         )
@@ -392,14 +372,10 @@ class TestHowAJobsReportsAreShown:
 
 class TestWhatEachStepIsCalled:
     def test_every_step_the_core_publishes_is_worded(self) -> None:
-        # A step with no wording shows as its identifier, which is
-        # written for a program to branch on rather than to be read.
         assert set(_sending.STEP_PHRASES) == set(STEPS)
 
     def test_no_wording_is_for_a_step_that_does_not_exist(self) -> None:
-        # The direction that catches a step being renamed rather than
-        # added: the wording would survive, and nothing would say it
-        # is now unreachable.
+        # There must not be any text for a step that does not exist.
         for step in _sending.STEP_PHRASES:
             assert step in STEPS
 
@@ -409,16 +385,14 @@ class TestWhatEachStepIsCalled:
         )
 
     def test_a_step_says_what_it_is_working_on(self) -> None:
-        # The send reads each opportunity before it writes to it, and
-        # a screen drawing a row per opportunity has to know which one
-        # a read is about.
+        # The step's subject is the opportunity's need ID.
         assert '106280' in _sending.step_text(
             step=STEP_READ_OPPORTUNITY,
             subject='106280'
         )
 
     def test_a_step_that_asks_for_nothing_is_left_alone(self) -> None:
-        # A subject nothing asked for is not appended anywhere.
+        # This step's text does not use a subject.
         assert _sending.step_text(
             step=STEP_STORE_EVENTS,
             subject='106280'
@@ -432,9 +406,7 @@ class TestWatchingAndResumingAJob:
         cli: Callable[..., int],
         job_id: str
     ) -> None:
-        # Nothing is serving in local mode, so there is no stream to
-        # hold open; the command says so rather than answering with
-        # nothing.
+        # Local mode does not have streams.
         status = cli('jobs', 'watch', job_id)
 
         assert status == 1
@@ -476,13 +448,10 @@ def fixture_sending_locally(
     monkeypatch: pytest.MonkeyPatch,
     amplify_holds: Callable[..., list]
 ) -> None:
-    """ Replace the sending a local command carries out.
+    """ Replace a local send.
 
-        What a send does is pinned in 'test_send.py'.  These tests ask
-        what the command puts to the operator before it, and what it
-        does with each answer.  The opportunity read the endpoint makes
-        before deciding is still answered, because that read is what
-        the confirmed count comes from.
+        'test_send.py' tests sends.  Amplify still returns the existing
+        shifts, because the command uses them for the number of shifts.
     """
     amplify_holds()
 
@@ -502,17 +471,15 @@ def fixture_asking_to_send(
     sending_locally: None,
     collected: str
 ) -> Callable[[], Tuple[int, str]]:
-    """ Return a way to ask for a send of the collected run.
+    """ Return a function that sends the collected run.
 
-        One fixture rather than four on every test: the arrangement is
-        a single thing -- a run that could be sent, and a send that
-        does not reach Amplify -- and what each test varies is only the
-        answer given to the question.
+        The send does not change Amplify.  Each test sets the user's
+        answer.
     """
     del sending_locally
 
     def ask() -> Tuple[int, str]:
-        """ Ask, and return how it went and what was written. """
+        """ Send the run, and return the exit status and output. """
         return cli('runs', 'send', collected), capsys.readouterr().out
 
     return ask
@@ -523,12 +490,9 @@ def fixture_asked_to_send(
     monkeypatch: pytest.MonkeyPatch,
     window_document: dict
 ) -> List[Dict[str, Any]]:
-    """ Answer a send without a service, keeping what it was asked.
+    """ Replace the API for a send, and record its request.
 
-        A client rather than a database, because what these tests ask
-        is what the command puts to the operator and what it passes on
-        afterwards -- not what the send then does, which is pinned in
-        'test_send.py'.
+        'test_send.py' tests sends.
     """
     asked: List[Dict[str, Any]] = []
 
@@ -546,7 +510,7 @@ def fixture_asked_to_send(
 
         @staticmethod
         def get_preview(run_id: str) -> Dict[str, Any]:
-            """ Return what sending it would create. """
+            """ Return a preview. """
             del run_id
 
             return {
@@ -563,7 +527,7 @@ def fixture_asked_to_send(
 
         @staticmethod
         def send_run(**parameters: Any) -> Dict[str, Any]:
-            """ Record what the send was asked for. """
+            """ Record the send's arguments. """
             asked.append(parameters)
 
             return {
@@ -589,10 +553,10 @@ def fixture_asked_to_send(
 def fixture_answering(
     monkeypatch: pytest.MonkeyPatch
 ) -> Callable[[str], None]:
-    """ Return a way to sit a person at a terminal with an answer. """
+    """ Return a function that sets the user's answer. """
 
     def sits(answer: str) -> None:
-        """ Answer the next question with that. """
+        """ Set the answer to the next question. """
         monkeypatch.setattr(
             'star_pass_cli._confirm.sys.stdin.isatty',
             lambda: True
@@ -608,9 +572,6 @@ class TestConfirmingASend:
         asking_to_send: Callable[[], Tuple[int, str]],
         answering: Callable[[str], None]
     ) -> None:
-        # The confirmation's job is to make somebody read the
-        # summary, so it says the count, the window and the
-        # opportunities before it asks.
         answering('n')
 
         _status, shown = asking_to_send()
@@ -654,7 +615,6 @@ class TestConfirmingASend:
         jobs: JobRepository,
         collected: str
     ) -> None:
-        # The safe answer is the one somebody gets without reading.
         answering('')
 
         _status, shown = asking_to_send()
@@ -668,8 +628,7 @@ class TestConfirmingASend:
         jobs: JobRepository,
         collected: str
     ) -> None:
-        # A gate with a way around it is a gate somebody eventually
-        # goes around, and what is behind this one cannot be undone.
+        # There must be no way to send without confirmation.
         status, shown = asking_to_send()
 
         assert status == 1
@@ -682,9 +641,6 @@ class TestConfirmingASend:
         amplify_holds: Callable[..., list],
         make_amplify_shift: Callable[..., dict]
     ) -> None:
-        # There is nothing to confirm, and asking whether to do
-        # something irreversible that is not going to happen reads as
-        # a warning about nothing.
         amplify_holds({NEED_ID: [make_amplify_shift()]})
 
         status, shown = asking_to_send()
@@ -699,9 +655,8 @@ class TestConfirmingASend:
         asked_to_send: List[Dict[str, Any]],
         answering: Callable[[str], None]
     ) -> None:
-        # The number somebody reads is the number of rows that will
-        # arrive, net of what Amplify already holds; a restatement
-        # saying anything else is a warning about the wrong thing.
+        # The number of shifts must not include those already in
+        # Amplify.
         del asked_to_send
         answering('n')
 
@@ -722,9 +677,7 @@ class TestConfirmingASend:
         asked_to_send: List[Dict[str, Any]],
         answering: Callable[[str], None]
     ) -> None:
-        # The service checks it again against its own reading, which
-        # is what catches a run that moved between the question and
-        # the answer.
+        # The service refuses the send if the number of shifts changed.
         answering('y')
 
         run_command(
@@ -739,9 +692,7 @@ class TestConfirmingASend:
         asked_to_send: List[Dict[str, Any]],
         answering: Callable[[str], None]
     ) -> None:
-        # The key stops one request being carried out twice; what
-        # stops a row being created twice is the live read the send
-        # makes, which holds however many attempts there are.
+        # Each attempt must use a new key.
         answering('y')
         words = ['runs', 'send', 'a-run']
 
@@ -760,14 +711,13 @@ def fixture_asking_to_delete(
     cli: Callable[..., int],
     collected: str
 ) -> Callable[[], Tuple[int, str]]:
-    """ Return a way to ask for the collected run to be deleted.
+    """ Return a function that deletes the collected run.
 
-        The arrangement is one thing -- a run that may go -- and what
-        each test varies is the answer given to the question.
+        Each test sets the user's answer.
     """
 
     def ask() -> Tuple[int, str]:
-        """ Ask, and return how it went and what was written. """
+        """ Delete the run, and return the exit status and output. """
         return cli('runs', 'delete', collected), capsys.readouterr().out
 
     return ask
@@ -780,10 +730,6 @@ class TestConfirmingADeletion:
         answering: Callable[[str], None],
         collected: str
     ) -> None:
-        # The confirmation's job is to make somebody read it, so
-        # what the run holds is said before the question.  A run
-        # holding nothing and a run holding a month of reviewed events
-        # read the same way in an identifier alone.
         answering('n')
 
         _status, shown = asking_to_delete()
@@ -831,9 +777,6 @@ class TestConfirmingADeletion:
         collected: str,
         answer: str
     ) -> None:
-        # The safe answer is the one somebody gets by pressing return
-        # without reading, and by pressing anything at all without
-        # meaning it.
         answering(answer)
 
         asking_to_delete()
@@ -846,11 +789,8 @@ class TestConfirmingADeletion:
         runs: RunRepository,
         collected: str
     ) -> None:
-        # No answer is not yes, and no flag turns it into one: a gate
-        # with a way around it is a gate somebody eventually goes
-        # around.  The reason names the deletion rather than the
-        # send, so a caller is not sent looking for a send that is not
-        # there.
+        # There must be no way to delete a run without confirmation.
+        # The message must be about a deletion, and not a send.
         status, shown = asking_to_delete()
 
         assert status == 1

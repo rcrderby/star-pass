@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-""" Tests for what a run's window held and the run left out. """
+""" Tests for storing a run's uncollected events. """
 
 # pylint: disable=missing-function-docstring,missing-class-docstring
 
@@ -23,7 +23,7 @@ from star_pass._repository import RunRepository, UncollectedRepository
 
 @pytest.fixture(name='make_uncollected')
 def fixture_make_uncollected() -> Callable[..., UncollectedEvent]:
-    """ Return a factory building one thing a run left out. """
+    """ Return a function that creates an uncollected event. """
 
     def build(**overrides: Any) -> UncollectedEvent:
         """ Return the record, replacing any overridden field. """
@@ -68,8 +68,7 @@ class TestStoringWhatWasNotCollected:
         run_id: str,
         make_uncollected: Callable[..., UncollectedEvent]
     ) -> None:
-        # The reasons name exactly the events that are missing
-        # something, so a row that stored none of it is ordinary.
+        # An uncollected event may have no title or times.
         bare = make_uncollected(
             reason=UNCOLLECTED_UNTITLED,
             title=None,
@@ -111,9 +110,7 @@ class TestStoringWhatWasNotCollected:
         run_id: str,
         make_uncollected: Callable[..., UncollectedEvent]
     ) -> None:
-        # A collection reads the whole window, so what it found is the
-        # whole truth about that window; merging would keep rows
-        # describing events the calendar no longer has.
+        # Each collection reads the whole window, so replace every row.
         uncollected.replace(
             run_id=run_id,
             uncollected=[make_uncollected(id='gone')]
@@ -134,8 +131,7 @@ class TestStoringWhatWasNotCollected:
         other_run_id: str,
         make_uncollected: Callable[..., UncollectedEvent]
     ) -> None:
-        # The same calendar event can be in two runs' windows, and
-        # replacing one run's answer must not empty the other's.
+        # Two runs can include the same calendar event.
         uncollected.replace(
             run_id=other_run_id,
             uncollected=[make_uncollected()]
@@ -164,8 +160,7 @@ class TestStoringWhatWasNotCollected:
         run_id: str,
         make_uncollected: Callable[..., UncollectedEvent]
     ) -> None:
-        # The reasons are checked before anything is deleted, so a bad
-        # value in the last row does not empty the run's answer.
+        # Check every reason before deleting any rows.
         uncollected.replace(
             run_id=run_id,
             uncollected=[make_uncollected(reason=UNCOLLECTED_EXCLUDED)]
@@ -202,8 +197,7 @@ class TestStoringWhatWasNotCollected:
         run_id: str,
         make_uncollected: Callable[..., UncollectedEvent]
     ) -> None:
-        # Nothing depends on this record once the run is gone, so it
-        # cascades rather than holding the deletion up.
+        # Deleting a run also deletes its uncollected events.
         uncollected.replace(
             run_id=run_id,
             uncollected=[make_uncollected()]

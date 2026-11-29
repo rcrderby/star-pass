@@ -1,19 +1,11 @@
 #!/usr/bin/env python3
 """ Applying the retention policy from the command line.
 
-    Two claims, and the second is the one that needed a module of its
-    own to be true.
+    The command must apply the same retention policy as the API service
+    to the local database, and print the results.
 
-    The first is that it works: it opens the database in front of it,
-    applies the same policy the service applies, and says what went.
-
-    The second is that it is **not** one of the reading commands. Those
-    each name an operation the contract publishes and each take
-    '--api-url', by design, so that none of them can be the one that
-    forgets to offer the remote mode. This names no operation and must
-    offer no service, because the contract publishes no deletion for it
-    to ask -- retention removes what a run leaves behind, a caller does
-    not.
+    It must **not** be in 'COMMANDS' or have '--api-url', because the
+    API does not provide this operation.
 """
 
 # pylint: disable=missing-function-docstring,missing-class-docstring
@@ -51,10 +43,7 @@ def fixture_sweeping(
 ) -> Callable[[], None]:
     """ Return a way to run the command the entry point actually runs.
 
-        Through 'main' rather than by calling the sweep, because what
-        is being checked includes the dispatch: the command names no
-        contract operation, so nothing in the command table would
-        reach it.
+        Uses 'main', to check that it runs the command.
     """
     del build_parser, service_database
 
@@ -73,9 +62,6 @@ class TestWhatItDoes:
         monkeypatch: pytest.MonkeyPatch,
         sweeping: Callable[[], None]
     ) -> None:
-        # The service sweeps on a timer, which covers a deployment. It
-        # does not cover a person with a checkout and a database file,
-        # and there the windows would never be applied at all.
         monkeypatch.setattr(_defaults, 'RETENTION_JOB_LOG_DAYS', -1)
 
         sweeping()
@@ -105,8 +91,6 @@ class TestWhatItDoes:
         capsys: pytest.CaptureFixture,
         sweeping: Callable[[], None]
     ) -> None:
-        # The usual answer, and worth saying: a command that printed
-        # nothing would leave the operator unsure it had run.
         sweeping()
 
         assert NOTHING_REMOVED in capsys.readouterr().out
@@ -114,9 +98,7 @@ class TestWhatItDoes:
 
 class TestWhatItIsNot:
     def test_it_is_not_one_of_the_reading_commands(self) -> None:
-        # Every one of those names a contract operation. This names
-        # none, and adding it there would mean weakening the test that
-        # holds them to the published surface.
+        # Every command in 'COMMANDS' must use an API operation.
         assert SWEEP not in {
             (command.group, command.word) for command in COMMANDS
         }
@@ -125,9 +107,7 @@ class TestWhatItIsNot:
         self,
         build_parser: Callable[[], Any]
     ) -> None:
-        # The whole reason it lives outside that table. There is no
-        # remote answer and there is deliberately never going to be
-        # one, so a flag naming a service would be a flag that lies.
+        # The API does not provide this operation.
         with pytest.raises(SystemExit):
             build_parser().parse_args(
                 list(SWEEP) + ['--api-url', 'https://star-pass.test']
@@ -137,8 +117,7 @@ class TestWhatItIsNot:
         self,
         build_parser: Callable[[], Any]
     ) -> None:
-        # A negative test alone would pass on a command that no longer
-        # parses at all.
+        # Check that the command is valid without '--api-url'.
         args = build_parser().parse_args(list(SWEEP))
 
         assert (args.command, args.subcommand) == SWEEP
@@ -151,11 +130,8 @@ class TestWhatItReports:
     def test_a_sweep_that_removed_something_counts_each_kind(
         self
     ) -> None:
-        # Read as label and value rather than as a substring, because
-        # the values are aligned on the widest label and a test written
-        # against today's padding would break on a longer one -- and,
-        # worse, three different numbers would all satisfy a test that
-        # only looked for the digits somewhere.
+        # Compare each label and its value.  Do not check only for the
+        # numbers, or for the space between columns.
         counted = _counts(
             text=swept_text(
                 swept=Swept(
@@ -173,8 +149,6 @@ class TestWhatItReports:
         }
 
     def test_it_says_the_sent_record_was_not_touched(self) -> None:
-        # The one thing somebody running a deletion by hand might fear
-        # is the one thing it cannot do.
         assert SENT_UNTOUCHED in swept_text(swept=Swept(revisions=1))
 
 

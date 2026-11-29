@@ -1,11 +1,8 @@
 #!/usr/bin/env python3
 """ Tests for the figures a run's own row cannot state.
 
-    Every one of them is derived rather than stored -- the counts over
-    the current revision, and the job still working on the run -- so
-    each test here arranges the state the figure is read from and
-    reads it back through the repository, which is the only thing that
-    knows how it is derived.
+    Each value is calculated from other tables, so these tests read it
+    through the repository.
 """
 
 # pylint: disable=missing-function-docstring,missing-class-docstring
@@ -41,13 +38,7 @@ def fixture_job_that_succeeded(
     jobs: JobRepository,
     job_id: str
 ) -> str:
-    """ Return the run's job, run to completion.
-
-        Arranged once for the two figures read off it: nothing is
-        working on the run any more, and the last thing that happened
-        to it was not interrupted.  Two arrangements would be two
-        statements of one state, and the duplicate check says so.
-    """
+    """ Return the run's job, run to completion. """
     jobs.start(job_id=job_id)
     jobs.finish(job_id=job_id, status=JOB_STATUS_SUCCEEDED)
 
@@ -91,8 +82,7 @@ class TestRunFigures:
         edited: str,
         make_event: Callable[..., Event]
     ) -> None:
-        # It describes the window the collection read, so editing the
-        # events cannot change it.
+        # Editing events does not change the uncollected events.
         uncollected.replace(
             run_id=edited,
             uncollected=[
@@ -138,9 +128,8 @@ class TestRunFigures:
         collected: str,
         add_second_event: Callable[..., None]
     ) -> None:
-        # An event serving both skating and non-skating officials
-        # creates two shifts, so counting events would report two where
-        # a send would create three.
+        # Each role creates a shift, so count the roles and not the
+        # events.
         add_second_event(
             roles=(
                 EventRole(need_id='905196', slots=4),
@@ -183,9 +172,7 @@ class TestRunFigures:
         edited: str,
         make_event: Callable[..., Event]
     ) -> None:
-        # Revision 1 keeps the one event it was collected with; the
-        # second belongs to revision 2 alone, so a figure counting the
-        # wrong revision reports one event rather than two.
+        # Only revision 2 has the second event.
         events.add(
             run_id=edited,
             revision=2,
@@ -234,9 +221,8 @@ class TestRunFigures:
         run_id: str,
         job_id: str
     ) -> None:
-        # Interrupted is finished as far as a run is concerned: nothing
-        # is working on it, and offering the identifier as active would
-        # send a client to watch a stream that ends at once.
+        # An interrupted job is not active, because its stream has
+        # ended.
         assert runs.get(run_id=run_id).active_job_id == job_id
 
         jobs.interrupt_unfinished()
@@ -251,8 +237,7 @@ class TestRunFigures:
         job_id: str,
         job_principal: str
     ) -> None:
-        # Both are asked for inside the same second, so a tiebreak on
-        # the stamp or on the identifier would answer at random.
+        # Both jobs can have the same time, and their IDs are random.
         newer = jobs.create(
             run_id=run_id,
             kind=JOB_KIND_SEND,
@@ -292,10 +277,8 @@ class TestTheInterruptedJob:
         run_id: str,
         job_id: str
     ) -> None:
-        # Both states a job is in hand under are checked, and neither
-        # covers the other: a job asked for and not yet picked up is
-        # the 'activeJobId', and a caller offered a resume for one
-        # would be offered a second worker for it.
+        # A queued job is the 'activeJobId'.  Resuming it would run it
+        # twice.
         del job_id
 
         assert runs.get(run_id=run_id).interrupted_job_id is None
@@ -318,8 +301,7 @@ class TestTheInterruptedJob:
         run_id: str,
         job_id: str
     ) -> None:
-        # The whole point of the field: an interrupted job is finished,
-        # so it is never the active one, and nothing else names it.
+        # An interrupted job is never the active job.
         jobs.interrupt_unfinished()
 
         assert runs.get(run_id=run_id).interrupted_job_id == job_id
@@ -341,9 +323,8 @@ class TestTheInterruptedJob:
         run_id: str,
         job_id: str
     ) -> None:
-        # A failure is a thing that happened, not a thing left in the
-        # middle. Retrying it is sending the run again, which is its
-        # own request.
+        # A failed job cannot be resumed.  To try again, send the run
+        # again.
         jobs.start(job_id=job_id)
         jobs.finish(job_id=job_id, status=JOB_STATUS_FAILED)
 
@@ -357,9 +338,8 @@ class TestTheInterruptedJob:
         job_id: str,
         job_principal: str
     ) -> None:
-        # The question is whether the *last* thing that happened to
-        # this run was interrupted. A send somebody has since carried
-        # out is not something to go on offering to resume.
+        # Check only the run's latest job.  A later send replaces an
+        # interrupted one.
         del job_id
 
         jobs.interrupt_unfinished()
@@ -381,8 +361,7 @@ class TestTheInterruptedJob:
         job_id: str,
         job_principal: str
     ) -> None:
-        # Both are asked for inside the same second, so a tiebreak on
-        # the stamp would answer at random.
+        # Both jobs can have the same time.
         newer = jobs.create(
             run_id=run_id,
             kind=JOB_KIND_SEND,
@@ -421,9 +400,7 @@ class TestOneStatementForBoth:
         collected: str,
         job_principal: str
     ) -> None:
-        # The list and the single read derive the same figures from the
-        # same statement, and a caller that opened a run from the list
-        # would see them change for no reason if they did not.
+        # The list and the single run must have the same values.
         jobs.create(
             run_id=collected,
             kind=JOB_KIND_SEND,

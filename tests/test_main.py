@@ -1,19 +1,13 @@
 """ Tests for the application entry point (app/__main__.py).
 
-    __main__.py is normally executed as a script, so it is loaded here
-    by file path.  What the Slack summary reaches, and the module-level
-    helpers object, are replaced with mocks so that main() exercises
-    only the argument parsing, the run-mode dispatch and the banner --
-    no API call is made.  The banner is asserted through the
-    'star_pass' logger via caplog.  The mocked helpers keeps the real
-    convert_to_bool so that --check-mode parsing is exercised for real.
+    Loads the script from its path.  These tests replace the Slack
+    summary and the helpers, so there are no live requests.  They use
+    the real 'convert_to_bool' to check '--check-mode', and 'caplog' to
+    check the banner.
 
-    **One run mode is left.**  The two CSV modes are retired: the API
-    and the commands over it do what they did.  The Slack summary is
-    not retired with them, because nothing replaces it -- it is out of
-    the API's scope by decision -- and it is on a schedule.  So these
-    tests hold what that schedule depends on: the flags it passes, and
-    that the run opens no database.
+    **The Slack summary is the only run mode**, and it runs on a
+    schedule.  These tests check its options, and that it does not open
+    a database.
 """
 # pylint: disable=missing-function-docstring,missing-class-docstring
 # pylint: disable=redefined-outer-name
@@ -32,13 +26,12 @@ from conftest import ENTRY_POINT, load_entry_point
 from _importing import imported_modules
 
 # Constants
-# What the image the schedule runs on does not install, and what the
-# '-s' path must therefore not import.  The distribution is 'httpx2'
-# and so is the module it provides, which is not 'httpx'.
+# The packages that the Slack image does not include.  The '-s' option
+# must not import them.  The 'httpx2' package's module is also 'httpx2',
+# and not 'httpx'.
 WEB_MODULES = ('fastapi', 'starlette', 'uvicorn', 'httpx2')
 
-# Loading the entry point the way 'conftest' does, in a process that
-# has imported nothing else.
+# Loads the script in a new process.
 LOAD_THE_ENTRY_POINT = (
     'import importlib.util\n'
     'spec = importlib.util.spec_from_file_location(\n'
@@ -51,14 +44,12 @@ LOAD_THE_ENTRY_POINT = (
 
 @pytest.fixture
 def app_main():
-    # Load app/__main__.py as an importable module. Loading under a name
-    # other than '__main__' means the module-level guard does not run
-    # main() on import.
+    # Load the script with a name other than '__main__', so that it does
+    # not run.
     module = load_entry_point()
 
-    # Replace collaborators so main() performs no real work. Preserve the
-    # real convert_to_bool so argparse validates --check-mode as in
-    # production.
+    # Replace the external services.  Keep the real 'convert_to_bool',
+    # so that '--check-mode' is checked.
     mock_helpers = Mock()
     mock_helpers.convert_to_bool = Helpers().convert_to_bool
     module.helpers = mock_helpers
@@ -140,8 +131,8 @@ class TestMainRunModeDispatch:
                 need_ids=['879610'], title=None, days=None,
                 start_in_days=None
             )
-        # Dry run by default; channel falls back to the configured value
-        # (None in the test environment).
+        # Check mode is the default.  The channel uses its setting,
+        # which is None in these tests.
         kwargs = app_main.SlackNotifier.call_args.kwargs
         assert kwargs['channel'] is None
         assert kwargs['check_mode'] is True
@@ -235,16 +226,14 @@ class TestSlackWindowOffset:
 
 class TestMainArgumentErrors:
     def test_no_mode_exits_nonzero(self, app_main, capsys):
-        # The message has to name both ways in, because "no arguments"
-        # is what somebody types when they do not yet know either --
-        # and it is a different error from the one a run mode with no
-        # need IDs gives.
+        # The message must include both options, and must be different
+        # from the error for missing need IDs.
         with pytest.raises(SystemExit) as exc_info:
             app_main.main([])
 
         assert exc_info.value.code != 0
-        # The wording of the no-selection error, not the usage banner
-        # above it, which names every command whatever went wrong.
+        # Check the error, and not the usage text, which always includes
+        # the commands.
         assert 'or a command such as' in capsys.readouterr().err
         app_main.AmplifyResponses.assert_not_called()
 
@@ -255,9 +244,7 @@ class TestMainArgumentErrors:
     def test_a_retired_run_mode_is_no_longer_a_flag(
         self, app_main, retired
     ):
-        # The API and the commands over it do what these did, and a
-        # flag that still parsed would send somebody to a CSV path
-        # that is not there.
+        # These options do not exist.
         with pytest.raises(SystemExit) as exc_info:
             app_main.main([retired])
         assert exc_info.value.code != 0
@@ -265,7 +252,7 @@ class TestMainArgumentErrors:
     def test_slack_without_need_id_exits_nonzero(
             self, app_main, monkeypatch
     ):
-        # No -N and no configured IDs leaves nothing to summarize.
+        # There are no need IDs in the options or in the settings.
         monkeypatch.setattr(app_main, 'SLACK_SUMMARY_NEED_IDS', [])
         with pytest.raises(SystemExit) as exc_info:
             app_main.main(['-s'])
@@ -318,9 +305,7 @@ class TestMainArgumentErrors:
 
 
 class TestCredentialPreflight:
-    # A missing credential must be named before any request is sent.
-    # Without the preflight the run sent 'Bearer None', and reported the
-    # resulting 401 -- which says nothing about the real cause.
+    # Check for a missing credential before sending a request.
 
     @pytest.mark.parametrize(
         'argv, missing',
@@ -339,7 +324,6 @@ class TestCredentialPreflight:
 
         assert exc_info.value.code == 1
         assert missing in caplog.text
-        # The run mode never started.
         app_main.AmplifyResponses.assert_not_called()
 
     def test_slack_token_required_only_for_a_live_post(
@@ -356,7 +340,7 @@ class TestCredentialPreflight:
     def test_check_mode_does_not_require_the_slack_token(
         self, app_main, monkeypatch
     ):
-        # A dry run builds the message but never contacts Slack.
+        # Check mode does not send a message to Slack.
         monkeypatch.delenv('SLACK_BOT_TOKEN', raising=False)
 
         app_main.main(['-s', '-N', '5'])
@@ -366,8 +350,6 @@ class TestCredentialPreflight:
 
 
 class TestRunFailureHandling:
-    # A run mode that reports a failure and raises must exit non-zero
-    # without a traceback landing on top of the message it just logged.
 
     def test_value_error_exits_nonzero(self, app_main):
         app_main.AmplifyResponses.side_effect = ValueError(
@@ -380,8 +362,7 @@ class TestRunFailureHandling:
         assert exc_info.value.code == 1
 
     def test_unexpected_error_still_propagates(self, app_main):
-        # Only expected failures are converted; a genuine bug must keep
-        # its traceback.
+        # An unexpected error must include its traceback.
         app_main.AmplifyResponses.side_effect = RuntimeError('unexpected')
 
         with pytest.raises(RuntimeError):
@@ -389,10 +370,9 @@ class TestRunFailureHandling:
 
 
 class TestWhatTheScheduledSummaryDependsOn:
-    # '.github/workflows/slack-summary.yml' runs
-    # 'python /app/__main__.py -s -C ... -d ... -D ...' inside the
-    # container, twice a week, and it is the only thing in the
-    # repository on a schedule.  These hold what that invocation needs.
+    # '.github/workflows/slack-summary.yml' runs 'python
+    # /app/__main__.py -s -C ... -d ... -D ...' in a container, on a
+    # schedule.
 
     def test_the_flags_the_schedule_passes_are_all_accepted(
         self, app_main
@@ -409,11 +389,8 @@ class TestWhatTheScheduledSummaryDependsOn:
     def test_the_summary_opens_no_database(
         self, app_main, monkeypatch
     ):
-        # The runner is ephemeral with no volume, so a database opened
-        # here would be a file written into a container about to be
-        # destroyed -- and would fail outright where the path is not
-        # writable.  A dispatcher that opened one for every invocation
-        # is the way this would be lost, so it is held here.
+        # The scheduled runner does not keep files and may not be able
+        # to write to this path, so do not open a database.
         def refuse(*args, **kwargs):
             """ Stand in for opening a database, and refuse. """
             del args, kwargs
@@ -432,21 +409,15 @@ class TestWhatTheScheduledSummaryDependsOn:
     def test_the_summary_imports_nothing_its_image_does_not_carry(
         self
     ) -> None:
-        # The image the schedule runs on installs the core
-        # requirements alone (the Dockerfile's 'slack' target), so one
-        # of these imported on this path is a missing dependency
-        # discovered by a scheduled post rather than here.  Asked in a
-        # process of its own, because this suite has imported the
-        # service long before it reaches this line.
+        # The Slack image installs only the core requirements.  Use a
+        # new process, because the test process has already imported the
+        # API service.
         loaded = imported_modules(statement=LOAD_THE_ENTRY_POINT)
 
         assert not set(loaded) & set(WEB_MODULES)
 
     def test_the_entry_point_did_load_in_that_process(self) -> None:
-        # What gives the test above its meaning: the packages are
-        # absent because nothing on this path imports them, not
-        # because the entry point failed to load and imported nothing
-        # at all.
+        # Check that the script was imported.
         loaded = imported_modules(statement=LOAD_THE_ENTRY_POINT)
 
         assert 'star_pass_cli' in loaded

@@ -1,11 +1,7 @@
 #!/usr/bin/env python3
-""" The event a run stores, built once for both the things that store one.
+""" Tests for creating events.
 
-    A collection builds one of these per event its window held, and
-    pulling an event in by hand builds one from a stored row.  What
-    each of those does with the result is pinned in 'tests/collecting'
-    and 'test_adding.py'; these tests ask what the builder itself
-    answers, including the two questions neither caller can put to it.
+    Other tests cover collecting events and adding an event.
 """
 
 # pylint: disable=missing-function-docstring,missing-class-docstring
@@ -26,9 +22,8 @@ from star_pass._helpers import CategoryMatch, Helpers
 MATCHED_TITLE = 'Petals Scrimmage'
 UNMATCHED_TITLE = 'Quilting Circle Meetup'
 
-# An evening event that runs into the following day, which only an
-# event serving no opportunity can be: one that creates a shift is
-# refused for crossing midnight.
+# An event that ends on the next day.  It must not have an opportunity,
+# because a shift must end on the same day.
 LATE_START = datetime(2026, 9, 11, 23, 0)
 LATE_END = datetime(2026, 9, 12, 1, 0)
 
@@ -38,7 +33,7 @@ def fixture_matched() -> Callable[[str], CategoryMatch]:
     """ Return a way to match a title the way a collection does. """
 
     def match(title: str) -> CategoryMatch:
-        """ Return the category the title reaches. """
+        """ Return the category that matches a title. """
         return Helpers().match_shift_info(
             gcal_name='events',
             need_name=title
@@ -51,7 +46,7 @@ def fixture_matched() -> Callable[[str], CategoryMatch]:
 def fixture_built(
     matched: Callable[[str], CategoryMatch]
 ) -> Callable[..., Any]:
-    """ Return a way to build one event from what a calendar said. """
+    """ Return a function that creates an event. """
 
     def build(
         title: str = MATCHED_TITLE,
@@ -77,11 +72,8 @@ class TestTheDayAnEventIsOn:
         self,
         built: Callable[..., Any]
     ) -> None:
-        # Not the day it ends.  The two are the same for every event
-        # that creates a shift, because one running past midnight is
-        # refused -- so an event serving no opportunity is the only
-        # thing that can tell these apart, and it is stored rather
-        # than dropped.
+        # Use the date of the start time.  Only an event with no
+        # opportunity can end on a different day.
         event = built(
             title=UNMATCHED_TITLE,
             start=LATE_START,
@@ -96,10 +88,8 @@ class TestAnEventServingNoOpportunity:
         self,
         built: Callable[..., Any]
     ) -> None:
-        # There are no offsets to apply, and storing nothing would
-        # leave a row the reviewer cannot read. It blocks the run for
-        # having no role at all, which is what says it needs looking
-        # at.
+        # An event with no roles uses its calendar times, and blocks the
+        # run.
         event = built(title=UNMATCHED_TITLE)
 
         assert (event.shift_start, event.shift_end) == ('18:00', '19:00')
@@ -133,8 +123,6 @@ class TestAnEventTheModelMatched:
         self,
         built: Callable[..., Any]
     ) -> None:
-        # A run records the match it actually made, rather than the
-        # one the data model would make today.
         event = built()
 
         assert event.category == 'junior_game_petals'
@@ -144,10 +132,7 @@ class TestAnEventTheModelMatched:
         self,
         built: Callable[..., Any]
     ) -> None:
-        # Where an undo puts the row back to, which is the one thing
-        # about a collected event that cannot be worked out again:
-        # the data model can change between the day a run is collected
-        # and the day it is reviewed.
+        # An undo uses this category, because the data model can change.
         event = built()
 
         assert event.collected_category == 'junior_game_petals'

@@ -1,18 +1,12 @@
 #!/usr/bin/env python3
-""" The web interface's wordings, held to what the core publishes.
+""" Tests that the web UI has text for each of the core's values.
 
-    The contract answers with identifiers, and each client words them
-    itself: the command line has 'UNCOLLECTED_PHRASES' and
-    'BLOCKER_PHRASES', and the browser has 'web/phrases.json'.  Those
-    two command line maps are held to the core's own tuples by tests in
-    'test_cli_commands.py'; this is the same test for the third client.
+    The API returns IDs, and each client has its own text for them.  The
+    web UI's text is in 'web/phrases.json'.  'test_cli_commands.py'
+    checks the command line's text.
 
-    It is a Python test for a file the browser reads because there is
-    no build step and no JavaScript test runner, which is why the
-    wordings are JSON rather than a module: one file, read by the page
-    at run time and by this test at build time, with nothing generated
-    in between.  A status with no wording reaches a screen as
-    'partly_sent', which is written for a program to branch on.
+    There is no build step, and there are no JavaScript tests.  The text
+    is in a JSON file, so both the page and these tests can read it.
 """
 
 # pylint: disable=missing-function-docstring,missing-class-docstring
@@ -34,7 +28,7 @@ from star_pass._records import (
 )
 from star_pass._reporting import STEPS
 
-# Where the page keeps them, from this file.
+# The path to the web UI's text.
 PHRASES_PATH = Path(__file__).parent.parent / 'web' / 'phrases.json'
 
 
@@ -47,27 +41,20 @@ class TestWebPhrases:
         assert PHRASES_PATH.is_file()
 
     def test_every_run_status_the_core_publishes_is_worded(self) -> None:
-        # A status with no wording reaches the run list as its
-        # identifier.
         assert set(phrases()['runStatus']) == set(RUN_STATUSES)
 
     def test_no_wording_is_for_a_status_that_does_not_exist(self) -> None:
-        # The other direction, which is what catches a status being
-        # renamed rather than added: the wording would survive, and
-        # nothing would say it is now unreachable.
+        # Find text for statuses that do not exist.
         for status in phrases()['runStatus']:
             assert status in RUN_STATUSES
 
     def test_nothing_is_worded_as_itself(self) -> None:
-        # A wording identical to the identifier is a placeholder
-        # somebody meant to come back to.
+        # The text must be different from the ID.
         for status, wording in phrases()['runStatus'].items():
             assert wording != status
 
     def test_every_match_kind_the_core_publishes_is_worded(self) -> None:
-        # The note under a row saying how its title reached its
-        # category. A kind with no wording reaches the row as
-        # 'fuzzy'.
+        # The note below a row that explains how its title was matched.
         assert set(phrases()['matchKind']) == set(MATCH_KINDS)
 
     def test_no_match_wording_is_for_a_kind_that_does_not_exist(
@@ -77,9 +64,7 @@ class TestWebPhrases:
             assert kind in MATCH_KINDS
 
     def test_every_step_the_core_publishes_is_worded(self) -> None:
-        # The collecting screen draws one row per step and the sending
-        # screen names the opportunity each read is about. A step with
-        # no wording reaches both as 'read_opportunities'.
+        # The collecting and sending screens show these steps.
         assert set(phrases()['step']) == set(STEPS)
 
     def test_no_step_wording_is_for_a_step_that_does_not_exist(
@@ -93,14 +78,11 @@ class TestWebPhrases:
             assert wording != step
 
     def test_every_uncollected_reason_is_headed(self) -> None:
-        # The Not collected tab draws a section per reason. One with no
-        # wording heads its section as 'allday'.
+        # The headings on the Not collected tab.
         assert set(phrases()['uncollected']) == set(UNCOLLECTED_REASONS)
 
     def test_every_uncollected_reason_is_explained(self) -> None:
-        # The heading and the paragraph under it are two maps because
-        # they are two sentences, and a reason missing from either is
-        # a section that says half of what it exists to say.
+        # The text below each heading on the Not collected tab.
         assert set(phrases()['uncollectedNote']) == set(UNCOLLECTED_REASONS)
 
     def test_no_uncollected_reason_is_worded_as_itself(self) -> None:
@@ -109,9 +91,7 @@ class TestWebPhrases:
                 assert wording != reason
 
     def test_a_heading_and_its_explanation_are_not_the_same(self) -> None:
-        # A heading repeated as its own paragraph is a paragraph
-        # somebody meant to come back to, and neither test above
-        # would notice.
+        # A section's heading and its text must be different.
         for reason in UNCOLLECTED_REASONS:
             assert (
                 phrases()['uncollected'][reason]
@@ -121,8 +101,7 @@ class TestWebPhrases:
     def test_every_revision_kind_the_core_publishes_is_worded(
         self
     ) -> None:
-        # The revision picker names each one. A kind with no wording
-        # reaches it as 'recollected'.
+        # The names in the revision menu.
         assert set(phrases()['revision']) == set(REVISION_KINDS)
 
     def test_no_revision_kind_is_worded_as_itself(self) -> None:
@@ -130,10 +109,8 @@ class TestWebPhrases:
             assert wording != kind
 
     def test_only_the_kinds_made_from_one_name_a_revision(self) -> None:
-        # A collection is made from a calendar and publishes no source
-        # revision, so a wording asking for one would leave "{number}"
-        # on screen. The other two are made from a revision and have
-        # to say which.
+        # Only these two kinds have a source revision, so only their
+        # text includes its number.
         asking = {
             kind
             for kind, wording in phrases()['revision'].items()
@@ -143,10 +120,7 @@ class TestWebPhrases:
         assert asking == {'continued', 'reverted'}
 
     def test_every_blocker_the_core_publishes_is_worded(self) -> None:
-        # The preview names why nothing can be sent, and the reason
-        # crosses the wire as an identifier. One with no wording
-        # reaches the line under the send button as
-        # 'ends_before_start'.
+        # The reasons shown below the send button.
         assert set(phrases()['blocker']) == set(BLOCKER_REASONS)
 
     def test_no_blocker_wording_is_for_a_reason_that_is_gone(
@@ -160,8 +134,7 @@ class TestWebPhrases:
             assert wording != reason
 
     def test_a_wording_only_asks_for_values_it_is_given(self) -> None:
-        # The row notes carry '{name}' where a value goes, and a name
-        # the page does not pass is left on screen in braces.
+        # The page must have a value for each placeholder.
         allowed = {
             'matchKind': {'keyword', 'category', 'score'},
             'step': {'subject'},
@@ -187,14 +160,11 @@ class TestWebPhrases:
 
 
 class TestTheChangeLogWordings:
-    # Its own class rather than more methods on the one above, which
-    # is at the number pylint allows.  The change log is one subject:
-    # the contract publishes what was done and the values it carried,
-    # and every wording here is part of saying that.
+    # These tests are in a separate class, because pylint limits the
+    # number of methods in a class.
 
     def test_every_log_action_the_core_publishes_is_worded(self) -> None:
-        # The change log names what was done. An action with no
-        # wording reaches the panel as 'set_category'.
+        # The actions in the change log.
         assert set(phrases()['logAction']) == set(LOG_ACTIONS)
 
     def test_no_log_wording_is_for_an_action_that_does_not_exist(
@@ -208,15 +178,12 @@ class TestTheChangeLogWordings:
             assert wording != action
 
     def test_every_log_wording_names_what_it_was_done_to(self) -> None:
-        # Every action is done to an event, and an entry that did not
-        # say which reads as a change to nothing in particular.
+        # Each action must include the event's name.
         for wording in phrases()['logAction'].values():
             assert '{subject}' in wording
 
     def test_only_the_actions_carrying_a_value_ask_for_one(self) -> None:
-        # A wording asking for a value its action never carries leaves
-        # the placeholder on screen, and one that does not ask for the
-        # value its action carries throws it away.
+        # The text must use each of the action's values, and no others.
         carried = {
             'set_category': {'category'},
             'set_start': {'time'},

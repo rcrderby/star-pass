@@ -37,11 +37,10 @@ from star_pass._repository._common import copy_statement, insert_statement
 
 
 def _a_day_after(when: str) -> str:
-    """ Return an ISO-8601 UTC timestamp a day after the one given.
+    """ Return the time one day after this one.
 
-        Stored times are written to the second, so a row that has to
-        be later than another cannot be written in the same test run
-        without saying by how much.
+        Stored times do not include milliseconds, so times in the same
+        test can be equal.
 
         Args:
             when (str):
@@ -115,10 +114,8 @@ class TestRuns:
         run_id: str,
         runs: RunRepository
     ) -> None:
-        # Sealing writes no change-log entry, deliberately, so a run
-        # dated by the log alone reads as untouched however many times
-        # somebody sealed it. The run is collected in the past so that
-        # the seal is a moment later rather than the same second.
+        # Sealing does not add a change log entry.  Use an earlier
+        # collection time, so that the seal has a later time.
         collected = runs.get(run_id=run_id).collected_at
         sealed_at = _a_day_after(collected)
         monkeypatch.setattr(
@@ -136,8 +133,7 @@ class TestRuns:
         run_id: str,
         runs: RunRepository
     ) -> None:
-        # A revert writes no change-log entry either, for the same
-        # reason, and is the other way a run is worked on without one.
+        # Reverting does not add a change log entry.
         revisions.create(run_id=run_id)
         collected = runs.get(run_id=run_id).collected_at
         reverted_at = _a_day_after(collected)
@@ -157,10 +153,8 @@ class TestRuns:
         run_id: str,
         runs: RunRepository
     ) -> None:
-        # An edit after a seal, so that reading the revisions alone
-        # would answer the older of the two. The seal above is the
-        # other way round, so between them they say the later source
-        # is read and not simply one of them.
+        # The edit is after the seal, so the change log has the latest
+        # time.  Another test checks the opposite case.
         collected = runs.get(run_id=run_id).collected_at
         sealed_at = _a_day_after(collected)
         edited_at = _a_day_after(sealed_at)
@@ -203,8 +197,7 @@ class TestRuns:
             window_start='2026-09-01',
             window_end='2026-10-01'
         )
-        # The two are created in the same second, so the stored time
-        # cannot order them on its own.
+        # Both runs have the same time, so use their IDs for the order.
         connection.execute(
             "UPDATE runs SET collected_at = '2026-01-01T00:00:00+00:00' "
             'WHERE id = ?',
@@ -240,8 +233,8 @@ class TestRuns:
         runs: RunRepository,
         run_id: str
     ) -> None:
-        # Nothing un-sends a run, so a status set without a send time
-        # must not erase the one already recorded.
+        # Changing the status without a time must keep the existing
+        # time.
         runs.set_status(
             run_id=run_id,
             status='sent',
@@ -292,8 +285,6 @@ class TestOpportunities:
         run_id: str,
         make_opportunity: Callable[..., Opportunity]
     ) -> None:
-        # They are read from Amplify together, so one that disappeared
-        # between reads has to disappear here too.
         runs.set_opportunities(
             run_id=run_id,
             opportunities=[
@@ -318,8 +309,7 @@ class TestOpportunities:
         run_id: str,
         revision: int
     ) -> None:
-        # The maximum is the role's and is the one column of the four
-        # that may be absent.
+        # Only the maximum can be null.
         events.add(
             run_id=run_id,
             revision=revision,
@@ -497,9 +487,8 @@ class TestEvents:
         revision: int,
         make_event: Callable[..., Event]
     ) -> None:
-        # Both, and separately: what an undo puts the row back to is
-        # stored rather than worked out, so a row under a category
-        # somebody chose has to be able to say which one it came from.
+        # These categories must be stored separately, for use by an
+        # undo.
         event = make_event(
             category='junior_game',
             collected_category='adult_game'
@@ -562,8 +551,7 @@ class TestEvents:
         revision: int,
         make_event: Callable[..., Event]
     ) -> None:
-        # Reverting to the first revision drops them, so the flag has
-        # to survive a write and a read.
+        # Reverting to revision 1 removes these events.
         events.add(
             run_id=run_id,
             revision=revision,
@@ -741,8 +729,8 @@ class TestEvents:
         revision: int,
         make_event: Callable[..., Event]
     ) -> None:
-        # The second event repeats the first one's ID, so the batch is
-        # refused; a half-written revision would be worse than none.
+        # The second event has the same ID as the first, so none of them
+        # are saved.
         with pytest.raises(ValidationError):
             events.add_all(
                 run_id=run_id,
@@ -779,8 +767,8 @@ class TestChangeLog:
         run_id: str,
         revision: int
     ) -> None:
-        # Entries made in the same second are ordered by identifier,
-        # because the timestamp cannot separate them.
+        # These entries can have the same time, so use their IDs for the
+        # order.
         for title in ('first', 'second', 'third'):
             change_log.add(
                 run_id=run_id,
@@ -863,8 +851,7 @@ class TestDeletingARun:
         self,
         runs: RunRepository
     ) -> None:
-        # Retention deletes what is past its window; a run already gone
-        # is the outcome it wanted.
+        # Deleting a run that does not exist is not an error.
         runs.delete(run_id='no-such-run')
 
 
@@ -905,8 +892,8 @@ class TestStatementBuilding:
         self,
         name: str
     ) -> None:
-        # A table or column name cannot be a bound parameter, so it is
-        # interpolated; nothing but a plain identifier may reach one.
+        # Table and column names cannot use placeholders, so check their
+        # format.
         with pytest.raises(ValidationError):
             insert_statement(table=name, columns=('id',))
 

@@ -38,16 +38,11 @@ EXPECTED_TABLES = {
     'unmatched_titles'
 }
 
-# Every version this application has written, and what the one after
-# it added: the tables, and the columns added to a table that already
-# existed.  Carrying a database forward is checked at each version
-# rather than only at the newest, because a release that skipped two
-# has to gain every set.
+# The earlier schema versions, with the tables and columns that each is
+# missing.  Test each version, because an update can skip some.
 #
-# A column is wound back as well as a table.  The two are carried
-# forward by different halves of the schema code, and a test that
-# dropped only tables would pass against a release with no migration
-# at all.
+# Remove both tables and columns, because they are updated in different
+# ways.
 EARLIER_VERSIONS = (
     (1, ('job_events', 'jobs'), ()),
     (2, ('idempotency_keys', 'sent_shifts'), ()),
@@ -231,8 +226,7 @@ def test_a_violated_constraint_is_a_validation_error(
 def test_a_failure_message_omits_the_statement(
     connection: sqlite3.Connection
 ) -> None:
-    # A message is written for the operator, and the values bound to a
-    # statement can carry a volunteer's name.
+    # The values can include volunteers' names.
     with pytest.raises(UpstreamError) as error:
         _database.query(
             connection=connection,
@@ -282,8 +276,8 @@ def test_transaction_rolls_back_a_failure(
 def test_a_nested_transaction_leaves_the_commit_to_the_outer_one(
     connection: sqlite3.Connection
 ) -> None:
-    # SQLite has no nested transaction, so an inner block that
-    # committed would publish half of the outer one.
+    # SQLite does not support nested transactions, so only the outer one
+    # can commit.
     with _database.transaction(connection=connection):
         with _database.transaction(connection=connection):
             insert_run(
@@ -316,11 +310,7 @@ def fixture_wound_back(
 ) -> tuple:
     """ Return a database wound back to an earlier version.
 
-        Stands in for one written before those tables and columns
-        existed: they are dropped and the version is wound back.  A
-        fixture rather than a step in each test, because winding back
-        is one arrangement and the three tests below ask three
-        different things about it.
+        Removes the new tables and columns, and changes the version.
     """
     version, tables, columns = request.param
     connection = _database.connect(path=database_path)
@@ -389,8 +379,7 @@ class TestCarryingAnOlderDatabaseForward:
         surviving_run: str,
         wound_back: tuple
     ) -> None:
-        # The upgrade adds; it must not rebuild a table that already
-        # holds rows.
+        # An update must keep the existing rows.
         del wound_back
 
         connection = _database.connect(path=database_path)
@@ -406,8 +395,8 @@ class TestCarryingAnOlderDatabaseForward:
         self,
         database_path: Path
     ) -> None:
-        # It holds a schema this release does not know how to read, and
-        # guessing at it is how data is lost.
+        # A later version may have a schema that this version cannot
+        # read.
         first = _database.connect(path=database_path)
         _database.execute(
             connection=first,
@@ -421,15 +410,9 @@ class TestCarryingAnOlderDatabaseForward:
         assert 'This release reads version' in str(error.value)
 
 
-# The four sentences the core ever wrote into a revision's row, and
-# what each was saying.  A migration reads them back into an
-# identifier and the revision it names, so this is the whole of what
-# version 7 has to recover.
-# One of them names a revision with two digits in it, because a
-# sentence is read back by counting past its opening words and a
-# count that was one out would still cast " 2" to 2.  It is numbered
-# past a gap for the same reason retention leaves gaps: the middle
-# revisions of an old run are removed and the ones around them stay.
+# The values of 'label' in version 6, with the kind and source for each.
+# Include a source with two digits, to check that all of its digits are
+# read.  It is after a gap, because old revisions can be deleted.
 LABELLED_REVISIONS = (
     (1, 'As collected', 'collected', None),
     (2, 'Continued from revision 1', 'continued', 1),
@@ -438,11 +421,8 @@ LABELLED_REVISIONS = (
     (14, 'Continued from revision 13', 'continued', 13)
 )
 
-# The revisions table as version 6 wrote it, which is the shape the
-# migration has to find.  Written out rather than wound back from the
-# current one: the column it reads no longer exists to be restored,
-# and a test that dropped 'kind' from today's table would be testing
-# the migration against a row it could recover nothing from.
+# The version 6 schema.  Do not create it from the current schema, which
+# does not have the 'label' column.
 VERSION_SIX_REVISIONS = """
     CREATE TABLE revisions (
         run_id      TEXT    NOT NULL
@@ -459,11 +439,10 @@ VERSION_SIX_REVISIONS = """
 def fixture_labelled_database(
     database_path: Path
 ) -> Path:
-    """ Return a database at version 6, holding the old sentences.
+    """ Return a version 6 database with these labels.
 
-        The table is replaced rather than altered, because what
-        version 7 changed about it cannot be undone by dropping a
-        column: 'kind' is NOT NULL and 'label' is gone.
+        Replaces the table, because it needs 'label' and must not have
+        'kind'.
     """
     connection = _database.connect(path=database_path)
 
@@ -516,9 +495,8 @@ class TestReadingTheOldRevisionLabels:
         self,
         labelled_database: Path
     ) -> None:
-        # It has to be: an insert now names 'kind' and 'source' and
-        # not 'label', so a NOT NULL column left behind would refuse
-        # every revision written after the migration.
+        # 'label' is NOT NULL, so new revisions could not be added if it
+        # still existed.
         connection = _database.connect(path=labelled_database)
         columns = column_names(connection=connection, table='revisions')
         connection.close()
@@ -529,8 +507,7 @@ class TestReadingTheOldRevisionLabels:
         self,
         labelled_database: Path
     ) -> None:
-        # The question the column above exists to answer, asked of the
-        # statement that would actually fail.
+        # Check that a new revision can be added.
         connection = _database.connect(path=labelled_database)
 
         RevisionRepository(connection=connection).create(run_id='run-1')
@@ -544,11 +521,8 @@ class TestReadingTheOldRevisionLabels:
         assert [row['number'] for row in rows] == [1, 2, 3, 4, 14, 15]
 
 
-# An event as version 8 held one, which is every column of the current
-# table but the one version 9 adds.  The two rows are the two things a
-# collection produces: a title that reached a category, and one that
-# reached nothing and blocks the run until somebody assigns it a
-# category by hand.
+# Events in version 8, without the column that version 9 adds.  One
+# event has a category, and the other has no match.
 INSERT_EVENT = (
     'INSERT INTO events (run_id, revision, id, title, date, '
     'calendar_start, calendar_end, shift_start, shift_end, category, '
@@ -565,12 +539,9 @@ VERSION_EIGHT_EVENTS = (
 def fixture_uncategorized_database(
     database_path: Path
 ) -> Path:
-    """ Return a database at version 8, holding events with no record
-        of what the collection matched.
+    """ Return a version 8 database, without the collected categories.
 
-        Wound back rather than written out: version 9 only adds a
-        column, so dropping it leaves the table in exactly the shape
-        the migration has to find.
+        Removes the column that version 9 adds.
     """
     connection = _database.connect(path=database_path)
 
@@ -619,10 +590,7 @@ class TestFillingInWhatTheCollectionMatched:
         self,
         uncategorized_database: Path
     ) -> None:
-        # The nearest true thing a database can say about rows written
-        # before the column existed: an unedited event is under what
-        # it was collected under, and an edited one has nothing left
-        # that says what that was.
+        # The collected category was not stored, so use the current one.
         connection = _database.connect(path=uncategorized_database)
         rows = _database.query(
             connection=connection,
@@ -644,8 +612,7 @@ class TestFillingInWhatTheCollectionMatched:
         self,
         uncategorized_database: Path
     ) -> None:
-        # The column is nullable, so nothing about the fill can stop
-        # an insert that names it.
+        # Check that a new event can be added.
         connection = _database.connect(path=uncategorized_database)
 
         EventRepository(connection=connection).add(
@@ -674,8 +641,7 @@ class TestFillingInWhatTheCollectionMatched:
         assert stored.collected_category == 'junior_scrimmage'
 
 
-# The change log as version 9 wrote it: one English sentence, with no
-# record of what was done or what it carried.
+# The change log schema in version 9, which has only the entry's text.
 VERSION_NINE_CHANGE_LOG = """
     CREATE TABLE change_log (
         id            INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
@@ -693,11 +659,10 @@ VERSION_NINE_CHANGE_LOG = """
 def fixture_sentenced_database(
     database_path: Path
 ) -> Path:
-    """ Return a database at version 9, holding the old sentences.
+    """ Return a version 9 database with the original text.
 
-        The table is replaced rather than altered, because what
-        version 10 changed about it cannot be undone by dropping
-        columns: 'action' is NOT NULL and 'entry' is gone.
+        Replaces the table, because it needs 'entry' and must not have
+        'action'.
     """
     connection = _database.connect(path=database_path)
 
@@ -727,9 +692,8 @@ class TestDiscardingTheOldSentences:
         self,
         sentenced_database: Path
     ) -> None:
-        # It has to be: an insert now names 'action' and not 'entry',
-        # so a NOT NULL column left behind would refuse every entry
-        # written after the migration.
+        # 'entry' is NOT NULL, so new entries could not be added if it
+        # still existed.
         connection = _database.connect(path=sentenced_database)
         columns = column_names(connection=connection, table='change_log')
         connection.close()
@@ -740,11 +704,7 @@ class TestDiscardingTheOldSentences:
         self,
         sentenced_database: Path
     ) -> None:
-        # Nothing recovers an action from prose.  What a sentence
-        # carried is an event title, a time and a category
-        # interpolated into English, and reading those back would be a
-        # migration written against wording -- for entries the wipe
-        # that follows this release discards anyway.
+        # Existing entries do not have an action.
         connection = _database.connect(path=sentenced_database)
         row = _database.query_one(
             connection=connection,
@@ -758,8 +718,7 @@ class TestDiscardingTheOldSentences:
         self,
         sentenced_database: Path
     ) -> None:
-        # The question the column above exists to answer, asked of the
-        # statement that would actually fail.
+        # Check that a new entry can be added.
         connection = _database.connect(path=sentenced_database)
         _database.execute(
             connection=connection,
@@ -787,9 +746,7 @@ def fixture_unnoted_database(
 ) -> Path:
     """ Return a database at version 10, before the note existed.
 
-        Both columns are dropped, because version 11 adds one to each
-        of two tables and a migration proved on one of them is a
-        migration half proved.
+        Removes both of the columns that version 11 adds.
     """
     connection = _database.connect(path=database_path)
 
@@ -852,10 +809,7 @@ class TestMakingRoomForWhatTheCalendarSaid:
         self,
         unnoted_database: Path
     ) -> None:
-        # Nothing is filled in.  A note can only come from reading
-        # the calendar, and nothing the run holds recovers it, so
-        # those rows read as having none until the run is collected
-        # again.
+        # The notes are empty until the run is collected again.
         connection = _database.connect(path=unnoted_database)
         row = _database.query_one(
             connection=connection,
@@ -869,8 +823,7 @@ class TestMakingRoomForWhatTheCalendarSaid:
         self,
         unnoted_database: Path
     ) -> None:
-        # The question the column exists to answer, asked of the
-        # statement that would actually fail.
+        # Check that new rows can be added.
         connection = _database.connect(path=unnoted_database)
         _database.execute(
             connection=connection,

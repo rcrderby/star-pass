@@ -1,15 +1,11 @@
 #!/usr/bin/env python3
-""" Asking the service to seal a run's revision, or to go back to one.
+""" Tests for sealing and reverting revisions with the API.
 
-    What each does is pinned in 'test_revising.py'.  These tests ask a
-    narrower question: that each endpoint claims its key before it
-    writes, answers a second arrival from what the first one recorded,
-    and refuses what it cannot carry out rather than raising.
+    'test_revising.py' tests the changes to revisions.  These tests
+    check the idempotency keys and the refusals.
 
-    The two differ in what a key remembers, and it shows here: a seal
-    carries nothing, so any second arrival on its key is a replay,
-    while a revert carries the revision asked for and a key sent back
-    naming a different one is refused.
+    A seal's fingerprint is always the same.  A revert's fingerprint is
+    the revision number, so its key cannot be used for another revision.
 """
 
 # pylint: disable=missing-function-docstring,missing-class-docstring
@@ -36,14 +32,12 @@ from star_pass_contract import IDEMPOTENCY_KEY_HEADER
 # Constants
 RUNS_PATH = f'{_defaults.API_VERSION_PREFIX}/runs'
 
-# What one action is claimed under.  Named rather than called a key: a
-# constant whose name reads as a credential is one gitleaks stops on.
+# Idempotency keys.  Gitleaks flags names that look like credentials.
 SEAL_ATTEMPT = 'seal-attempt-one'
 SECOND_ATTEMPT = 'seal-attempt-two'
 REVERT_ATTEMPT = 'revert-attempt-one'
 
-# The one thing the 'not_collected' arrangement leaves out that may be
-# pulled in, which is what makes it the one a revert can offer again.
+# The event in 'not_collected' that can be added.
 MISSED_ID = 'gcal-11'
 
 
@@ -53,7 +47,7 @@ def revisions_path(run_id: str) -> str:
 
 
 def revert_path(run_id: str, number: int) -> str:
-    """ Return the address a run is taken back from one revision. """
+    """ Return the path for a revert. """
     return f'{RUNS_PATH}/{run_id}/revisions/{number}/revert'
 
 
@@ -62,7 +56,7 @@ def fixture_seal(
     authenticated_client: TestClient,
     service_database: Path
 ) -> Callable[..., Any]:
-    """ Return a way to ask for one revision to be sealed. """
+    """ Return a function that seals a revision. """
     del service_database
 
     def send(run_id: str, key: str = SEAL_ATTEMPT) -> Any:
@@ -108,7 +102,6 @@ class TestWhatSealingAnswers:
         collected: str,
         seal: Callable[..., Any]
     ) -> None:
-        # Which is what says where the work carries on.
         assert seal(run_id=collected).json()['current'] is True
 
     def test_the_revision_it_opened_says_what_it_continues_from(
@@ -116,8 +109,6 @@ class TestWhatSealingAnswers:
         collected: str,
         seal: Callable[..., Any]
     ) -> None:
-        # What is in it is a copy of the revision it names, so which
-        # one that was is the fact worth publishing about it.
         opened = seal(run_id=collected).json()
 
         assert opened['kind'] == 'continued'
@@ -128,8 +119,6 @@ class TestWhatSealingAnswers:
         collected: str,
         seal: Callable[..., Any]
     ) -> None:
-        # The change count is what was done while a revision was
-        # current, so one just opened starts at nothing.
         assert seal(run_id=collected).json()['changes'] == 0
 
 
@@ -140,8 +129,6 @@ class TestWhatSealingLeavesBehind:
         listed: Callable[[str], List[Dict[str, Any]]],
         seal: Callable[..., Any]
     ) -> None:
-        # Nothing is deleted, which is what reverting to it later
-        # reads.
         seal(run_id=collected)
 
         assert [
@@ -154,8 +141,6 @@ class TestWhatSealingLeavesBehind:
         collected: str,
         seal: Callable[..., Any]
     ) -> None:
-        # Sealing marks where the work has got to; it does not empty
-        # the run out.
         seal(run_id=collected)
 
         run = authenticated_client.get(f'{RUNS_PATH}/{collected}').json()
@@ -169,8 +154,6 @@ class TestWhatSealingLeavesBehind:
         listed: Callable[[str], List[Dict[str, Any]]],
         seal: Callable[..., Any]
     ) -> None:
-        # Which is why the key is worth having: two seals are two
-        # actions, and a retry of one is neither.
         seal(run_id=collected)
         seal(run_id=collected, key=SECOND_ATTEMPT)
 
@@ -186,8 +169,6 @@ class TestTheKeyItIsClaimedUnder:
         listed: Callable[[str], List[Dict[str, Any]]],
         seal: Callable[..., Any]
     ) -> None:
-        # A retry after a lost answer is given the first answer rather
-        # than opening a second revision.
         first = seal(run_id=collected)
 
         second = seal(run_id=collected)
@@ -204,9 +185,7 @@ class TestTheKeyItIsClaimedUnder:
         idempotency: IdempotencyRepository,
         seal: Callable[..., Any]
     ) -> None:
-        # A key is per operation, so the same value used on a seal and
-        # an edit is two reservations rather than one replaying the
-        # other's answer.
+        # Each operation has its own keys.
         seal(run_id=collected)
 
         reserved = idempotency.get(
@@ -215,8 +194,7 @@ class TestTheKeyItIsClaimedUnder:
         )
 
         assert reserved is not None
-        # What the first request answered, recorded against the key
-        # rather than worked out again by whatever replays it.
+        # The response must be saved with the key.
         assert reserved.status_code == 201
 
     def test_a_key_naming_another_run_is_refused(
@@ -226,8 +204,6 @@ class TestTheKeyItIsClaimedUnder:
         runs: RunRepository,
         seal: Callable[..., Any]
     ) -> None:
-        # Without this a run would be reported as sealed when the
-        # revision was opened on a different one.
         del runs
         seal(run_id=collected)
 
@@ -257,9 +233,7 @@ class TestWhatIsRefused:
         run_id: str,
         seal: Callable[..., Any]
     ) -> None:
-        # The first revision belongs to the collection, which labels
-        # it for what filled it; one opened here would be an empty
-        # revision the collection then replaced.
+        # Only a collection can add the first revision.
         answer = seal(run_id=run_id)
 
         assert answer.status_code == 409
@@ -314,7 +288,7 @@ def fixture_revert(
     authenticated_client: TestClient,
     service_database: Path
 ) -> Callable[..., Any]:
-    """ Return a way to ask for a run to be taken back. """
+    """ Return a function that reverts a run. """
     del service_database
 
     def send(
@@ -337,16 +311,14 @@ def fixture_was_pulled_in(
     make_event: Callable[..., Event],
     not_collected: Callable[[str], Any]
 ) -> Callable[[str], None]:
-    """ Return a way to arrange a run holding a hand-added event.
+    """ Return a function that adds an uncollected event to a run.
 
-        The event carries the identifier of a row the collection left
-        out for want of a search that returned it, which is the pair
-        that makes the row offerable again: what takes it off the list
-        is the revision holding it, and nothing else.
+        The event has the same calendar ID as an uncollected event, so
+        that event cannot be added again.
     """
 
     def arrange(run_id: str) -> None:
-        """ Record what was left out and hold one of it by hand. """
+        """ Add the uncollected events, and add one of them to the run. """
         not_collected(run_id)
         events.add(
             run_id=run_id,
@@ -362,7 +334,7 @@ def fixture_offered(
     authenticated_client: TestClient,
     service_database: Path
 ) -> Callable[[str], Any]:
-    """ Return a way to ask which left-out events may be pulled in. """
+    """ Return a function that lists the events that can be added. """
     del service_database
 
     def read(run_id: str) -> Any:
@@ -390,8 +362,7 @@ class TestWhatRevertingAnswers:
         revert: Callable[..., Any],
         seal: Callable[..., Any]
     ) -> None:
-        # Everything on the screen that asked has changed, so the
-        # answer is the run rather than the revision it opened.
+        # The response is the full run.
         seal(run_id=collected)
 
         answer = revert(run_id=collected)
@@ -421,9 +392,7 @@ class TestHowManyRevisionsARevertAdds:
         revert: Callable[..., Any],
         seal: Callable[..., Any]
     ) -> None:
-        # Not two. Nothing a revert does is destructive, so there is
-        # nothing to seal first, and sealing first would add a
-        # revision holding an identical copy of the one before it.
+        # A revert adds only one revision.
         seal(run_id=collected)
 
         revert(run_id=collected)
@@ -438,7 +407,6 @@ class TestHowManyRevisionsARevertAdds:
         listed: Callable[[str], List[Dict[str, Any]]],
         revert: Callable[..., Any]
     ) -> None:
-        # Which is what lets a revert be reverted.
         revert(run_id=collected)
 
         assert [
@@ -467,8 +435,7 @@ class TestWhatGoingBackToTheCollectionOffersAgain:
         offered: Callable[[str], Any],
         was_pulled_in: Callable[[str], None]
     ) -> None:
-        # Without this the test above would pass against a list that
-        # offers everything it has a row for.
+        # Check that the event cannot be added before the revert.
         was_pulled_in(collected)
 
         assert offered(collected) == []
@@ -511,9 +478,7 @@ class TestTheKeyARevertIsClaimedUnder:
         revert: Callable[..., Any],
         seal: Callable[..., Any]
     ) -> None:
-        # Two reverts are two actions and the number is the whole of
-        # what tells them apart, so a key sent back naming a different
-        # one is a different request rather than a retry.
+        # A key cannot be used for a different revision.
         seal(run_id=collected)
         revert(run_id=collected, number=1)
 
@@ -528,9 +493,7 @@ class TestTheKeyARevertIsClaimedUnder:
         idempotency: IdempotencyRepository,
         revert: Callable[..., Any]
     ) -> None:
-        # A key is per operation, so the same value used on a seal and
-        # a revert is two reservations rather than one replaying the
-        # other's answer.
+        # Each operation has its own keys.
         revert(run_id=collected)
 
         reserved = idempotency.get(
@@ -572,9 +535,7 @@ class TestWhatCannotBeRevertedTo:
         collected: str,
         revert: Callable[..., Any]
     ) -> None:
-        # Revisions are numbered from one, so a zero is a request that
-        # could never name anything rather than one naming something
-        # absent.
+        # Revision numbers start at 1.
         assert revert(run_id=collected, number=0).status_code == 422
 
     def test_an_unknown_run_is_not_found(

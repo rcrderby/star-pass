@@ -1,11 +1,5 @@
 #!/usr/bin/env python3
-""" Tests for what a run's window held and the run did not collect.
-
-    A module of its own rather than more of 'test_api_runs.py': what a
-    run holds and what its window held are two questions, and the
-    second is answered from rows the collection stored beside the run
-    rather than from the run's own.
-"""
+""" Tests for the API's list of uncollected events. """
 
 # pylint: disable=missing-function-docstring,missing-class-docstring
 
@@ -34,8 +28,7 @@ class TestWhatTheWindowHeldAndTheRunLeftOut:
         not_collected: Callable[[str], list],
         collected: str
     ) -> None:
-        # The one a reviewer can act on comes first, whatever order
-        # the rows are stored in.
+        # The events that can be added are first, in any stored order.
         not_collected(collected)
 
         response = running_client.get(uncollected_path(run_id=collected))
@@ -54,8 +47,6 @@ class TestWhatTheWindowHeldAndTheRunLeftOut:
         uncollected: UncollectedRepository,
         collected: str
     ) -> None:
-        # A reader counting the groups is counting what there is to
-        # look at, so an empty one would be a group that is not there.
         uncollected.replace(
             run_id=collected,
             uncollected=[
@@ -116,8 +107,6 @@ class TestWhatTheWindowHeldAndTheRunLeftOut:
         not_collected: Callable[[str], list],
         collected: str
     ) -> None:
-        # The server's answer rather than the client's, so a button
-        # and the endpoint behind it cannot disagree.
         not_collected(collected)
 
         listed = running_client.get(
@@ -140,8 +129,6 @@ class TestWhatTheWindowHeldAndTheRunLeftOut:
         running_client: TestClient,
         collected: str
     ) -> None:
-        # A run whose window held nothing else is a different fact
-        # from a run that does not exist, and reads differently.
         response = running_client.get(uncollected_path(run_id=collected))
 
         assert response.status_code == 200

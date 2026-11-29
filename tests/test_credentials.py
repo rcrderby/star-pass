@@ -1,15 +1,10 @@
 #!/usr/bin/env python3
-""" Asking Amplify whether the credential this process holds works.
+""" Tests for checking the Amplify credential.
 
-    The one thing the tool says about its own credential, so what
-    these pin is mostly what it does **not** say: never the
-    credential, never more of it than four characters, and nothing
-    about the account behind it.
+    **Never return** more than the credential's last four characters, or
+    any data about its account.
 
-    The other half is that a credential Amplify refuses is an answer
-    rather than a failure.  Whether it works is the question, and a
-    caller who asked it should not have to read an exception to find
-    out that the answer is no.
+    A refused credential is a result, and not an error.
 """
 
 # pylint: disable=missing-function-docstring,missing-class-docstring
@@ -29,18 +24,14 @@ from star_pass._credentials import (
 from star_pass._exceptions import UpstreamError
 
 # Constants
-# What the suite configures, and the four characters of it a caller
-# may see.  Read from the constant rather than written out twice, so
-# the test is about the last four rather than about this value.
+# The test credential.
 CONFIGURED = 'test-amplify-token'
 
-# Written out rather than sliced from the value above: how much of a
-# credential may be shown is a decision, and a test that took the
-# length from the code would agree with whatever the code did.
+# Do not calculate this value.  It tests the number of characters that
+# can be shown.
 SHOWN = 'oken'
 
-# What Amplify says when it will not take the credential, as the core
-# words a refused request.
+# The message for a refused credential.
 REFUSED = 'The request returned a bad status code (401): Unauthorized'
 
 
@@ -86,9 +77,7 @@ class TestACredentialAmplifyAccepts:
         self,
         credential_accepted: List[Dict[str, Any]]
     ) -> None:
-        # The number is the decision, not an implementation detail:
-        # four tell two credentials apart and are no use to anybody
-        # else.
+        # Do not change this number without considering security.
         del credential_accepted
 
         assert VISIBLE_CHARACTERS == 4
@@ -98,8 +87,6 @@ class TestACredentialAmplifyAccepts:
         self,
         credential_accepted: List[Dict[str, Any]]
     ) -> None:
-        # The whole point of publishing four characters is that four
-        # tell two credentials apart and are no use to anybody else.
         del credential_accepted
 
         assert CONFIGURED not in repr(check_credential())
@@ -135,8 +122,7 @@ class TestTheRequestItIsCheckedWith:
         self,
         credential_accepted: List[Dict[str, Any]]
     ) -> None:
-        # Smallest read there is: the body is discarded unread, and
-        # what is being asked is whether the request was allowed.
+        # Request only one row.
         check_credential()
 
         assert credential_accepted[0]['params']['per_page'] == 1
@@ -145,8 +131,7 @@ class TestTheRequestItIsCheckedWith:
         self,
         credential_accepted: List[Dict[str, Any]]
     ) -> None:
-        # Without which the answer would say nothing: an endpoint
-        # reached anonymously proves only that Amplify is up.
+        # The request must include the credential.
         check_credential()
 
         assert CONFIGURED in credential_accepted[0]['headers']['Authorization']
@@ -155,9 +140,8 @@ class TestTheRequestItIsCheckedWith:
         self,
         credential_accepted: List[Dict[str, Any]]
     ) -> None:
-        # A read of something the data model names would report a
-        # deployment whose model matched nothing as a broken
-        # credential.
+        # Do not use a need ID from the data model, because it might be
+        # wrong.
         check_credential()
 
         assert 'needs' not in credential_accepted[0]['url']
@@ -184,8 +168,6 @@ class TestACredentialAmplifyRefuses:
         self,
         amplify_refuses: Callable[[], None]
     ) -> None:
-        # A deployment told its credential does not work has to know
-        # which one it was running on.
         amplify_refuses()
 
         assert check_credential().last_four == SHOWN
@@ -221,8 +203,7 @@ class TestNoCredentialAtAll:
         credential_accepted: List[Dict[str, Any]],
         monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        # A request would be sent as "Bearer None" and refused, which
-        # is the right answer reached the expensive way.
+        # Do not send a request that uses "Bearer None".
         monkeypatch.delenv(CREDENTIAL_VARIABLE, raising=False)
 
         check_credential()

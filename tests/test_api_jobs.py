@@ -34,10 +34,9 @@ def status_after_a_restart(
     start_service: Callable[[], Any],
     job_id: str
 ) -> str:
-    """ Start a service and return what it says the job's status is.
+    """ Start the service, and return the job's status.
 
-        Whatever the caller did to the job first happened before the
-        service started, which is what makes this a restart.
+        Change the job before calling this.
     """
     with start_service() as client:
         return client.get(job_path(job_id=job_id)).json()['status']
@@ -83,8 +82,6 @@ class TestReadingAJob:
         self,
         running_client: TestClient
     ) -> None:
-        # The repository reports a value it cannot use and a missing
-        # job the same way, so the endpoint says which it asked for.
         response = running_client.get(job_path(job_id='no-such-job'))
 
         assert response.status_code == 404
@@ -108,8 +105,7 @@ class TestWhatARestartDoesToAJob:
         job_id: str,
         start_service: Callable[[], Any]
     ) -> None:
-        # The process holding it no longer exists, and the sweep runs
-        # during startup, so the first request already sees the truth.
+        # Startup ends unfinished jobs before the first request.
         del service_database
         jobs.start(job_id=job_id)
 

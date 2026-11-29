@@ -1,14 +1,11 @@
 #!/usr/bin/env python3
-""" What a request may carry, and what it may not.
+""" Tests for the limits on API requests.
 
-    Every string field and every list in the request contract has a
-    bound.  They sit well above what the page sends, so the tests here
-    check both ends: the bound refuses what is over it, and what the
-    page actually sends is nowhere near it.
+    Every string and list in a request has a limit.  These tests check
+    that larger values are refused, and that the web UI's requests are
+    allowed.
 
-    A field the contract does not name is refused as well, which is
-    the other half of what a request may carry.  The views answer the
-    opposite way and a test below holds them to it.
+    Requests must refuse unknown fields, but responses must allow them.
 """
 
 # pylint: disable=missing-function-docstring,missing-class-docstring
@@ -88,8 +85,7 @@ class TestAListHasALimit:
             )
 
     def test_a_long_event_id_is_refused(self):
-        # The list is bounded and so is what it holds: a thousand
-        # unbounded strings is unbounded.
+        # Each value in the list also has a limit.
         with pytest.raises(ValidationError):
             EventOperationRequest(
                 **an_operation(
@@ -106,8 +102,7 @@ class TestAListHasALimit:
 
 class TestThePageIsWellInsideThem:
     def test_an_edit_over_a_whole_run_is_taken(self):
-        # The page sends one operation naming the selection, so a
-        # month of events is one operation and a few hundred ids.
+        # The web UI uses one operation for all of the selected events.
         EditRequest(
             operations=[
                 an_operation(
@@ -118,13 +113,7 @@ class TestThePageIsWellInsideThem:
 
 
 class TestAFieldTheContractDoesNotName:
-    """ A misspelling is refused rather than dropped.
-
-        The vocabulary is camel-cased on the way in, which is where a
-        spelling is easiest to get wrong, and a dropped field is
-        answered with a success and no sign that what was asked for
-        did not happen.
-    """
+    """ A request with an unknown field is refused. """
 
     def test_an_unknown_field_is_refused(self):
         with pytest.raises(ValidationError):
@@ -135,8 +124,6 @@ class TestAFieldTheContractDoesNotName:
             )
 
     def test_a_misspelled_field_is_refused(self):
-        # 'startInDays' for 'start', say: near enough to be a typo and
-        # far enough to mean nothing.
         with pytest.raises(ValidationError):
             WindowRequest(
                 start='2026-09-01',
@@ -158,25 +145,21 @@ class TestAFieldTheContractDoesNotName:
         ]
     )
     def test_every_request_shape_refuses_one(self, shape, fields):
-        # Named per shape rather than trusted to the base class, so a
-        # request that stopped inheriting it fails here.
+        # Check every request model.
         with pytest.raises(ValidationError):
             shape(**fields, notAField='anything')
 
     def test_the_operation_inside_an_edit_refuses_one(self):
-        # The nested shape as well, which is where the vocabulary is
-        # densest.
+        # Check the nested model.
         with pytest.raises(ValidationError):
             EventOperationRequest(**an_operation(notAField='anything'))
 
 
 class TestAViewStaysOpen:
-    """ The answer shapes deliberately do not refuse an extra field.
+    """ Response models allow unknown fields.
 
-        Changes within a version are additive, so a response may grow
-        one.  A view published as closed would be a promise this
-        service is not making, and a generated client validating
-        against it would break on the first field added.
+        An API version may add fields to a response, so generated
+        clients must accept them.
     """
 
     def test_a_view_takes_a_field_it_does_not_name(self):

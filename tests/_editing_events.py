@@ -1,17 +1,7 @@
 #!/usr/bin/env python3
 """ The event, the role and the model the editing tests are written against.
 
-    Below both of them.  'test_editing' asks what an operation does to
-    an event and 'test_event_edited' asks whether one has been
-    changed, and the two have to be asking about the same event: a
-    second copy of these would eventually differ in an offset, and the
-    file that disagreed would be testing arithmetic nothing else does.
-
-    Not in 'conftest' because these are one subject and that module is
-    close to the length pylint allows -- the same reason
-    'documents.py' sits beside it.  What is here is a builder rather
-    than a fixture, because a test writes several events in one
-    arrangement and a fixture answers once.
+    Events and data models for 'test_editing' and 'test_event_edited'.
 """
 
 # Imports - Python Standard Library
@@ -39,11 +29,10 @@ def a_role(
     edited: bool = False,
     default_slots: Optional[int] = None
 ) -> EventRole:
-    """ Return one role, with the timing every event here carries.
+    """ Return a role.
 
-        The calendar times are 19:00 to 21:00 and these offsets
-        reproduce the 19:15 to 21:30 shift the default event holds, so
-        an event nothing has touched is one the model agrees with.
+        The offsets change the calendar times (19:00 to 21:00) to the
+        shift times (19:15 to 21:30).
     """
     return EventRole(
         need_id=need_id,
@@ -59,16 +48,11 @@ def a_role(
 def an_event(**overrides: Any) -> Event:
     """ Return the event these tests are written against.
 
-        The day, the hours and the rule about what the collection
-        matched come from the factory beside every other test's
-        events; what is named here is what makes this file's event
-        its own -- a title that matched a keyword, and the category
-        and role the model these tests install asks for.
+        The title, category, and role match the data model in these
+        tests.
 
-        The calendar times are 19:00 to 21:00, so the default offsets
-        (+15, +30) reproduce shift times of 19:15 to 21:30.  A test
-        that changes the times can therefore say what an undo must
-        restore.
+        The default offsets (+15 and +30) change the calendar times
+        (19:00 to 21:00) to the shift times (19:15 to 21:30).
     """
     fields: dict = {
         'id': 'gcal-1',
@@ -89,12 +73,8 @@ def two_categories(
 ) -> Dict[str, Any]:
     """ Return a model with the collected category and one more.
 
-        A category change needs somewhere to change to, and every test
-        of one wants the same pair: the category the file's event was
-        collected under, and a second naming a different opportunity.
-        The second's timing is what a test varies, because a category
-        that times the event as the first one does cannot show that
-        the times were worked out again.
+        Has the event's category, and a second category with a different
+        opportunity.  Tests can change the second category's offsets.
     """
     return {
         'adult_game': a_category(need_ids=[a_need()]),
@@ -113,12 +93,10 @@ def two_categories(
 
 
 def a_row_under_another_category(**overrides: Any) -> Event:
-    """ Return a row somebody has put under a different opportunity.
+    """ Return an event whose category was changed.
 
-        Under 'junior_game', collected under 'adult_game', and timed
-        the way 'two_categories' times the second when it is asked for
-        no offsets: the row a category change produces, which is the
-        row an undo has to be able to put back.
+        Its collected category is 'adult_game', and its category is
+        'junior_game' with no offsets.
     """
     return an_event(
         category='junior_game',
@@ -134,12 +112,9 @@ def install_model(
     shift_model: Callable[..., None],
     categories: Optional[Dict[str, Any]] = None
 ) -> None:
-    """ Put the model an operation is answered against in place.
+    """ Set the data model.
 
-        Its one category is the one 'an_event' is collected under, and
-        its offsets reproduce that event's shift times, so an event
-        nothing has touched is one the model agrees with.  A test
-        wanting a second category names both.
+        Its category and offsets match 'an_event'.
     """
     shift_model(
         categories=categories

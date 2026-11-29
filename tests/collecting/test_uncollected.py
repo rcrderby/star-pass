@@ -1,11 +1,5 @@
 #!/usr/bin/env python3
-""" What a run's window held and the run did not collect.
-
-    Stored by the collection rather than worked out when somebody
-    asks: the figure is shown on every reading of the run, and a live
-    calendar read would cost a Google request per look and give the
-    run a second opinion about its own window.
-"""
+""" Tests for events that were not collected. """
 
 # pylint: disable=missing-function-docstring,missing-class-docstring
 
@@ -33,9 +27,7 @@ from star_pass._repository import (
 
 
 class TestWhatTheWindowHeldAndTheRunLeftOut:
-    # Stored by the collection rather than worked out when somebody
-    # asks, because the figure is shown on every reading of the run
-    # and a live read would cost a calendar request per look.
+    # The collection stores these events.
 
     def test_a_collected_event_is_not_among_them(
         self,
@@ -122,9 +114,8 @@ class TestWhatTheWindowHeldAndTheRunLeftOut:
         collecting: str,
         uncollected: UncollectedRepository
     ) -> None:
-        # This item was never going to become a shift, so refusing the
-        # run for the shape of its start would leave nothing to
-        # correct.
+        # An invalid start time must not stop the collection, because
+        # this event cannot create a shift.
         collect_run(
             items=[
                 an_item(),
@@ -148,8 +139,7 @@ class TestWhatTheWindowHeldAndTheRunLeftOut:
         collecting: str,
         uncollected: UncollectedRepository
     ) -> None:
-        # The calendar answers in whatever offset it likes, and the
-        # league reads a shift by its own clock.
+        # Use the league's time zone, and not the event's UTC offset.
         collect_run(
             items=[
                 an_item(
@@ -190,8 +180,7 @@ class TestWhatTheWindowHeldAndTheRunLeftOut:
         collecting: str,
         uncollected: UncollectedRepository
     ) -> None:
-        # It is written in the same transaction as the events, so a
-        # run with no revision has no answer about its window either.
+        # These are saved in the same transaction as the events.
         with pytest.raises(ValidationError):
             collect_run(
                 items=[
@@ -211,18 +200,15 @@ class TestWhatTheWindowHeldAndTheRunLeftOut:
 
 
 class TestAnEventNobodyLookedFor:
-    # The one reason no calendar item can carry.  It is the difference
-    # between what the configured query strings returned and what the
-    # window holds, so only a second read without a query string finds
-    # it -- and it is the only group a person may pull into a run.
+    # These events are returned only when there is no search term.  Only
+    # these can be added to a run.
 
     @pytest.fixture(name='searched_run')
     def fixture_searched_run(self, runs: RunRepository) -> str:
         """ Return a run on a calendar searched for terms.
 
-            'practices' is searched for two of them, neither the empty
-            string, so its window is read a third time and an event the
-            searches missed can be told from one they found.
+            'practices' has two search terms, so it is also read without
+            one.
         """
         return runs.create(
             calendar=REPEATING_CALENDAR,
@@ -237,12 +223,7 @@ class TestAnEventNobodyLookedFor:
         searched_run: str,
         uncollected: UncollectedRepository
     ) -> list:
-        """ Return what a run recorded of an event no search found.
-
-            One arrangement, because the two things worth asking about
-            it -- that it is there, and that it is complete enough to
-            be pulled in -- are two readings of one collection.
-        """
+        """ Return an event that the search terms did not return. """
         collect_run(
             items=[an_item()],
             run_id=searched_run,
@@ -290,9 +271,8 @@ class TestAnEventNobodyLookedFor:
         searched_run: str,
         uncollected: UncollectedRepository
     ) -> None:
-        # Nobody looked for it and it could not have been used anyway.
-        # The reason a reviewer can act on is the second one, because
-        # it is what says the event may not be pulled in.
+        # This event has two reasons.  The stored reason must prevent it
+        # from being added.
         collect_run(
             items=[an_item()],
             run_id=searched_run,
@@ -314,10 +294,8 @@ class TestAnEventNobodyLookedFor:
         events: EventRepository,
         uncollected: UncollectedRepository
     ) -> None:
-        # 'events' is configured with the empty query string, so its
-        # search is the whole window: an event only the query-less read
-        # answers with is one that search returned, and it is
-        # collected rather than reported as missed.
+        # 'events' has an empty search term, so the search returns every
+        # event.
         collect_run(
             items=[an_item()],
             unsearched=[

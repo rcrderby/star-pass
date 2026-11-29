@@ -1,18 +1,11 @@
 #!/usr/bin/env python3
-""" The contract shapes cost a client nothing but the shapes.
+""" Tests that the contract package does not import the API service.
 
-    The command line client calls the core in-process by default and
-    must not acquire a server as a dependency to do it.  It also
-    has to answer with exactly what the service answers, which means
-    using the service's shapes -- so those shapes cannot live in the
-    package that builds the service, because importing anything from
-    there runs its '__init__' and pulls in the web framework.
+    The command line client's local mode uses the contract package
+    without the API service.
 
-    The test below is what keeps that true.  It is import hygiene, so
-    it is checked by importing rather than by reading, and it runs in
-    a subprocess: this suite has already imported the service by the
-    time it gets here, and a check inside the process would pass on
-    somebody else's import.
+    These tests use a new process, because the test process has already
+    imported the API service.
 """
 
 # pylint: disable=missing-function-docstring,missing-class-docstring
@@ -21,7 +14,7 @@
 from _importing import imported_modules
 
 # Constants
-# What a client must not acquire by asking for the contract's shapes.
+# The modules that the contract package must not import.
 SERVER_MODULES = ('fastapi', 'starlette', 'uvicorn')
 
 
@@ -32,8 +25,7 @@ class TestWhatTheContractDragsIn:
         assert not set(loaded) & set(SERVER_MODULES)
 
     def test_the_shapes_are_usable_on_their_own(self) -> None:
-        # A negative test alone would pass on a name that no longer
-        # imports because it no longer exists.
+        # Check that the package's name is correct.
         loaded = imported_modules(
             statement=(
                 'from star_pass_contract import to_run_view, RunView\n'
@@ -45,9 +37,7 @@ class TestWhatTheContractDragsIn:
         assert 'pydantic' in loaded
 
     def test_the_service_package_does_import_it(self) -> None:
-        # The comparison that gives the first test its meaning: the
-        # framework is absent from the contract because the contract
-        # does not need it, not because nothing here imports it.
+        # Check that the API service does import these modules.
         loaded = imported_modules(statement='import star_pass_api')
 
         assert 'fastapi' in loaded

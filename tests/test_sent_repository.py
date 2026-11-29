@@ -180,10 +180,8 @@ class TestWhatTheRecordRefuses:
         shift_identity: ShiftIdentity,
         monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        # What makes a shift the same one is the run and the four
-        # columns it is identified by, and nothing else.  A record
-        # that also keyed on the time would refuse a retry made in
-        # the same second and accept the same shift a minute later.
+        # The run and these four values identify a shift.  The time does
+        # not.
         record_one(sent=sent, run_id=run_id, identity=shift_identity)
         monkeypatch.setattr(
             _sent,
@@ -213,9 +211,8 @@ class TestWhatTheRecordRefuses:
         run_id: str,
         shift_identity: ShiftIdentity
     ) -> None:
-        # The record duplicate safety rests on is never purged,
-        # so the reference does not cascade and the deletion fails
-        # instead of taking the record with it.
+        # Sent shifts prevent duplicates, so a run with sent shifts
+        # cannot be deleted.
         record_one(sent=sent, run_id=run_id, identity=shift_identity)
 
         with pytest.raises(ValidationError):
@@ -240,9 +237,8 @@ class TestTheRecordAndTheIdentityAgree:
         run_id: str,
         make_event: Callable[..., Event]
     ) -> None:
-        # The two have to be the same four values.  Derived one way
-        # and stored another, a retry would ask a question the record
-        # could not answer.
+        # These values must match, or a retry would not find the sent
+        # shift.
         event: Event = make_event()
         role: EventRole = event.roles[0]
         identity = _derived.shift_identity(event=event, role=role)

@@ -1,11 +1,9 @@
 """ Tests for the CLI's terminal renderer.
 
-    The core reports events and never formats them, so the text an
-    operator sees is produced here.  These tests pin that text.
+    The reporter formats the core's events.  These tests check its text.
 
-    'app/__main__.py' is normally executed as a script, so it is loaded
-    by file path.  The renderer writes to the real stdout, which is what
-    capsys captures.
+    Loads the script from its path.  The reporter writes to standard
+    output, so use 'capsys'.
 """
 # pylint: disable=missing-function-docstring,missing-class-docstring
 # pylint: disable=redefined-outer-name
@@ -67,9 +65,8 @@ class TestSteps:
     def test_the_first_step_is_preceded_by_a_blank_line(
         self, reporter_class, capsys
     ):
-        # The blank line separates the run from the command that started
-        # it.  The core cannot add it, because it does not know which
-        # step is first.
+        # The reporter adds this blank line, because the core does not
+        # know which step is first.
         reporter = reporter_class()
         reporter.step_started(step=STEP_STORE_EVENTS)
         reporter.step_finished()
@@ -91,8 +88,8 @@ class TestSteps:
         )
 
     def test_a_failed_step_closes_its_line(self, reporter_class, capsys):
-        # The reason is not printed: it reaches the caller as an
-        # exception and is already logged.
+        # Do not print the reason.  It is logged and included in the
+        # exception.
         reporter = reporter_class()
         reporter.step_started(step=STEP_READ_CALENDAR)
         reporter.step_failed()
@@ -104,8 +101,7 @@ class TestSteps:
     def test_a_step_names_what_it_is_working_on(
         self, reporter_class, capsys
     ):
-        # The send reads each opportunity before writing to it, and
-        # which one is the whole content of the line.
+        # Show which opportunity this step reads.
         reporter = reporter_class()
         reporter.step_started(
             step=STEP_READ_OPPORTUNITY,
@@ -118,8 +114,7 @@ class TestSteps:
     def test_a_step_nobody_worded_names_itself(
         self, reporter_class, capsys
     ):
-        # Rather than vanishing, which is what a lookup returning an
-        # empty string would do.
+        # An unknown step must still be shown.
         reporter = reporter_class()
         reporter.step_started(step='invented_later')
         reporter.step_finished()
@@ -131,9 +126,8 @@ class TestCollectionEvents:
     def test_the_calendar_read_is_a_step_like_the_others(
         self, reporter_class, capsys
     ):
-        # A step rather than an announcement: it is one of two upstream
-        # reads a collection makes, and an operator whose collection
-        # stopped needs to see which of them stopped it.
+        # A collection reads from two services, so show a step for each
+        # one.
         reporter = reporter_class()
         reporter.step_started(step=STEP_READ_CALENDAR)
         reporter.step_finished()
@@ -145,8 +139,7 @@ class TestCollectionEvents:
     def test_a_step_after_the_read_gets_no_second_blank_line(
         self, reporter_class, capsys
     ):
-        # The read is the first thing a collection run prints, so it
-        # takes the leading blank line and the next step must not.
+        # Only the first step has a blank line before it.
         reporter = reporter_class()
         reporter.step_started(step=STEP_READ_CALENDAR)
         reporter.step_finished()
@@ -220,9 +213,7 @@ class TestSendReport:
     def test_an_opportunity_that_needed_nothing_says_why(
         self, reporter_class, capsys
     ):
-        # Reported like any other, because the send finished with it.
-        # A line saying it created nothing, with no reason beside it,
-        # would read as a failure.
+        # The text must explain why there are no new shifts.
         reporter = reporter_class(verbosity='basic')
         reporter.opportunity_sent(
             batch=batch(shifts=[], skipped=2, payload={'shifts': []})
@@ -245,8 +236,7 @@ class TestSendReport:
     def test_the_send_says_how_much_of_it_there_is(
         self, reporter_class, capsys
     ):
-        # The count a reader watches the send against. Nowhere else to
-        # get it: the run does not know what a send would touch.
+        # Show the total number of opportunities.
         reporter = reporter_class()
         reporter.sending_started(opportunities=3)
 
@@ -267,8 +257,7 @@ class TestSendReport:
     def test_an_unknown_verbosity_shows_the_least(
         self, reporter_class, capsys
     ):
-        # A bad value shows less rather than failing a run that is
-        # otherwise fine.
+        # An invalid value must not stop the run, so use 'basic'.
         reporter = reporter_class(verbosity='chatty')
         reporter.opportunity_sent(batch=batch())
 

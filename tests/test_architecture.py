@@ -1,16 +1,9 @@
 #!/usr/bin/env python3
-""" The committed diagrams draw the deployment that is here.
+""" Tests for the architecture diagrams.
 
-    A committed generated file is only worth having while something
-    checks it, and a diagram has a second way to go wrong that a
-    contract does not: it can match its generator perfectly and still
-    describe a deployment nobody runs any more.  So there are two
-    kinds of check below.  The first is drift, the same check
-    'tests/test_api_spec.py' makes of the specification.  The second
-    holds what the pictures claim against the files that decide it -
-    the networks against 'compose.yaml', the addresses against the
-    contract - because those are the two things most likely to be
-    renamed by work that never opens this directory.
+    These tests check that the committed diagrams are current.  They
+    also check that the networks match 'compose.yaml' and that the paths
+    match the API specification.
 """
 
 # pylint: disable=missing-function-docstring,missing-class-docstring
@@ -36,11 +29,8 @@ DRAWING_MODULE = SCRIPTS / '_drawing.py'
 COMPOSE_FILE = REPOSITORY_ROOT / 'compose.yaml'
 CONTRACT_FILE = REPOSITORY_ROOT / 'docs' / 'api' / 'openapi.json'
 
-# What an address looks like in a box, and what a path parameter is
-# called once its name is set aside.  The pictures write '{id}', which
-# is what every other document here writes, and the contract writes the
-# parameter's own name; comparing the shapes rather than the text is
-# what lets both be right.
+# Matches a path in a diagram.  The diagrams use '{id}' for every path
+# parameter, so compare the paths without the parameters' names.
 ADDRESS = re.compile(r'/v1/[\w\-{}/]+')
 PARAMETER = re.compile(r'{[^}]*}')
 
@@ -54,8 +44,7 @@ def _shapes(addresses: Set[str]) -> Set[str]:
 
         Returns:
             shapes (Set[str]):
-                The same addresses, with every parameter reduced to
-                the fact that there is one.
+                The paths, without the parameters' names.
     """
 
     return {
@@ -67,33 +56,29 @@ def _shapes(addresses: Set[str]) -> Set[str]:
 DRAWING = loaded_script('_drawing', DRAWING_MODULE)
 ARCHITECTURE = loaded_script('generate_architecture', GENERATOR)
 
-# Thirty characters, which the generator estimates at 226 across when
-# it is a heading and 191 when it is a line beneath one.  The two
-# widths below leave room for one and not the other, once the padding
-# on each side is taken off: 244 leaves 220, and 264 leaves 240.
+# This text is 226 wide as a heading and 191 wide on other lines.
+# Without padding, a width of 244 leaves 220, and 264 leaves 240.
 #
-# Both are close to 226 on purpose, and NARROW is close on the side
-# that also depends on the padding being taken off twice: 244 leaves
-# 232 when it is taken off once, which is room enough, so a mutation
-# that halves the padding is caught by this number and by no other.
+# Keep both widths close to 226.  If the padding were removed only once,
+# 244 would leave 232, and the text would fit.
 LABEL = 'a label thirty characters wide'
 NARROW = 244
 WIDE = 264
 
 
 def _one_box(width: int, lines=None):
-    """ Build a diagram holding a single box of a stated width.
+    """ Create a diagram with one box.
 
         Args:
             width (int):
                 How wide to draw the box.
 
             lines (Optional[Tuple[str, ...]]):
-                What it says.  LABEL alone by default.
+                The box's text.  Defaults to LABEL.
 
         Returns:
             diagram (Diagram):
-                A diagram with nothing in it but that box.
+                A diagram with one box.
     """
 
     return DRAWING.Diagram(
@@ -138,8 +123,7 @@ def _two_boxes(start: str = 'here:right'):
 
         Args:
             start (str):
-                Where the arrow starts, which each check above names
-                to say what it is testing.
+                The start of the arrow.
 
         Returns:
             diagram (Diagram):
@@ -177,9 +161,8 @@ class TestTheCommittedCopies:
         assert committed(diagram.name) == drawn, DRIFT_MESSAGE
 
     def test_every_diagram_is_committed(self) -> None:
-        # The drift check above runs once per diagram the generator
-        # knows, so a diagram whose file was never committed would be
-        # caught -- but a file nobody generates any more would not.
+        # Check for files that have no diagram.  Another test
+        # checks that each diagram has a file.
         written = {
             path.stem
             for path in ARCHITECTURE.OUTPUT_DIRECTORY.glob('*.svg')
@@ -191,9 +174,8 @@ class TestTheCommittedCopies:
 class TestWritingTheFiles:
     """ The drift check above compares drawings, not files.
 
-        Everything else here goes through 'render', so the command's
-        own step - writing one file per diagram, where they belong -
-        is checked here or nowhere.
+        Other tests use 'render', so test the command that writes the
+        files.
     """
 
     def test_one_file_is_written_for_each_diagram(self, tmp_path) -> None:
@@ -215,12 +197,10 @@ class TestWritingTheFiles:
 
 
 class TestWhatAnArrowMayName:
-    """ The committed diagrams are checked by being drawn.
+    """ Test the errors for invalid arrows.
 
-        An arrow naming a box that is not there, or a side a box does
-        not have, is refused while drawing - so the drift check above
-        is what holds the real diagrams to it, and what is left to
-        test here is the refusal itself.
+        An arrow must start and end at a box that exists, and at one of
+        its sides.  Other tests check the real diagrams.
     """
 
     def test_an_arrow_naming_a_box_that_is_absent_is_refused(
@@ -236,28 +216,22 @@ class TestWhatAnArrowMayName:
             DRAWING.render(diagram=_two_boxes(start='here:middle'))
 
     def test_an_arrow_naming_both_properly_is_drawn(self) -> None:
-        # Both refusals are only worth having while the arrow they
-        # are named against is otherwise drawn.
+        # Check that a valid arrow is drawn.
         assert '<line' in DRAWING.render(diagram=_two_boxes())
 
     @pytest.mark.parametrize('diagram', DIAGRAMS, ids=lambda d: d.name)
     def test_no_two_boxes_share_a_name(self, diagram) -> None:
-        # An arrow finds its box by name, so a repeated name would
-        # silently point every arrow at whichever came last.
+        # Arrows use a box's name, so each name must be unique.
         names = [box.name for box in diagram.boxes]
 
         assert len(names) == len(set(names))
 
 
 class TestALabelThatDoesNotFit:
-    """ Each case below sits close to the boundary on purpose.
+    """ Tests for labels that are too wide.
 
-        A label ten times too wide is refused by any guard at all,
-        including a broken one, so it says nothing about where the
-        line is.  LABEL is thirty characters, which the generator
-        estimates at 226 across as a heading and 191 as a line
-        beneath one; the two widths below are chosen to fall between
-        those numbers and above them.
+        Use widths that are close to the limit.  LABEL is 226 wide as a
+        heading and 191 wide on other lines.
     """
 
     def test_a_heading_wider_than_its_box_is_refused(self) -> None:
@@ -265,14 +239,11 @@ class TestALabelThatDoesNotFit:
             DRAWING.render(diagram=_one_box(width=NARROW))
 
     def test_the_same_heading_fits_a_wider_box(self) -> None:
-        # The refusal is only worth having while the same label in a
-        # box a little wider is drawn rather than refused.
+        # Check that the text is drawn in a wider box.
         assert LABEL in DRAWING.render(diagram=_one_box(width=WIDE))
 
     def test_a_line_below_the_heading_is_measured_smaller(self) -> None:
-        # The same label that does not fit NARROW as a heading does
-        # fit it beneath one, because only the first line is drawn at
-        # the heading size.
+        # Only the first line uses the heading size.
         drawn = DRAWING.render(
             diagram=_one_box(width=NARROW, lines=('short', LABEL))
         )
@@ -282,8 +253,6 @@ class TestALabelThatDoesNotFit:
 
 class TestWhatThePicturesClaim:
     def test_the_networks_drawn_are_the_networks_deployed(self) -> None:
-        # A renamed network in 'compose.yaml' is a picture that has
-        # quietly stopped being true, and nothing else would notice.
         compose = yaml.safe_load(
             COMPOSE_FILE.read_text(encoding='utf-8')
         )

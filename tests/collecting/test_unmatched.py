@@ -1,18 +1,10 @@
 #!/usr/bin/env python3
-""" The titles a collection found the data model had no match for.
+""" Tests for unmatched titles in a collection.
 
-    A collection is where the fact is discovered, so a collection is
-    what writes it down: an event no category matched is stored under
-    the fallback, whose need IDs are empty, and that is an event with
-    no roles.  It stops the run being sent, which gets that run seen
-    to; the log is what survives it, for the next edit of the model.
+    An event with an unmatched title has no roles.  The log of unmatched
+    titles is separate from the run.
 
-    What these pin above all is the count, because the count is what
-    the log is read for.  A title is one sighting per run however many
-    events carry it and however often the window is collected again --
-    recollecting is how a corrected model is picked up, so a count
-    that grew with every recollection would report an operator's own
-    fixing as the title coming back.
+    A run records each title once, even when it is collected again.
 """
 
 # pylint: disable=missing-function-docstring,missing-class-docstring
@@ -34,8 +26,7 @@ from star_pass._repository import RunRepository, UnmatchedTitleRepository
 UNMATCHED_TITLE = 'Quilting Circle Meetup'
 OTHER_UNMATCHED_TITLE = 'Board Game Night'
 
-# One the arranged model does match, so a collection storing it has
-# roles to store with it.
+# A title that matches the data model.
 MATCHED_TITLE = 'Wheels of Justice vs Rose City'
 
 
@@ -67,8 +58,7 @@ class TestWhatACollectionWritesDown:
         collect_run: Callable[..., Any],
         recorded: Callable[[], Any]
     ) -> None:
-        # A title is only unmatched with respect to a model, and each
-        # calendar has its own.
+        # Each calendar has its own categories.
         collect_run(items=[an_item(summary=UNMATCHED_TITLE)])
 
         assert recorded()[0].calendar == CALENDAR
@@ -78,9 +68,7 @@ class TestWhatACollectionWritesDown:
         collect_run: Callable[..., Any],
         connection: Any
     ) -> None:
-        # Read from the row rather than from what is published: the
-        # entry a caller sees counts sightings, and this is about what
-        # is stored against each one.
+        # Read the row, because an entry does not include these values.
         collect_run(items=[an_item(summary=UNMATCHED_TITLE)])
 
         stored = query(
@@ -96,7 +84,6 @@ class TestWhatACollectionWritesDown:
         collecting: str,
         connection: Any
     ) -> None:
-        # Which is what holds a run to one sighting of a title.
         collect_run(items=[an_item(summary=UNMATCHED_TITLE)])
 
         stored = query(
@@ -155,10 +142,6 @@ class TestWhatTheCountMeasures:
         collect_run: Callable[..., Any],
         recorded: Callable[[], Any]
     ) -> None:
-        # The one this rule exists for. Recollecting is how a
-        # corrected model is picked up, so a count that grew with each
-        # one would report the operator's own fixing as the title
-        # coming back.
         collect_run(items=[an_item(summary=UNMATCHED_TITLE)])
 
         collect_run(items=[an_item(summary=UNMATCHED_TITLE)])
@@ -171,8 +154,6 @@ class TestWhatTheCountMeasures:
         recorded: Callable[[], Any],
         runs: RunRepository
     ) -> None:
-        # Which is the question the count answers: a title that turns
-        # up month after month is a category the model is missing.
         collect_run(items=[an_item(summary=UNMATCHED_TITLE)])
         later = runs.create(
             calendar=CALENDAR,
@@ -192,8 +173,6 @@ class TestWhatTheCountMeasures:
         collect_run: Callable[..., Any],
         recorded: Callable[[], Any]
     ) -> None:
-        # The log outlives what a run holds: an alias added for it is
-        # the thing that made it stop appearing.
         collect_run(items=[an_item(summary=UNMATCHED_TITLE)])
 
         collect_run(items=[an_item(summary=MATCHED_TITLE)])

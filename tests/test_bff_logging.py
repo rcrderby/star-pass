@@ -1,15 +1,9 @@
 #!/usr/bin/env python3
-""" What the front end writes down, and in what shape.
+""" Tests for the frontend service's log.
 
-    Two claims.  The first is that this service records what it
-    refused: it enforces a session, a token, an origin and a body
-    size, and an access log's status code cannot say which of them
-    answered.  The reference in the line is the one in the document,
-    so a person quoting a refusal can be answered.
+    Each refusal's log entry must include its reason and its reference.
 
-    The second is that the line is JSON, because the API's are, and a
-    deployment reading 'docker compose logs' should not have to read
-    two formats.
+    Log entries are in JSON, like those of the API service.
 """
 
 # pylint: disable=missing-function-docstring,missing-class-docstring
@@ -55,8 +49,6 @@ class TestWhatARefusalRecords:
         self,
         caplog: pytest.LogCaptureFixture
     ) -> None:
-        # What the caller is told to quote has to be findable in the
-        # log, or quoting it buys nothing.
         client, _api = opened()
 
         with caplog.at_level(logging.WARNING, logger='star_pass_bff'):
@@ -79,8 +71,8 @@ class TestWhatARefusalRecords:
         self,
         caplog: pytest.LogCaptureFixture
     ) -> None:
-        # The point of the line: three refusals share a status code
-        # and only the detail says which check answered.
+        # Several refusals have the same status code, so the reason is
+        # required.
         client, _api = opened()
         client.get('/')
 
@@ -143,8 +135,6 @@ class TestTheLevelADeploymentAsksFor:
         assert resolve_level('  debug ') == logging.DEBUG
 
     def test_a_name_that_is_not_a_level_is_refused(self) -> None:
-        # Silently logging at INFO is how a typo goes unnoticed for a
-        # month, which is the interval this tool runs on.
         with pytest.raises(ConfigurationError) as error:
             resolve_level('INF')
 
@@ -152,8 +142,7 @@ class TestTheLevelADeploymentAsksFor:
         assert 'INF' in str(error.value)
 
     def test_an_attribute_of_the_logging_module_is_not_one(self) -> None:
-        # 'logging.BASIC_FORMAT' is a string in capitals, and a lookup
-        # on the module rather than on a mapping would return it.
+        # 'logging.BASIC_FORMAT' is not a log level.
         with pytest.raises(ConfigurationError):
             resolve_level('BASIC_FORMAT')
 
@@ -161,11 +150,7 @@ class TestTheLevelADeploymentAsksFor:
 class TestTheCopyOfTheCoresFormatter:
     """ The front end cannot import the core, so it repeats it.
 
-        Two copies that can drift will, which is why the policy in
-        '_headers' is held to the Caddyfile's.  This is the same claim
-        for the same reason: a deployment reads both containers'
-        output together, and a field renamed on one side would be a
-        field missing from half the log.
+        This code repeats the core's, so check that both formats match.
     """
 
     def test_both_write_the_same_fields(self) -> None:
@@ -184,8 +169,6 @@ class TestTheCopyOfTheCoresFormatter:
         ).keys()
 
     def test_both_name_the_same_levels(self) -> None:
-        # A level one service answers to and the other does not would
-        # be a deployment set to DEBUG hearing half of it.
         assert LEVELS == core_logging.LEVELS
 
     def test_both_adopt_the_same_server_loggers(self) -> None:

@@ -1,22 +1,13 @@
 #!/usr/bin/env python3
-""" What the page loads, and whether it is there.
+""" Tests that the web UI's files exist.
 
-    There is no build step: the modules and stylesheets under 'web/'
-    are what is committed and what a browser is given, so nothing
-    resolves an import or a stylesheet path before a person opens the
-    page.  A file named and not present is a screen with no styles at
-    all, or a module that never runs -- which has happened once
-    already, and which no linter catches because each file is valid on
-    its own.
+    There is no build step, so a missing module or stylesheet is not
+    found until the page is opened.  Linters check each file separately,
+    so they do not find it.
 
-    A Python test for files the browser reads, for the same reason
-    'test_web_phrases.py' is one: there is no JavaScript test runner
-    here, and adding one to check that a path exists would be a
-    toolchain for a question a directory listing answers.
+    There are no JavaScript tests, so this is a Python test.
 
-    It checks paths and never contents.  What a stylesheet says and
-    what a module does are looked at in a browser, which is where they
-    can be seen.
+    It checks only the paths, and not the files' contents.
 """
 
 # pylint: disable=missing-function-docstring,missing-class-docstring
@@ -30,9 +21,7 @@ from typing import List, Tuple
 WEB_ROOT = Path(__file__).parent.parent / 'web'
 PAGE = WEB_ROOT / 'index.html'
 
-# What the page names in an attribute, and what a module names in an
-# import.  Both are read as text: the alternative is a parser for each
-# language, to answer a question about a string.
+# Finds paths in the page's attributes and in the modules' imports.
 REFERENCE = r'(?:href|src)="(/[^"]+)"'
 IMPORT = r'from\s+\'(\.[^\']+)\''
 
@@ -63,35 +52,30 @@ class TestWhatThePageNames:
         assert PAGE.is_file()
 
     def test_every_file_the_page_names_exists(self) -> None:
-        # A stylesheet named and absent is every screen unstyled, and
-        # the browser says so nowhere a linter can hear it.
         for path in stated():
             assert (WEB_ROOT / path.lstrip('/')).is_file(), path
 
     def test_the_page_names_something_to_load(self) -> None:
-        # Guards the check above from passing on an empty list, which
-        # is what a changed attribute spelling would leave it.
+        # Check that this is not empty.  Otherwise, the test above would
+        # always pass.
         assert len(stated()) > 1
 
 
 class TestWhatTheModulesImport:
     def test_every_import_resolves_to_a_module(self) -> None:
-        # No build step and no bundler, so an import is a URL the
-        # browser fetches: a wrong one is a screen that never draws.
+        # The browser uses each import as a URL.
         for module, target in imports():
             assert (module.parent / target).resolve().is_file(), (
                 f'{module.name} imports {target}'
             )
 
     def test_the_modules_import_each_other(self) -> None:
-        # The same guard: a pattern matching nothing would let the
-        # check above pass over an empty list.
+        # Check that this is not empty.  Otherwise, the test above would
+        # always pass.
         assert len(imports()) > 1
 
     def test_every_module_is_reachable_from_the_page(self) -> None:
-        # A module nothing imports is one the browser never fetches.
-        # It would sit in the directory being linted and copied into
-        # the image, looking like part of the interface.
+        # Find modules that are never imported.
         entry = {
             WEB_ROOT / path.lstrip('/')
             for path in stated()

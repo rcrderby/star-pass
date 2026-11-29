@@ -1,8 +1,6 @@
 """ Tests for star_pass._defaults.
 
-    The module reads every setting from the environment at import time,
-    so the order of its statements is part of its behavior: a value read
-    before the .env load ignores the file with no error to say so.
+    The module must load the .env file before it reads any settings.
 """
 # pylint: disable=missing-function-docstring,missing-class-docstring
 # pylint: disable=redefined-outer-name
@@ -14,11 +12,8 @@ from pathlib import Path
 from re import findall
 
 # Imports - Third-Party
-# The real implementation, imported from where it is defined.  The
-# suite stubs the 'dotenv.load_dotenv' name (see conftest) so no test
-# reads a contributor's .env; the tests below restore the real function
-# and point it at a temporary file, because the load is what they are
-# about.
+# The real function, which 'conftest' replaces.  These tests use it with
+# a temporary file.
 from dotenv.main import load_dotenv as real_load_dotenv
 import dotenv
 import pytest
@@ -27,9 +22,8 @@ import pytest
 from star_pass import _defaults
 from star_pass._exceptions import ConfigurationError
 
-# Where a numeric setting is read.  The front end is deliberately not
-# here: it cannot import the core, so its own two settings are a
-# separate change with a separate argument.
+# The modules with numeric settings.  The frontend service is not
+# included, because it cannot import the core.
 REPOSITORY_ROOT = Path(__file__).parent.parent
 DEFAULTS_MODULES = (
     REPOSITORY_ROOT / 'app' / 'star_pass' / '_defaults.py',
@@ -39,9 +33,8 @@ DEFAULTS_MODULES = (
 
 @pytest.fixture
 def env_file(tmp_path, monkeypatch):
-    # Run star_pass._defaults against a temporary .env.  ENV_FILE_PATH
-    # is relative to the working directory, so changing directory is
-    # what selects the file.
+    # Change to the temporary directory, because ENV_FILE_PATH is a
+    # relative path.
     monkeypatch.setattr(dotenv, 'load_dotenv', real_load_dotenv)
     monkeypatch.chdir(tmp_path)
 
@@ -51,24 +44,19 @@ def env_file(tmp_path, monkeypatch):
 
     yield write
 
-    # Restore the module for every later test, with the stub back in
-    # place so the reload cannot read a real .env.
+    # Restore the replacement function before reloading the module, so
+    # that it does not read a real .env file.
     monkeypatch.undo()
     importlib.reload(_defaults)
 
 
 class TestEnvFileIsLoadedFirst:
-    # Settings are read at import time, so the .env load has to happen
-    # before the first read.  A setting read above it takes its default
-    # and the file is silently ignored.
+    # The .env file must be loaded before the first setting is read.
 
     def test_local_timezone_comes_from_the_env_file(
         self, env_file, monkeypatch
     ):
-        # LOCAL_TIMEZONE decides which calendar day a summary covers and
-        # how the search window is read, so a deployment that sets it in
-        # .env and silently gets the default would collect the wrong
-        # days.
+        # The wrong time zone would collect events for the wrong days.
         monkeypatch.delenv('LOCAL_TIMEZONE', raising=False)
 
         reloaded = env_file('LOCAL_TIMEZONE=America/New_York\n')
@@ -78,8 +66,7 @@ class TestEnvFileIsLoadedFirst:
     def test_the_process_environment_wins_over_the_file(
         self, env_file, monkeypatch
     ):
-        # The file supplies a value; it does not override one already
-        # set, which is what makes container and CI configuration work.
+        # Environment variables must override the file.
         monkeypatch.setenv('LOCAL_TIMEZONE', 'America/Denver')
 
         reloaded = env_file('LOCAL_TIMEZONE=America/New_York\n')
@@ -96,9 +83,7 @@ class TestEnvFileIsLoadedFirst:
         assert reloaded.LOCAL_TIMEZONE == 'America/Los_Angeles'
 
     def test_no_setting_is_read_before_the_load(self):
-        # A guard against reintroducing the ordering fault in a setting
-        # other than LOCAL_TIMEZONE: every 'getenv' call in the module
-        # has to appear after the 'load_dotenv' call.
+        # Every 'getenv' call must be after 'load_dotenv'.
         source = (
             _defaults.CURRENT_FILE_PATH / '_defaults.py'
         ).read_text(encoding='utf-8')
@@ -138,8 +123,7 @@ class TestANumberThatIsNotOne:
     def test_the_refusal_names_the_variable_and_the_value(
         self, monkeypatch
     ):
-        # The whole point.  Left to 'int', the message names neither,
-        # and arrives as a traceback through the import machinery.
+        # The error must include the setting's name and value.
         monkeypatch.setenv('HTTP_TIMEOUT', '1O')
 
         with pytest.raises(ConfigurationError) as error:
@@ -149,8 +133,7 @@ class TestANumberThatIsNotOne:
         assert '1O' in str(error.value)
 
     def test_a_default_that_is_not_a_number_is_refused_too(self):
-        # A default goes through the same conversion a supplied value
-        # does, so a typo in this file is caught by the same check.
+        # Default values must also be valid.
         with pytest.raises(ConfigurationError):
             _defaults.int_env('STAR_PASS_UNSET_ON_PURPOSE', 'zero')
 
@@ -177,9 +160,8 @@ class TestEveryNumericSettingGoesThroughThem:
         'module', DEFAULTS_MODULES, ids=lambda path: path.parent.name
     )
     def test_nothing_converts_a_setting_by_hand(self, module):
-        # A setting added later with a bare 'int(getenv(...))' is one
-        # whose typo is a bare traceback again, and nothing else in
-        # the suite would notice.
+        # Do not use 'int(getenv(...))', because its errors do not
+        # include the setting's name.
         source = module.read_text(encoding='utf-8')
 
         by_hand = findall(
@@ -193,7 +175,7 @@ class TestAListSetting:
     def test_a_variable_set_to_nothing_names_no_values(
         self, monkeypatch
     ):
-        # What an unset GitHub repository variable produces.
+        # An unset GitHub variable has an empty value.
         monkeypatch.setenv('STAR_PASS_A_LIST', '')
 
         assert _defaults._get_env_list('STAR_PASS_A_LIST', ['x']) == []
@@ -217,25 +199,16 @@ class TestTheCalendarsCarryNoDefault:
         tmp_path: Path,
         monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        # The whole point of removing them: a default here is one
-        # organization's calendar, and a deployment that left the
-        # variable unset would collect somebody else's events without
-        # saying so.
+        # These have no default values, which could be another
+        # organization's calendars.
         #
-        # Read with the variables gone, which is the only arrangement
-        # that can show the difference.  This suite sets both, so
-        # comparing the module's value with the environment passes
-        # whether or not 'getenv' was handed something to fall back
-        # to -- the module has to be read again with nothing there.
+        # Reload the module without these variables, to check that there
+        # are no default values.
         monkeypatch.delenv('GCAL_EVENTS_CAL_ID', raising=False)
         monkeypatch.delenv('GCAL_PRACTICES_CAL_ID', raising=False)
 
-        # Reloading re-runs the module's own 'load_dotenv', and
-        # 'ENV_FILE_PATH' is relative to the working directory.  The
-        # suite's stub keeps that from reaching a file, and this does
-        # not rely on it: the 'env_file' fixture above chdirs for the
-        # same reason, and a reload that found a real '.env' would put
-        # the variables back and fail only on a machine that has one.
+        # Reloading the module loads the .env file again, so use a
+        # temporary directory that does not have one.
         monkeypatch.chdir(tmp_path)
 
         try:
@@ -244,6 +217,6 @@ class TestTheCalendarsCarryNoDefault:
             assert without.GCAL_EVENTS_CAL_ID is None
             assert without.GCAL_PRACTICES_CAL_ID is None
         finally:
-            # Put the module back the way every other test found it.
+            # Restore the module for the other tests.
             monkeypatch.undo()
             importlib.reload(_defaults)

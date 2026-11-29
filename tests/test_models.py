@@ -1,8 +1,7 @@
 """ Tests for star_pass._models.
 
-    The data models are read on first use rather than at import, so a
-    bad one is an ordinary ConfigurationError raised by the call that
-    needed it, not a print and an exit from an import.
+    Each data model is read when it is first used.  An invalid model
+    raises ConfigurationError.
 """
 # pylint: disable=missing-function-docstring,missing-class-docstring
 # pylint: disable=protected-access,redefined-outer-name
@@ -19,16 +18,10 @@ from star_pass._exceptions import ConfigurationError
 
 
 class TestDataModelsAreReadOnFirstUse:
-    # Reading a file at import cannot report a failure usefully: it
-    # happens before logging is configured and before a caller exists to
-    # catch it.  Read on demand, a bad model is an ordinary
-    # ConfigurationError.
 
     @pytest.fixture(autouse=True)
     def _clear_caches(self):
-        # Each accessor caches its read, so a test that swaps the file
-        # has to start from an unread state, and must not leave its
-        # result behind for the next one.
+        # Clear the saved model before and after each test.
         _models.get_shifts_info.cache_clear()
         _models._get_role_label_model.cache_clear()
         yield
@@ -39,8 +32,6 @@ class TestDataModelsAreReadOnFirstUse:
         assert 'calendar' in _models.get_shifts_info()
 
     def test_the_model_is_read_once(self, monkeypatch):
-        # Cached, so a run that matches many titles does not re-read the
-        # file for each one.
         reads = []
         monkeypatch.setattr(
             _models,
@@ -83,8 +74,7 @@ class TestDataModelsAreReadOnFirstUse:
     def test_the_role_label_model_is_optional(
         self, monkeypatch, tmp_path
     ):
-        # Without it a summary keeps the full role text, which is
-        # correct, only long.
+        # Without this file, the summary uses the full role text.
         monkeypatch.setattr(
             _defaults, 'SLACK_ROLE_LABELS_FILE', tmp_path / 'absent.yml'
         )

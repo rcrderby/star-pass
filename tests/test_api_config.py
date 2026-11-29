@@ -1,11 +1,7 @@
 #!/usr/bin/env python3
-""" What the service says it was configured with.
+""" Tests for the API's configuration response.
 
-    The endpoint reads settings rather than records, so what is worth
-    pinning is that each value reaches a caller from the setting it
-    belongs to -- a document assembled from constants would answer
-    every deployment with the same thing and nothing would say so.
-    Each test below therefore changes one setting and reads it back.
+    Each test changes a setting, and checks that the response changes.
 """
 
 # pylint: disable=missing-function-docstring,missing-class-docstring
@@ -24,8 +20,7 @@ from star_pass_api import _defaults
 # Constants
 CONFIG_PATH = f'{_defaults.API_VERSION_PREFIX}/config'
 
-# Where the settings are read.  One module reads them for both halves,
-# so a test changing what a deployment configured changes them there.
+# The module that reads the settings for the API and the local client.
 SETTINGS = 'star_pass_contract._views'
 
 
@@ -87,8 +82,7 @@ class TestWhatTheServiceReports:
         self,
         configured: Callable[..., Dict[str, Any]]
     ) -> None:
-        # A tuple in the settings and a list on the wire, because JSON
-        # has one of the two.
+        # JSON does not have tuples, so this is a list.
         assert configured(
             GCAL_PREFIX_FILTERS=('derby daze', 'summer camp')
         )['excludedTitleTerms'] == ['derby daze', 'summer camp']
@@ -117,11 +111,7 @@ class TestWhatTheServiceReports:
         self,
         configured: Callable[..., Dict[str, Any]]
     ) -> None:
-        # Read by whoever shows the note, so that the answer is the
-        # calendar's configuration rather than a client testing the
-        # calendar's name.  A calendar configured without the
-        # setting carries no notes, which is what the test above
-        # asserts from the other side.
+        # The response uses the calendar's setting, and not its name.
         assert configured(
             GCAL_CALENDARS={
                 'events': {
@@ -136,11 +126,7 @@ class TestWhatTheServiceReports:
         self,
         configured: Callable[..., Dict[str, Any]]
     ) -> None:
-        # What a reviewer may put an event under. Without it the
-        # review screen's opportunity chooser can only offer the
-        # categories already on the run's events, which is exactly not
-        # the case it exists for: an event that matched nothing needs
-        # one no other event used.
+        # An unmatched event may need a category that is not in the run.
         published = configured()['calendars']
         offered = {
             calendar['key']: [
@@ -158,8 +144,6 @@ class TestWhatTheServiceReports:
         self,
         configured: Callable[..., Dict[str, Any]]
     ) -> None:
-        # More than one is ordinary: an event serving skating and
-        # non-skating officials creates two shifts.
         published = {
             category['key']: category
             for calendar in configured()['calendars']
@@ -178,9 +162,7 @@ class TestWhatTheServiceReports:
         self,
         configured: Callable[..., Dict[str, Any]]
     ) -> None:
-        # Its need IDs are empty on purpose, so an event put under it
-        # could not become a shift. Offering it would be offering a
-        # choice the write refuses.
+        # Its need IDs are empty, so its events cannot create shifts.
         offered = {
             category['key']
             for calendar in configured()['calendars']
@@ -194,8 +176,6 @@ class TestWhatTheServiceReports:
         monkeypatch: pytest.MonkeyPatch,
         configured: Callable[..., Dict[str, Any]]
     ) -> None:
-        # The same rule as the fallback, applied to whatever else a
-        # deployment configures that way.
         monkeypatch.setattr(
             f'{SETTINGS}.get_shifts_info',
             lambda: {
@@ -239,11 +219,8 @@ class TestWhatTheServiceReports:
         self,
         configured: Callable[..., Dict[str, Any]]
     ) -> None:
-        # A calendar searched for nothing in particular returns its
-        # whole window, so nothing in it can be left out for want of a
-        # term.  That is a value the deployment set, and turning it
-        # into an absence here would leave a reader unable to tell it
-        # from a calendar with no configuration at all.
+        # An empty search term is a valid setting, because it returns
+        # every event.
         answer = configured(
             GCAL_CALENDARS={
                 'events': {
@@ -259,8 +236,6 @@ class TestWhatTheServiceReports:
         self,
         configured: Callable[..., Dict[str, Any]]
     ) -> None:
-        # What is published is a property of the configuration rather
-        # than of the order somebody wrote it down in.
         answer = configured(
             GCAL_CALENDARS={
                 'practices': {'gcal_id': 'one', 'query_strings': []},
@@ -276,9 +251,8 @@ class TestWhatTheServiceReports:
         self,
         configured: Callable[..., Dict[str, Any]]
     ) -> None:
-        # A client names a calendar by its key.  The identifier is a
-        # deployment detail nothing a caller does needs, and it is the
-        # only value in these settings that reaches Google.
+        # Clients use the calendar's key.  The response must not include
+        # its ID.
         identifier = 'a-calendar-identifier-not-to-be-published'
         answer = configured(
             GCAL_CALENDARS={
@@ -297,9 +271,6 @@ class TestWhoMayRead:
         self,
         client: TestClient
     ) -> None:
-        # Nothing here is secret, but the configuration says which
-        # calendars exist and how a title is matched, and every
-        # endpoint but health requires a credential.
         assert client.get(CONFIG_PATH).status_code == 401
 
     def test_the_endpoint_declares_the_scope_it_needs(
@@ -318,9 +289,7 @@ class TestWhatIsSaidAboutRetention:
         self,
         configured: Callable[..., Dict[str, Any]]
     ) -> None:
-        # Three separate numbers because they answer three separate
-        # questions, so one setting reaching two of them would be
-        # invisible in a document assembled from constants.
+        # Each retention period has its own setting.
         answer = configured(
             RETENTION_JOB_LOG_DAYS=31,
             RETENTION_REVISION_DAYS=62,
@@ -337,9 +306,7 @@ class TestWhatIsSaidAboutRetention:
         self,
         configured: Callable[..., Dict[str, Any]]
     ) -> None:
-        # It has no window, and a key saying so would be a value that
-        # is never anything else. That it is kept is a fact about the
-        # system, which each client words for itself.
+        # Sent shifts are never deleted.
         published = configured()['retention']
 
         assert not [
@@ -371,9 +338,8 @@ class TestWhatTheEndpointDoesNotDo:
         self,
         authenticated_client: TestClient
     ) -> None:
-        # Read only by decision: a value is changed by changing
-        # the environment and restarting, so the service cannot
-        # rewrite what it is running on.
+        # To change a setting, change the environment and restart the
+        # service.
         for method in ('post', 'put', 'patch', 'delete'):
             response = getattr(authenticated_client, method)(CONFIG_PATH)
 

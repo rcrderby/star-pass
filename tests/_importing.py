@@ -1,13 +1,8 @@
 #!/usr/bin/env python3
-""" What a package drags in with it, asked in a process of its own.
+""" Finds the modules that a package imports.
 
-    Below both callers, because more than one package here promises
-    not to import something: the contract's shapes must not acquire
-    the web framework, and the front end must not acquire the domain.
-    Both are answered the same way and the answer has to be gathered
-    in a fresh process -- this suite has already imported nearly
-    everything, so 'sys.modules' in here says nothing about what one
-    import costs.
+    Uses a new process, because the test process has already imported
+    most modules.
 """
 
 # Imports - Python Standard Library

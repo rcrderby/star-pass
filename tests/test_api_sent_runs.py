@@ -50,8 +50,8 @@ SENT_STATUSES = (RUN_STATUS_PARTLY_SENT, RUN_STATUS_SENT)
 # The default event's shift.
 SHIFT = ('905196', '2026-09-03', '19:15', '21:30')
 
-# The three keyed writes, as the operation each claims a key under and
-# the request that asks for it.  Every one changes the current revision.
+# Each keyed write's operation and request.  All of them change the
+# current revision.
 NUDGE = {'operations': [
     {'op': 'nudge', 'eventIds': ['event-1'], 'minutes': 15}
 ]}
@@ -82,7 +82,7 @@ def record_sent(
     identities: Any = (SHIFT,),
     slots: Any = None
 ) -> None:
-    """ Write a run's sent record as a send would. """
+    """ Add sent shifts to a run's records. """
     sent.record(
         run_id=run_id,
         identities=list(identities),

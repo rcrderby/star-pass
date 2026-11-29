@@ -1,7 +1,7 @@
 """ Unit tests for star_pass.slack_notify.
 
-    Slack is never contacted: the SlackNotifier is given a Mock client,
-    and check-mode tests assert that no post is attempted.
+    The client is a Mock, so there are no live requests. The check mode
+    tests check that no message is sent.
 """
 # pylint: disable=missing-function-docstring,missing-class-docstring
 # pylint: disable=redefined-outer-name
@@ -26,16 +26,15 @@ from star_pass.slack_notify import (
     _split_title,
 )
 
-# A fake bot value for live-post tests.  Bound to a non-secret-looking
-# name and passed by reference so Bandit does not flag a string literal
-# on a 'token=' argument (B106) or the assignment itself (B105).
+# A test token for posting messages.  Bandit reports string literals
+# used as tokens (B105 and B106), so use a variable with another name.
 FAKE_XOXB = 'xoxb-test'
 
 
 @pytest.fixture
 def summary() -> dict:
-    # The 12/17 scrimmage night: two events, four opportunities, with
-    # the adult event running two back-to-back slots.
+    # Two events with four opportunities.  The adult event has two time
+    # slots, one after the other.
     def _need(title, url, slots):
         return {
             'title': title,
@@ -90,7 +89,7 @@ def summary() -> dict:
 
 
 class RecordingReporter(Reporter):
-    """ Record reported events instead of displaying them. """
+    """ Record each event. """
 
     def __init__(self) -> None:
         self.dry_runs = []
@@ -114,7 +113,7 @@ class TestSplitTitle:
         assert role == 'Skating Officials'
 
     def test_title_without_a_separator_is_its_own_group(self):
-        # Nothing to shorten, so the full title is used for both.
+        # There is no role to remove, so use the full title for both.
         event, role = _split_title('Bout Day Volunteers')
         assert event == 'Bout Day Volunteers'
         assert role == 'Bout Day Volunteers'
@@ -133,8 +132,7 @@ class TestSplitTitle:
 class TestBuildRows:
     def test_orders_rows_by_start_time(self, summary):
         rows = _build_rows(summary['needs'])
-        # Juniors run first that night, so their row leads even though
-        # the adult opportunities are listed first.
+        # The junior event is first, because it starts first.
         assert [(row['event'], row['when']) for row in rows] == [
             ('Juniors Scrimmages', '6:00-7:00 p.m.'),
             ('Adult Scrimmages', '7:00-8:00 p.m.'),
@@ -143,8 +141,8 @@ class TestBuildRows:
 
     def test_merges_roles_staffing_the_same_slot(self, summary):
         rows = _build_rows(summary['needs'])
-        # One row for the juniors hour, carrying both roles' counts in
-        # the order their opportunities were given.
+        # The junior event's row has both roles' counts, in the order of
+        # their opportunities.
         assert [
             (entry['label'], entry['filled'])
             for entry in rows[0]['entries']
@@ -154,7 +152,8 @@ class TestBuildRows:
         ]
 
     def test_same_time_events_follow_the_need_order(self):
-        # The tie-break a reader can control: the order of the need IDs.
+        # If events start at the same time, use the order of the need
+        # IDs.
         def _need(title, filled):
             return {
                 'title': title,
@@ -217,12 +216,11 @@ class TestShortRole:
         assert _short_role('Skating Officials') == 'SOs'
 
     def test_leaves_an_unmapped_role_alone(self):
-        # The model only needs the roles worth shortening.
+        # The model has only the roles that need shorter names.
         assert _short_role('Announcers') == 'Announcers'
 
     def test_matching_is_exact(self):
-        # Keys match the role as written in the title, so a partial or
-        # differently cased role is not silently rewritten.
+        # A role must match a key exactly, including its case.
         assert _short_role('skating officials') == 'skating officials'
         assert _short_role('Skating Official') == 'Skating Official'
 
@@ -235,14 +233,12 @@ class TestShortRole:
 
 class TestFormatCount:
     def test_shortens_a_mapped_role(self):
-        # The role label model turns the website-length title into the
-        # form the officials use in their own posts.
+        # The model shortens the role's name.
         entry = {'label': 'Skating Officials', 'filled': 2}
         assert _format_count(entry, 'Adult Scrimmages') == '2 x SOs'
 
     def test_singular_at_exactly_one(self):
-        # Shortening runs first, so the singular rule sees the label a
-        # reader will: '1 x SO', never '1 x Skating Official'.
+        # Shorten the role before making it singular, to get '1 x SO'.
         entry = {'label': 'Skating Officials', 'filled': 1}
         assert _format_count(entry, 'Adult Scrimmages') == '1 x SO'
 
@@ -270,8 +266,7 @@ class TestFormatCount:
         assert _format_count(entry, 'Event') == '1 x Crew Chief'
 
     def test_a_title_with_no_role_uses_the_default_label(self):
-        # "Officials Practice" has no role, so the line names one
-        # generically rather than repeating the opportunity.
+        # "Officials Practice" has no role, so use a general name.
         entry = {'label': 'Officials Practice', 'filled': 2}
         assert _format_count(entry, 'Officials Practice') == (
             '2 x Officials'
@@ -310,8 +305,8 @@ class TestBuildDayElements:
         }
 
     def test_the_time_is_styled_not_marked_up(self, summary):
-        # Markup cannot bold a time range: Slack reads the ':...:' pair
-        # as an emoji shortcode candidate and splits the bold run.
+        # Slack reads the text between two colons as an emoji, so
+        # Markdown cannot make a time range bold.
         elements = _day_elements(summary, show_heading=True)
         text = _flatten(elements)
 
@@ -376,9 +371,8 @@ class TestBuildSummaryBlocks:
         rich_text = _rich_text_blocks(blocks)
         sections = [b for b in blocks if b['type'] == 'section']
 
-        # One block for the shifts, and the call to action as the lone
-        # section.  A single block rather than one per row keeps a long
-        # window inside Slack's 50-block cap.
+        # Use one block for every shift, because a message can have only
+        # 50 blocks.  The sign-up text is the only section.
         assert len(rich_text) == 1
         assert len(sections) == 1
         assert 'Juniors Scrimmages 6:00-7:00 p.m.' in _flatten(rich_text[0])
@@ -391,8 +385,7 @@ class TestBuildSummaryBlocks:
         rich_text = _rich_text_blocks(build_summary_blocks(summary))
         text = _flatten(rich_text[0])
 
-        # Both days ride in one block so the gap between them is set
-        # here, not by Slack's tighter spacing between blocks.
+        # Use one block for both days, to set the space between them.
         assert len(rich_text) == 1
         assert text.startswith('Wednesday, December 17')
         assert 'Thursday, December 18' in text
@@ -411,7 +404,8 @@ class TestBuildSummaryBlocks:
     def test_one_button_per_need_each_on_its_own_row(self, summary):
         blocks = build_summary_blocks(summary)
         actions = [b for b in blocks if b['type'] == 'actions']
-        # A block each keeps Slack from wrapping them by client width.
+        # Use one block for each button, so that the buttons are not
+        # wrapped.
         assert len(actions) == 4
         assert all(len(block['elements']) == 1 for block in actions)
 
@@ -420,8 +414,7 @@ class TestBuildSummaryBlocks:
         actions = [b for b in blocks if b['type'] == 'actions']
         button = actions[0]['elements'][0]
 
-        # Buttons follow the section order, so the juniors event leads
-        # even though the adult opportunities come first in the summary.
+        # The buttons and the sections have the same order.
         assert button['text']['text'] == (
             'Juniors Scrimmages: NSOs \u2197\ufe0e'
         )
@@ -470,13 +463,11 @@ class TestBuildSummaryBlocks:
         text = button['text']['text']
 
         assert len(text) == 75
-        # The label is trimmed, never the suffix: a button losing its
-        # arrow to a long title would be the wrong thing to drop.
+        # Shorten the title, and keep the arrow.
         assert text.endswith('\u2197\ufe0e')
 
     def test_the_default_arrow_asks_for_the_text_glyph(self):
-        # U+2197 renders as an emoji tile on its own, so the variation
-        # selector that follows it must survive any edit of the default.
+        # Without its variation selector, U+2197 is shown as an emoji.
         assert slack_notify.SLACK_SIGN_UP_BUTTON_SUFFIX == ' \u2197\ufe0e'
 
     def test_buttons_carry_the_configured_style(self, summary):
@@ -511,8 +502,7 @@ class TestBuildSummaryBlocks:
         assert button['text']['text'] == 'Juniors Scrimmages: NSOs'
 
     def test_buttons_shorten_the_role(self, summary):
-        # A full title truncates in Slack's button width; the short
-        # form fits.
+        # Slack shortens long button text, so use the short title.
         blocks = build_summary_blocks(summary)
         actions = [b for b in blocks if b['type'] == 'actions']
 
@@ -587,7 +577,8 @@ class TestSlackNotifierPost:
             check_mode=True,
             client=Mock()
         )
-        # Instance channel resolves to None (no SLACK_CHANNEL_ID here).
+        # These tests do not set SLACK_CHANNEL_ID, so the channel is
+        # None.
         notifier.channel = None
         with pytest.raises(ValueError):
             notifier.post(blocks=[])
@@ -657,9 +648,7 @@ class TestPostSummary:
 
 
 class TestPostSummarySkipsEmpty:
-    # A summary covers a short day window, so a day with nothing
-    # scheduled is routine.  Posting "nothing today" every off day would
-    # be noise, especially once the summary runs on a schedule.
+    # Many days have no events, so do not post a message for them.
     def _empty_summary(self) -> dict:
         return {
             'title': 'Shift sign-ups for Tuesday, July 14 2026',
@@ -680,11 +669,9 @@ class TestPostSummarySkipsEmpty:
         client.chat_postMessage.assert_not_called()
 
     def test_check_mode_is_skipped_too(self):
-        # A dry run must preview what a live run would do, including
-        # doing nothing.  Asserted on the reporter rather than on
-        # printed text: the notifier no longer decides how a dry run is
-        # displayed, so an assertion about output would pass whether or
-        # not the payload was reported.
+        # A dry run must match a live run, so it must not report an
+        # empty message.  The reporter controls the output, so check the
+        # reporter.
         client = Mock()
         reporter = RecordingReporter()
         notifier = SlackNotifier(
@@ -700,8 +687,8 @@ class TestPostSummarySkipsEmpty:
         assert reporter.skipped is True
 
     def test_a_dry_run_with_shifts_reports_the_payload(self, summary):
-        # The companion case: with something to post, the blocks a live
-        # run would have sent are handed to the reporter.
+        # If there are events, report the blocks that a live run would
+        # send.
         client = Mock()
         reporter = RecordingReporter()
         notifier = SlackNotifier(

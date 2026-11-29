@@ -1,16 +1,11 @@
 #!/usr/bin/env python3
 """ Forgetting what a run leaves behind, and keeping what matters.
 
-    Three windows and three different questions, which is the whole
-    reason this is not one rule with one number.  What every test here
-    is really asking is which of these the policy would get wrong:
-    forgetting something a later operation needs, or keeping a
-    volunteer's name because nothing said to stop.
+    Each type of data has its own retention period.  These tests check
+    what is deleted and what is kept.
 
-    The sent record is the first of those and is checked directly: an
-    expiry there would eventually have a run offering to create shifts
-    Amplify already holds, which is the failure the whole design is
-    arranged around.
+    Sent shifts must never be deleted, because they prevent duplicate
+    shifts.
 """
 
 # pylint: disable=missing-function-docstring,missing-class-docstring
@@ -45,13 +40,11 @@ from star_pass._repository import (
 from star_pass._retention import Swept, sweep
 
 # Constants
-# Somebody, for the columns that record who did a thing.
+# A principal ID.
 SOMEBODY = 'a-principal'
 
-# A title in the 'practices' calendar that no category matches, and
-# one that does. The pair is the point: the model is what decides
-# whether a title is still worth keeping, so a test using only the
-# first could not tell the rule from "delete everything".
+# One title that does not match the 'practices' data model, and one that
+# does.  Use both, to check that only a matched title is deleted.
 UNMATCHED_TITLE = 'Bake Sale Fundraiser'
 MATCHED_TITLE = 'Adult Scrimmage'
 CALENDAR = 'practices'
@@ -60,9 +53,7 @@ CALENDAR = 'practices'
 def hours_later(hours: int) -> datetime:
     """ Return a moment that many hours from now.
 
-        The abandoned-reservation window is measured in hours, so the
-        sweep is told what "now" is rather than the row being written
-        with an invented timestamp.
+        Changes the current time, and not the stored times.
     """
     return datetime.now(timezone.utc) + timedelta(hours=hours)
 
@@ -70,10 +61,7 @@ def hours_later(hours: int) -> datetime:
 def later(days: int) -> datetime:
     """ Return a moment that many days from now.
 
-        The windows are measured in months, so the sweep is told what
-        "now" is rather than the rows being written with invented
-        timestamps. A test cannot wait ninety days, and a row written
-        by hand is a row the repository did not write.
+        Changes the current time, and not the stored times.
     """
     return datetime.now(timezone.utc) + timedelta(days=days)
 
@@ -107,8 +95,7 @@ class TestWhatAJobLogLoses:
         finished_job: str,
         jobs: JobRepository
     ) -> None:
-        # That a send ran on a date and how it ended is not what the
-        # window is protecting; the log naming volunteers is.
+        # Keep the job, and delete its log.
         sweep(connection=connection, now=later(days=200))
 
         assert jobs.get(job_id=finished_job).status == (
@@ -131,8 +118,7 @@ class TestWhatAJobLogLoses:
         jobs: JobRepository,
         run_id: str
     ) -> None:
-        # However old it looks. A job still running is one somebody
-        # may be watching, and its log is what they are watching.
+        # Do not delete the log of an unfinished job.
         job = jobs.create(
             run_id=run_id,
             kind=JOB_KIND_SEND,
@@ -171,8 +157,7 @@ class TestWhichRevisionsAreKept:
         run_id: str,
         sealed: List[int]
     ) -> None:
-        # Reverting to it is a published operation, and it is what
-        # returns hand-added events to the Not collected list.
+        # A user can revert to the first revision.
         del sealed
 
         sweep(connection=connection, now=later(days=2000))
@@ -211,11 +196,8 @@ class TestWhichRevisionsAreKept:
         revisions: RevisionRepository,
         run_id: str
     ) -> None:
-        # The revisions are old and the run is not: an edit changes a
-        # revision in place, so a revision's own timestamp says when
-        # the work started rather than when it stopped. Reading that
-        # instead would throw away the revisions of a run somebody is
-        # working in.
+        # Use the run's latest activity, and not the revision's time,
+        # because an edit does not change that time.
         long_ago = (
             datetime.now(timezone.utc) - timedelta(days=400)
         ).isoformat(timespec='seconds')
@@ -229,10 +211,8 @@ class TestWhichRevisionsAreKept:
         )
         for _number in range(1, 4):
             revisions.create(run_id=run_id)
-        # Two entries, an old one and a recent one, because the run's
-        # age is the *latest* of them. With only one, reading the
-        # earliest would give the same answer and the test would not
-        # say which was read.
+        # Use an old and a recent entry, to check that the latest one is
+        # used.
         change_log.add(
             run_id=run_id,
             revision=3,
@@ -258,16 +238,10 @@ class TestWhichRevisionsAreKept:
         revisions: RevisionRepository,
         runs: RunRepository
     ) -> None:
-        # A run somebody has done nothing to but seal. Sealing writes
-        # no change-log entry, deliberately, so a run dated by the log
-        # alone reads as untouched since it was collected -- and has
-        # its middle revisions swept while somebody is working in it.
+        # Sealing does not add a change log entry, so check the
+        # revision's time too.
         #
-        # The run is collected long ago rather than taken from the
-        # fixture, because collection is itself the floor this date
-        # cannot go below: a run collected today is recent whatever
-        # else is read, and a test using one could not tell the seal
-        # from the collection.
+        # Use an old collection time, so that only the seal is recent.
         long_ago = (
             datetime.now(timezone.utc) - timedelta(days=400)
         ).isoformat(timespec='seconds')
@@ -301,9 +275,8 @@ class TestWhichRevisionsAreKept:
         revisions: RevisionRepository,
         run_id: str
     ) -> None:
-        # The database removes them, which is worth a test because it
-        # is the difference between forgetting a revision and leaving
-        # the calendar text that was in it behind.
+        # The database must also delete the revision's events, because
+        # they can include private data.
         del collected
         revisions.create(run_id=run_id)
         revisions.create(run_id=run_id)
@@ -319,8 +292,7 @@ class TestWhichUnmatchedTitlesAreKept:
         connection: sqlite3.Connection,
         unmatched: UnmatchedTitleRepository
     ) -> None:
-        # Which is what recording it was for. Once the model matches
-        # it, the row is a person's name kept for no reason.
+        # A title can include a person's name.
         unmatched.record(
             calendar=CALENDAR,
             title=MATCHED_TITLE,
@@ -368,10 +340,8 @@ class TestWhichUnmatchedTitlesAreKept:
         run_id: str,
         unmatched: UnmatchedTitleRepository
     ) -> None:
-        # Never sighting by sighting: the count means the runs a title
-        # turned up in, so a title that kept some of its rows would
-        # report a smaller number rather than nothing, and a smaller
-        # number reads as a title that has stopped recurring.
+        # Delete all of a title's sightings together, so that its count
+        # is correct.
         for each in (run_id, other_run_id):
             unmatched.record(
                 calendar=CALENDAR,
@@ -393,9 +363,8 @@ class TestWhichUnmatchedTitlesAreKept:
         run_id: str,
         unmatched: UnmatchedTitleRepository
     ) -> None:
-        # Measured per row, a title still turning up would quietly
-        # lose its early sightings and report a smaller count, which
-        # is the opposite of what is true of it.
+        # Use the latest sighting, and not each row's time, so that the
+        # title's count is correct.
         long_ago = (
             datetime.now(timezone.utc) - timedelta(days=400)
         ).isoformat(timespec='seconds')
@@ -428,9 +397,8 @@ class TestWhichReservationsAreKept:
         connection: sqlite3.Connection,
         run_id: str
     ) -> None:
-        # Its process died between claiming the key and recording
-        # what the write answered, so every replay of that key is
-        # told the first request is still running.
+        # The process stopped before recording a response, so the key
+        # cannot be used.
         keys = IdempotencyRepository(connection=connection)
         keys.reserve(
             operation=OPERATION_EDIT,
@@ -456,7 +424,6 @@ class TestWhichReservationsAreKept:
         connection: sqlite3.Connection,
         run_id: str
     ) -> None:
-        # It is what a replay is answered from.
         keys = IdempotencyRepository(connection=connection)
         keys.reserve(
             operation=OPERATION_EDIT,
@@ -488,8 +455,7 @@ class TestWhichReservationsAreKept:
         connection: sqlite3.Connection,
         run_id: str
     ) -> None:
-        # A write still running holds no response either, and the
-        # window is what tells the two apart.
+        # A recent key with no response may be for an active write.
         keys = IdempotencyRepository(connection=connection)
         keys.reserve(
             operation=OPERATION_EDIT,
@@ -514,8 +480,7 @@ class TestWhatIsNeverForgotten:
         sent: SentShiftRepository,
         shift_identity: ShiftIdentity
     ) -> None:
-        # Duplicate safety reads it. A window here would eventually
-        # have a run offering to create shifts Amplify already holds.
+        # Sent shifts prevent duplicate shifts.
         sent.record(
             run_id=run_id,
             identities=[shift_identity],
@@ -549,9 +514,7 @@ class TestWhatASweepReports:
         connection: sqlite3.Connection,
         unmatched: UnmatchedTitleRepository
     ) -> None:
-        # Each of the three has to reach the answer on its own, or a
-        # sweep whose only work was forgetting a person's name would
-        # report that it had done nothing.
+        # Each count must be included in the result.
         unmatched.record(
             calendar=CALENDAR,
             title=MATCHED_TITLE,
@@ -585,8 +548,6 @@ class TestTheWindowsAreConfigurable:
         jobs: JobRepository,
         monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        # A deployment whose policy differs changes a setting rather
-        # than the code.
         monkeypatch.setattr(_defaults, 'RETENTION_JOB_LOG_DAYS', 1)
 
         sweep(connection=connection, now=later(days=2))
