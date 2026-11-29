@@ -1,21 +1,17 @@
 #!/usr/bin/env python3
-""" Hold comments and docstrings to the house style.
+""" Check the style of comments and docstrings.
 
         python scripts/check_prose.py <path> [<path> ...]
         python scripts/check_prose.py --changed origin/main
 
-    A comment states what the code does now, simply.  It does not
-    narrate how the code came to be this way, argue for the decision
-    behind it, or run to an essay.  Reasoning belongs outside the
-    repository.
+    A comment is short and describes the code as it is now.  It does not
+    include history, rejected alternatives or long explanations.
 
-    Checks what can be measured: how long a docstring or a comment
-    run is, and whether it uses the phrasings that introduce history.
-    Judgement is still a reviewer's.
+    This checks the length of comments and docstrings, and looks for
+    phrases that describe history.  It cannot find every problem, so
+    reviewers must also check the style.
 
-    Given '--changed <ref>', reads the files a branch touches, so a
-    pull request is held to the standard without the whole tree having
-    to meet it first.
+    Use '--changed <ref>' to check only the files that a branch changes.
 """
 
 # Imports - Python Standard Library
@@ -26,12 +22,11 @@ import sys
 from pathlib import Path
 from typing import List, Set
 
-# Longest a module docstring may run.  The swept modules land under
-# this; the ones that do not are essays.
+# The maximum number of lines in a module docstring.
 MODULE_LIMIT = 20
 
-# Longest the prose of a class or function docstring may run, counted
-# before 'Args:' and the other field blocks, which are not prose.
+# The maximum number of lines in a class or function docstring. 'Args:'
+# and the other sections are not included.
 DOCSTRING_LIMIT = 12
 
 # Longest a run of consecutive comment lines may be.
@@ -40,16 +35,14 @@ COMMENT_LIMIT = 10
 # Field blocks that end the prose of a docstring.
 FIELDS = ('Args:', 'Returns:', 'Raises:', 'Attributes:', 'Yields:')
 
-# What ends the prose of a JavaScript comment.  A '@param' block is
-# what 'Args:' is, so neither counts as prose.
+# The start of a JSDoc tag, such as '@param'.  Like 'Args:', tags are
+# not included.
 TAG = '@'
 
-# Phrasings that narrate rather than state.  Deliberately few and
-# specific: a check that guessed would be argued with rather than
-# fixed.
-# 'the previous revision' and 'the calendar no longer has' are
-# statements about the domain, not about the code, so the nouns are
-# named rather than the phrases alone.
+# Phrases that describe history.  They are specific, so that other text
+# is not reported.  For example, 'the previous revision' and 'the
+# calendar no longer has' can describe a run, so 'the previous' is
+# reported only before one of these nouns.
 HISTORY = r'(?:approach|version|implementation|behaviou?r|code|' \
           r'comment|sentence|docstring|one|rule|design|' \
           r'return|call|name|value|column|test|line|file)'
@@ -65,12 +58,10 @@ NARRATION = (
     (r'\blessons? learned\b', 'records a lesson rather than a fact'),
 )
 
-# A decision cited by number in the code goes stale where nothing
-# checks it.
+# A decision number, which refers to a document outside the repository.
 DECISION = re.compile(r'\(D\d+[^)]*\)|\bD\d+\b')
 
-# What a line of prose opens with.  '/*' and '/**' are here because a
-# block comment's first line carries prose like any other.
+# The characters that can start a line of a comment.
 MARKS = ('#', '*', '//', '/*', '"""')
 
 # What silences one line, for the exception that is genuinely one.
@@ -81,8 +72,8 @@ DOCUMENTED = (
     ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef
 )
 
-# What is read.  The generated client is not: its prose lives in the
-# generator that writes it.
+# The file types to check.  Skip the generated client, because its
+# generator contains the text.
 SUFFIXES = ('.py', '.js')
 SKIP = ('app/star_pass_client/_operations.py',)
 
@@ -96,7 +87,7 @@ def _module_docstring_lines(text: str) -> int:
 
         Returns:
             lines (int):
-                Its length, or zero when there is none.
+                The number of lines, or 0 if there is no docstring.
     """
 
     doc = ast.get_docstring(ast.parse(text), clean=False)
@@ -173,10 +164,9 @@ def _docstrings_too_long(path: Path, text: str) -> List[str]:
 def _limit_for(path: Path, start: int, first: bool, documents: bool) -> int:
     """ Return how long this run of comment lines may be.
 
-        A JavaScript module opens with a block where Python has a
-        module docstring, and a '/**' block above a function is that
-        function's docstring.  Each is allowed the length its Python
-        equivalent is.
+        The first comment in a JavaScript module has the same limit as a
+        module docstring.  A '/**' comment has the same limit as a
+        function docstring.
 
         Args:
             path (Path):
@@ -186,14 +176,14 @@ def _limit_for(path: Path, start: int, first: bool, documents: bool) -> int:
                 Line the run began on.
 
             first (bool):
-                Whether any run has ended before this one.
+                True until the first comment ends.
 
             documents (bool):
-                Whether the run opened with '/**'.
+                True if the comment starts with '/**'.
 
         Returns:
             limit (int):
-                Lines the run may take.
+                The maximum number of lines.
     """
 
     if path.suffix == '.js' and first and start == 1:
@@ -259,8 +249,8 @@ def _comments_too_long(path: Path, text: str) -> List[str]:
 def _docstring_lines(text: str) -> Set[int]:
     """ Return the numbers of the lines inside a Python docstring.
 
-        A docstring's body is indented prose, so it opens with none of
-        the marks a comment does and has to be found through the tree.
+        Docstring lines do not start with a comment character, so find
+        them with the 'ast' module.
 
         Args:
             text (str):
@@ -292,7 +282,7 @@ def _docstring_lines(text: str) -> Set[int]:
 
 
 def _narrates(path: Path, text: str) -> List[str]:
-    """ Return the lines that narrate rather than state.
+    """ Return the lines that describe history.
 
         Args:
             path (Path):
@@ -315,7 +305,7 @@ def _narrates(path: Path, text: str) -> List[str]:
         if not (number in inside or bare.startswith(MARKS)):
             continue
 
-        # A line that says why it is an exception is one.
+        # Skip a line that has the escape text.
         if ESCAPE in line:
             continue
 
@@ -341,7 +331,7 @@ def check(path: Path) -> List[str]:
 
         Returns:
             problems (List[str]):
-                One line per problem, empty when there are none.
+                One line for each problem, or an empty list.
     """
 
     text = path.read_text(encoding='utf-8')
@@ -365,8 +355,7 @@ def changed(ref: str) -> List[Path]:
                 The files worth checking.
     """
 
-    # 'git' is resolved on PATH, which is how it is reached
-    # everywhere else this repository runs it.
+    # Find 'git' on the PATH, like the rest of this repository.
     finished = subprocess.run(  # nosec B603 B607
         ['git', 'diff', '--name-only', '--diff-filter=d', f'{ref}...HEAD'],
         capture_output=True,
@@ -385,11 +374,11 @@ def main(argv: List[str]) -> int:
 
         Args:
             argv (List[str]):
-                Paths, or '--changed' and a ref.
+                The paths, or '--changed' and a ref.
 
         Returns:
             code (int):
-                Zero when everything read is within the style.
+                0 if there are no problems.
     """
 
     if not argv:

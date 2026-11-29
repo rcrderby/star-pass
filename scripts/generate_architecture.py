@@ -1,23 +1,21 @@
 #!/usr/bin/env python3
 """ Draw the architecture diagrams and write them to 'docs/architecture'.
 
-    Run after changing the shape of the deployment - a service, a
-    network, where a credential lives, or what a step of a run
-    touches - and commit what it writes:
+    Run this after changing the deployment or a run's steps, and commit
+    the files that it writes.  Deployment changes include its services,
+    its networks and where its credentials are stored:
 
         python scripts/generate_architecture.py
 
-    The pictures are generated so the thing a person edits is the
-    thing a person can read: the boxes, networks and arrows below are
-    names and coordinates, and the SVG is an artifact of them.
+    To change a diagram, edit its boxes, frames and arrows below, and
+    not its SVG file.
 
-    Positions are stated rather than computed, and the generator
-    refuses what it cannot draw honestly: a label wider than its box,
-    or an arrow naming a box or a side that is not there.
+    Each position is set by hand.  The script stops if a label is too
+    wide for its box, or if an arrow uses a box or a side that does not
+    exist.
 
-    '_drawing.py' beside this holds how a diagram is drawn, and
-    'tests/test_architecture.py' fails while a committed file disagrees
-    with what this writes.
+    '_drawing.py' draws the diagrams.  'tests/test_architecture.py'
+    fails if a committed file is out of date.
 """
 
 # Imports - Python Standard Library
@@ -28,15 +26,14 @@ from typing import Tuple
 # Imports - Local
 from _drawing import Box, Diagram, Edge, Frame, Note, render
 
-# Where the artifacts go, and what regenerates them.  Named here
-# because the drift test quotes the command in its failure message.
+# The output directory and the command to update the files.  A test
+# shows this command if a file is out of date.
 OUTPUT_DIRECTORY = Path(__file__).parent.parent / 'docs' / 'architecture'
 REGENERATE_COMMAND = 'python scripts/generate_architecture.py'
 
-# The deployment.  Read left to right: a browser reaches one published
-# port, and every hop after it is inside the host.  The two frames are
-# the two networks in 'compose.yaml', and the frontend is deliberately
-# the only box inside both of them.
+# The deployment, from left to right.  Only Caddy publishes a port. The
+# two frames are the networks in 'compose.yaml'.  Only the frontend
+# service is on both networks.
 TOPOLOGY = Diagram(
     name='topology',
     title='star-pass deployment: two networks, one published port',
@@ -148,9 +145,9 @@ TOPOLOGY = Diagram(
     )
 )
 
-# What a run does.  The middle column is the order the four steps
-# happen in; the columns beside it are what each step reaches for.
-# Below the rule is the scheduled post, which shares none of it.
+# The steps in a run.  The middle column shows the four steps in order,
+# and the other columns show what each step uses.  The scheduled Slack
+# message is below the line, and is separate.
 RUN_PATHS = Diagram(
     name='run-paths',
     title='A run, and what each step touches',
@@ -385,7 +382,7 @@ def write(
 
         Returns:
             written (Tuple[Path, ...]):
-                What was written, in the order it was drawn.
+                The files, in the order they were written.
     """
 
     directory.mkdir(parents=True, exist_ok=True)
