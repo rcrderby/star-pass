@@ -1971,7 +1971,7 @@
           "version": {
             "description": "The service's `star-pass` version.",
             "examples": [
-              "2.3.0"
+              "2.4.0"
             ],
             "title": "Version",
             "type": "string"
@@ -2059,7 +2059,7 @@
     "description": "The API for `star-pass`. The web UI uses this API, and the command line interface can use it.",
     "summary": "Collect, review, preview, and send Amplify volunteer shifts.",
     "title": "star-pass",
-    "version": "2.3.0"
+    "version": "2.4.0"
   },
   "openapi": "3.1.0",
   "paths": {
