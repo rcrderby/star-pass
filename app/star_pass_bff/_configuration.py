@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
 """ Refusing to start half-configured.
 
-    Everything this service does needs the API token and the signing
-    secret, and it exists to serve a page, so all three are checked
-    while the application is built rather than at the first request.
+    Checks the API token, the session secret, and the web UI's files
+    when the application is built.
 """
 
 # Imports - Local
@@ -14,9 +13,8 @@ from ._exceptions import ConfigurationError
 def check_configuration() -> None:
     """ Fail now if the service cannot do its job.
 
-        Called while the application is built, so a deployment missing
-        a value stops at startup rather than at the first request that
-        mattered.
+        Stops the application from starting if a required value is
+        missing.
 
         Args:
             None.

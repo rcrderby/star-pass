@@ -46,12 +46,16 @@ from ._messages import (
     REPLAY_RUNNING,
     send_in_flight,
     shift_count_moved,
+    run_is_sent,
+    run_was_sent,
     still_collecting,
     sent_and_kept,
+    why_not_change,
     why_not_delete,
     why_not_recollect,
     why_not_resume,
-    why_not_send
+    why_not_send,
+    why_not_send_run
 )
 from ._requests import (
     AddEventRequest,
@@ -93,6 +97,8 @@ from ._schemas import (
     RunDetailView,
     RunView,
     EditView,
+    SentOpportunityView,
+    SentShiftView,
     UncollectedEventView,
     UncollectedGroupView,
     UnmatchedTitleView,
@@ -110,6 +116,7 @@ from ._views import (
     to_preview_view,
     to_revision_views,
     to_run_view,
+    to_sent_views,
     to_uncollected_views,
     to_unmatched_title_views,
     to_unmatched_view
@@ -151,6 +158,8 @@ __all__ = [
     'EventOperationRequest',
     'SendRequest',
     'UnmatchedTitleRequest',
+    'SentOpportunityView',
+    'SentShiftView',
     'SkippedShiftView',
     'UncollectedEventView',
     'UncollectedGroupView',
@@ -167,6 +176,8 @@ __all__ = [
     'not_interrupted',
     'previewed',
     'replay',
+    'run_is_sent',
+    'run_was_sent',
     'edited',
     'KeyedWrite',
     'keyed_write',
@@ -189,12 +200,15 @@ __all__ = [
     'to_preview_view',
     'to_revision_views',
     'to_run_view',
+    'to_sent_views',
     'to_uncollected_views',
     'to_unmatched_title_views',
     'to_unmatched_view',
     'sent_and_kept',
+    'why_not_change',
     'why_not_delete',
     'why_not_recollect',
     'why_not_resume',
-    'why_not_send'
+    'why_not_send',
+    'why_not_send_run'
 ]

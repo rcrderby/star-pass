@@ -48,8 +48,10 @@ from ._messages import (
     replay,
     REPLAY_DIFFERENT,
     REPLAY_RUNNING,
+    why_not_change,
     why_not_resume,
-    why_not_send
+    why_not_send,
+    why_not_send_run
 )
 from ._views import (
     previewed,
@@ -139,6 +141,12 @@ def sendable(
 
     if run is None or gathered is None:
         return None
+
+    # Check the run before reading Amplify.
+    refusal = why_not_send_run(run=run)
+
+    if refusal is not None:
+        return run, refusal
 
     events, opportunities = gathered
     result = previewed(
@@ -342,8 +350,17 @@ def keyed_write(
     # Before the key is claimed: a run that does not exist would make
     # the reservation a foreign key violation, which reads as a
     # malformed request rather than as the missing run it is.
-    if RunRepository(connection=connection).get(run_id=run_id) is None:
+    run = RunRepository(connection=connection).get(run_id=run_id)
+
+    if run is None:
         raise refusals.missing(run_id=run_id)
+
+    # Refuse a sent run before claiming the key, so that a refusal
+    # does not use the key.
+    refusal = why_not_change(run=run)
+
+    if refusal is not None:
+        raise refusals.conflict(detail=refusal)
 
     # Named for what a non-empty answer means here: the action was
     # already claimed, and this request is its second arrival.

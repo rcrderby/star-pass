@@ -1,23 +1,15 @@
 #!/usr/bin/env python3
 """ Passing a browser's request to the API, with the credential added.
 
-    A thin proxy and nothing else: it attaches the credential, checks
-    that the browser has a session and that a write came from this
-    page, and gets out of the way.  No domain logic -- what an answer
-    means is the API's to say.
+    Adds the API token to each request, after checking its session and
+    the source of any write.
 
-    The browser holds no credential, so every request arrives without
-    one and leaves with the service's.  What reaches the API is an
-    allowed set of headers and this service's own credential.
+    Forwards only the request headers in 'FORWARDED_REQUEST_HEADERS'.
 
-    Answers that arrive over time are passed on over time.  A buffered
-    job event stream would turn a job somebody is watching into
-    silence followed by a dump at the end.
+    Streams the API's event streams without buffering them.
 
-    Every method is checked, not only the writes.  A read needs a
-    session; a write needs that session, the token derived from it in a
-    header, and nothing saying it came from another site.  Same origin,
-    so there is no CORS configuration at all.
+    Every request requires a session.  A write also requires the
+    session's CSRF token in a header, and must come from the same site.
 """
 
 # Imports - Python Standard Library
@@ -35,49 +27,37 @@ from ._sessions import carries_our_token, session_of
 
 router = APIRouter()
 
-# The methods a browser may send through.  An allowlist, so a method
-# nobody designed for is refused here rather than reaching the API.
+# The methods this service forwards.  Other methods are refused.
 READ_METHODS = ('GET', 'HEAD')
 WRITE_METHODS = ('POST', 'PATCH', 'PUT', 'DELETE')
 
-# What is passed on from the browser's request.  An allowlist for the
-# reason the credential is added rather than forwarded: what the API
-# receives should be what this service decided to send, not whatever
-# arrived.  'Idempotency-Key' is on it because the contract requires
-# one on the keyed writes.
+# The request headers this service forwards.  Keyed writes require
+# 'Idempotency-Key'.
 FORWARDED_REQUEST_HEADERS = (
     'accept',
     'content-type',
     'idempotency-key'
 )
 
-# What is passed back.  'Retry-After' is here because a rate-limited
-# answer that did not say when to come back would leave a client
-# guessing, and the stream headers because an event stream that
-# arrived without them would be read as a document.
+# The response headers this service returns.  Clients need 'Retry-After'
+# for rate limits, and 'Content-Type' to recognize event streams.
 FORWARDED_RESPONSE_HEADERS = (
     'content-type',
     'retry-after',
     'cache-control'
 )
 
-# What says an answer arrives over time rather than at once.
+# The content type of an event stream.
 STREAM_MEDIA_TYPE = 'text/event-stream'
 
-# What a browser is told when a write did not carry this page's token,
-# or came from somewhere else.  It says what to do rather than what
-# was wrong, because the fix is the same either way and the detail
-# would only help whoever was trying it.
+# The message for a write that fails the CSRF or origin check.  It does
+# not say which check failed.
 NOT_OURS = (
     'This request did not come from the star-pass page in this '
     'browser session. Reload the page to try again.'
 )
 
-# What it is told when the session is missing entirely, which is a
-# different thing: nothing was refused, there is simply nothing to
-# check a write against yet.
-# Most a request body may be. Well above anything the contract
-# produces: the largest is an edit naming every event in a run.
+# The maximum size of a request body, in bytes.
 MAX_BODY_BYTES = 1024 * 1024
 
 TOO_LARGE = (
@@ -110,14 +90,13 @@ async def proxied(
 
         Raises:
             HTTPException:
-                403 when the browser has no session or a write did not
-                come from this page, 413 when the body is larger than
-                this service accepts, and 502 when the API cannot be
-                reached.
+                403 when the browser has no session or fails the write
+                checks, 413 when the body is too large, and 502 when the
+                API is not available.
 
         Returns:
             answer (Response):
-                What the API said, streamed when the API streams.
+                The API's response, streamed when the API streams it.
     """
 
     session = _session_or_refuse(request=request)
@@ -139,9 +118,7 @@ async def proxied(
         answer = await client.send(upstream, stream=True)
 
     except httpx2.HTTPError as error:
-        # The reason is this deployment's business, not the browser's:
-        # it names the address of a service the browser cannot reach
-        # and has nothing to do about.
+        # Do not include the API's address in the response.
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
             detail='The star-pass API could not be reached.'
@@ -153,7 +130,7 @@ async def proxied(
 async def _answered(
         answer: httpx2.Response
 ) -> Response:
-    """ Return what the API said, in the shape it said it.
+    """ Return the API's response.
 
         Args:
             answer (httpx2.Response):
@@ -240,9 +217,8 @@ async def _body_within_limit(
 ) -> bytes:
     """ Return the request body, or refuse one that is too large.
 
-        Read a chunk at a time and measured as it arrives, so a body
-        that lies about its length is refused at the limit rather than
-        after it has all been held.
+        Measures the body while reading it, and stops at the limit. The
+        'Content-Length' header may be wrong.
 
         Args:
             request (Request):
@@ -285,12 +261,10 @@ def _session_or_refuse(
 ) -> str:
     """ Return the session this request arrived with, or refuse it.
 
-        Asked of every method.  A request without one is forwarded
-        carrying the service's credential and no check, so the session
-        is what stands between network reach and the database.
+        Required for every method, because this service adds the API
+        token to every request it forwards.
 
-        The middleware mints one on the way out of the page, so a
-        browser has a session before its own code asks for anything.
+        A browser gets its session when it loads the web UI.
 
         Args:
             request (Request):
@@ -322,12 +296,9 @@ def _check_the_write_is_ours(
 ) -> None:
     """ Refuse a write that did not come from this page.
 
-        Three things have to hold: the browser has a session, the
-        token derived from it arrived in a header, and nothing says
-        the request came from another site.  The session is checked
-        for every method and arrives here as an argument; a header is
-        what an off-site form cannot set, so the token is a write
-        concern.
+        Checks the CSRF token and the origin.  '_session_or_refuse'
+        checks the session.  A form on another site cannot set the CSRF
+        header.
 
         Args:
             request (Request):
@@ -362,13 +333,10 @@ def _check_the_write_is_ours(
 def _from_elsewhere(
         request: Request
 ) -> bool:
-    """ Return whether a write says it came from another site.
+    """ Return whether a write came from another site.
 
-        The host is compared rather than the whole origin: a proxy
-        terminates TLS in front of this service, so the scheme
-        the browser used and the scheme this process sees are
-        different by design, and comparing them would refuse every
-        write in a real deployment.
+        Compares the host but not the scheme, because Caddy ends TLS and
+        this service receives HTTP.
 
         Args:
             request (Request):

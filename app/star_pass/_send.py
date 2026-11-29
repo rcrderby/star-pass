@@ -264,7 +264,8 @@ def _record(
             run_id=run_id,
             identities=[shift.identity for shift in shifts],
             principal_id=principal_id,
-            idempotency_key=idempotency_key
+            idempotency_key=idempotency_key,
+            slots=[shift.slots for shift in shifts]
         )
         RunRepository(connection=connection).mark_sent(
             run_id=run_id,
@@ -297,6 +298,28 @@ def blocked_message(
     return (
         f'The run was not sent because {blocking} events cannot become '
         'shifts. Correct the events, then send the run again.'
+    )
+
+
+def finished_message(
+        run_id: str
+) -> str:
+    """ Return what to say about a run whose send already finished.
+
+        Shared by the send and the contract.
+
+        Args:
+            run_id (str):
+                Run the caller asked to send.
+
+        Returns:
+            message (str):
+                What to tell the caller.
+    """
+
+    return (
+        f'Run ID {run_id} was sent to Amplify and may not be sent '
+        'again. Start a new run to collect events.'
     )
 
 
@@ -557,8 +580,8 @@ def send(
 
         Raises:
             ValidationError:
-                If there is no such run, or an event in it cannot
-                become a shift.
+                If there is no such run, its send already finished, or
+                an event in it cannot become a shift.
 
             UpstreamError:
                 If an opportunity cannot be read, or Amplify refuses a
@@ -571,12 +594,18 @@ def send(
                 The run as it now stands.
     """
 
+    run = RunRepository(connection=connection).get(run_id=run_id)
     gathered = read_run_for_send(connection=connection, run_id=run_id)
 
-    if gathered is None:
+    if run is None or gathered is None:
         _refuse(
             message=f'There is no run with the identifier "{run_id}".'
         )
+
+    # Refuse a sent run before reading Amplify.  A partly sent run
+    # continues, and creates only its missing shifts.
+    if run.status == RUN_STATUS_SENT:
+        _refuse(message=finished_message(run_id=run_id))
 
     events, opportunities = gathered
     asked = asked_for(events=events)

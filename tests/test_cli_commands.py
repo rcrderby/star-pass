@@ -782,6 +782,67 @@ class TestShowingWhatARunLeftOut:
         ) == str(len(left_out))
 
 
+class TestShowingWhatARunSent:
+    @pytest.fixture(name='show_sent')
+    def fixture_show_sent(
+        self,
+        capsys: pytest.CaptureFixture,
+        cli: Callable[..., int],
+        sent: Any,
+        populated: str
+    ) -> Callable[..., Tuple[str, List[str]]]:
+        """ Return a way to show one sent shift. """
+
+        def show(**recorded: Any) -> Tuple[str, List[str]]:
+            """ Return the command's output, and the shift's columns. """
+            sent.record(
+                run_id=populated,
+                identities=[('905196', '2026-09-03', '19:15', '21:30')],
+                principal_id='someone',
+                idempotency_key='attempt',
+                **recorded
+            )
+
+            assert cli('runs', 'sent', populated) == 0
+
+            shown = capsys.readouterr().out
+
+            return shown, next(
+                line.split()
+                for line in shown.splitlines()
+                if line.startswith('2026-09-03')
+            )
+
+        return show
+
+    def test_each_opportunity_is_headed_and_each_shift_listed(
+        self,
+        show_sent: Callable[..., Tuple[str, List[str]]]
+    ) -> None:
+        shown, row = show_sent(slots=[4])
+
+        assert 'Adult Scrimmages: Skating Officials (905196)' in shown
+        assert row[:4] == ['2026-09-03', '19:15-21:30', '135', '4']
+        assert row[-1] == 'someone'
+
+    def test_a_shift_with_no_recorded_slots_shows_none(
+        self,
+        show_sent: Callable[..., Tuple[str, List[str]]]
+    ) -> None:
+        _shown, row = show_sent()
+
+        assert row[3] == _render.NOTHING
+
+    def test_a_run_that_sent_nothing_says_so(
+        self,
+        capsys: pytest.CaptureFixture,
+        cli: Callable[..., int],
+        populated: str
+    ) -> None:
+        assert cli('runs', 'sent', populated) == 0
+        assert 'not created any shifts' in capsys.readouterr().out
+
+
 class TestWhyAnEventCannotBeSent:
     def test_every_reason_the_core_publishes_is_worded(self) -> None:
         # A reason with no wording shows as its identifier, which is

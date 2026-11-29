@@ -853,6 +853,10 @@ class SentShift:
                 The key the send was made under.  Kept per shift
                 rather than only per request, so that the rows one
                 attempt created can be told from the rows another did.
+
+            slots (int, optional):
+                Volunteer count sent with the shift.  None when it was
+                not recorded.
     """
 
     run_id: str
@@ -863,6 +867,7 @@ class SentShift:
     sent_at: str
     principal_id: str
     idempotency_key: str
+    slots: Optional[int] = None
 
 
 @dataclass(frozen=True)

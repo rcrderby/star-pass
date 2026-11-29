@@ -1,22 +1,15 @@
 #!/usr/bin/env python3
 """ Building the front-end service.
 
-    A factory rather than a module-level application, as the API
-    service has: the process starts when something asks for it, not
-    when a module is imported, so a test can build one against its own
-    settings.
+    'create_app' is a factory, so a test can build an application with
+    its own settings.
 
-    Three things happen here and nowhere else.  The connection to the
-    API is opened once and closed once, so a proxy keeps its pooling.
-    A browser without a session is given one on the way out.  And the
-    page is served from this origin, the only one it can work from.
+    The application opens one connection pool to the API, starts browser
+    sessions, and serves the web UI.
 
-    Order matters where the page is mounted.  It answers everything
-    under the root, so the proxy is included first and the mount takes
-    what is left; the other order would serve a file, or a refusal,
-    where an API call was meant to go.  The page's own paths are added
-    between the two, or the mount would answer '/settings' with a 404
-    before they were reached.
+    Add the proxy, then the web UI's paths, then the mount at the root.
+    The mount matches every path, so anything added after it is
+    unreachable.
 """
 
 # Imports - Python Standard Library
@@ -31,6 +24,7 @@ from fastapi.staticfiles import StaticFiles
 
 # Imports - Local
 from . import _defaults
+from ._caching import add_cache_headers
 from ._configuration import check_configuration
 from ._headers import add_security_headers
 from ._logging import send_server_logs_the_same_way
@@ -43,15 +37,12 @@ from ._sessions import session_of, started
 async def _lifespan(
         api: FastAPI
 ) -> AsyncIterator[None]:
-    """ Adopt the server's log lines, and hold one connection pool.
+    """ Configure the server's loggers, and open one connection pool.
 
-        The pool lasts the process's life: a client made per request
-        would open a connection per request and lose the pooling that
-        makes a proxy cheap.
+        The pool stays open until the application stops.
 
-        Uvicorn configures its own loggers as it boots, which is after
-        this module is imported, so they are taken over here rather
-        than at import.
+        Uvicorn configures its loggers after this module is imported, so
+        this function replaces their handlers at startup.
 
         Args:
             api (FastAPI):
@@ -78,11 +69,8 @@ def _answer_the_screens_with_the_page(
 ) -> None:
     """ Answer each of the page's own paths with the page.
 
-        The page routes itself, so every one of them draws a different
-        screen in the browser and every one of them is the same file
-        here.  Registered from the tuple rather than written out, so
-        that adding a screen is one line in one place and the test
-        holding the page's table to this list has one list to hold.
+        Every path in 'SCREEN_PATHS' returns the same file.  The web UI
+        selects the screen to show.
 
         Args:
             api (FastAPI):
@@ -101,9 +89,7 @@ def _answer_the_screens_with_the_page(
             path=path,
             endpoint=page,
             methods=['GET'],
-            # Nothing here is a published surface: this service
-            # generates no specification at all, and a screen is not
-            # an operation a client calls.
+            # This service does not publish an API specification.
             include_in_schema=False
         )
 
@@ -116,18 +102,13 @@ def _send_the_slashed_form_to_this_one(
 ) -> None:
     """ Send a screen's trailing-slash address to the screen.
 
-        A person who deletes the run identifier out of '/runs/<id>' is
-        left holding '/runs/', which the mount at the root would answer
-        with a refusal document as raw JSON.
+        Redirects a path such as '/runs/' to '/runs'.
 
-        A router redirects a trailing slash to the path without one,
-        but only where nothing else matches first, and the mount
-        matches everything under the root.  This is that redirect,
-        registered before the mount is reached, per screen rather than
-        as a rule about slashes.
+        The mount at the root matches every path, so add this redirect
+        before the mount.
 
-        Temporary rather than permanent: a permanent redirect is cached
-        by the browser past any chance to change its mind.
+        The redirect is temporary because browsers cache permanent
+        redirects.
 
         Args:
             api (FastAPI):
@@ -148,12 +129,8 @@ def _send_the_slashed_form_to_this_one(
     async def to_the_screen(request: Request) -> RedirectResponse:
         """ Answer with the address without the slash. """
 
-        # Rebuilt from the request rather than from 'path', which
-        # carries the parameter's name where a run identifier goes,
-        # and through the address's own 'replace' rather than by
-        # editing its text, so that whatever followed the path -- the
-        # revision a preview was opened at, for one -- is still there
-        # when the screen draws.
+        # Uses the request's URL, which includes the run ID and any
+        # query string.
         return RedirectResponse(
             url=str(
                 request.url.replace(path=request.url.path.rstrip('/'))
@@ -188,16 +165,14 @@ def create_app() -> FastAPI:
 
     api = FastAPI(
         title='star-pass front end',
-        # Nothing here is a published surface: the API is the
-        # contract, and this is one client of it.  A generated
-        # specification of a proxy would describe the same operations
-        # a second time and eventually differently.
+        # This service does not publish an API specification.
         openapi_url=None,
         lifespan=_lifespan
     )
 
     add_problem_handlers(api=api)
     add_security_headers(api=api)
+    add_cache_headers(api=api)
     api.include_router(proxy_router)
     _answer_the_screens_with_the_page(api=api)
     api.mount(

@@ -37,6 +37,7 @@ from star_pass._reading import (
     read_run_detail,
     read_run_for_send,
     read_run_history,
+    read_run_sent,
     read_run_uncollected
 )
 from star_pass._records import Revision, Run
@@ -48,6 +49,7 @@ from star_pass._repository import (
 from star_pass_contract import (
     no_such_job,
     no_such_run,
+    why_not_change,
     to_calendar_credential_view,
     to_config_view,
     to_credential_view,
@@ -56,6 +58,7 @@ from star_pass_contract import (
     to_preview_view,
     to_revision_views,
     to_run_view,
+    to_sent_views,
     to_uncollected_views,
     to_unmatched_title_views
 )
@@ -84,6 +87,7 @@ HANDLERS = {
     ('GET', '/v1/runs/{run_id}'): '_run',
     ('GET', '/v1/runs/{run_id}/revisions'): '_revisions',
     ('GET', '/v1/runs/{run_id}/uncollected'): '_uncollected',
+    ('GET', '/v1/runs/{run_id}/sent'): '_sent_record',
     ('GET', '/v1/runs/{run_id}/preview'): '_preview',
     ('GET', '/v1/jobs/{job_id}'): '_job'
 }
@@ -605,7 +609,46 @@ class LocalClient(OperationCaller, LocalWrites, Operations):
             view.model_dump(by_alias=True, mode='json')
             for view in to_uncollected_views(
                 uncollected=found.uncollected,
-                in_revision=found.in_revision
+                in_revision=found.in_revision,
+                may_change=why_not_change(run=found.run) is None
+            )
+        ]
+
+    def _sent_record(
+            self,
+            run_id: str
+    ) -> List[Dict[str, Any]]:
+        """ Return what the run created in Amplify.
+
+            Read from the local database.
+
+            Args:
+                run_id (str):
+                    Run to read.
+
+            Raises:
+                ApiProblem:
+                    If there is no such run.
+
+            Returns:
+                answer (List[Dict[str, Any]]):
+                    One group per opportunity the run created shifts
+                    under.
+        """
+
+        with self._opened() as connection:
+            found = read_run_sent(connection=connection, run_id=run_id)
+
+        if found is None:
+            raise self._missing(detail=no_such_run(run_id=run_id))
+
+        sent, opportunities = found
+
+        return [
+            view.model_dump(by_alias=True, mode='json')
+            for view in to_sent_views(
+                sent=sent,
+                opportunities=opportunities
             )
         ]
 

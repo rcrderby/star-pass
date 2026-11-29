@@ -56,7 +56,8 @@ from ._sending import (
     event_line,
     job_text,
     preview_text,
-    send_restatement
+    send_restatement,
+    sent_text
 )
 
 # Constants
@@ -283,6 +284,14 @@ COMMANDS = (
         ),
         operation='list_uncollected',
         render=uncollected_text,
+        argument='run_id'
+    ),
+    Command(
+        group='runs',
+        word='sent',
+        summary='Show the shifts a run created in Amplify.',
+        operation='list_sent',
+        render=sent_text,
         argument='run_id'
     ),
     Command(

@@ -364,5 +364,13 @@ MIGRATIONS = {
                 'ADD COLUMN calendar_note TEXT'
             )
         )
+    ),
+    12: (
+        # The volunteer count sent with each shift.
+        Step(
+            table='sent_shifts',
+            column='slots',
+            statement='ALTER TABLE sent_shifts ADD COLUMN slots INTEGER'
+        ),
     )
 }

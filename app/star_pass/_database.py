@@ -47,7 +47,7 @@ DATABASE_BUSY_TIMEOUT = _defaults.DATABASE_BUSY_TIMEOUT
 # forward.  A later one means the file was written by a newer version
 # of the application, which is a deployment problem rather than
 # something to guess at.
-SCHEMA_VERSION = 11
+SCHEMA_VERSION = 12
 
 # Pragmas applied to every connection.  'foreign_keys' is off by
 # default and is per-connection rather than stored in the file, so
@@ -241,7 +241,8 @@ SCHEMA_STATEMENTS = (
     #
     # The reference to 'runs' does not cascade, unlike every other one
     # above.  This record is never purged, so a deletion that would
-    # take it away fails rather than succeeding quietly.
+    # take it away fails rather than succeeding quietly.  'slots' is
+    # outside the key and null on rows recorded before it was tracked.
     """
     CREATE TABLE IF NOT EXISTS sent_shifts (
         run_id           TEXT NOT NULL REFERENCES runs (id),
@@ -252,6 +253,7 @@ SCHEMA_STATEMENTS = (
         sent_at          TEXT NOT NULL,
         principal_id     TEXT NOT NULL,
         idempotency_key  TEXT NOT NULL,
+        slots            INTEGER,
         PRIMARY KEY (run_id, need_id, date, shift_start, shift_end)
     )
     """,

@@ -37,6 +37,7 @@ import {
   HOME,
   RUN,
   RUN_PREVIEW,
+  RUN_SENT,
   RUN_UNCOLLECTED,
   RUNS,
   Router,
@@ -47,6 +48,7 @@ import { RunsScreen } from './runs/screen.js';
 import { failureState } from './screens.js';
 import {
   ReviewScreen,
+  SENT_VIEW,
   SHIFTS_VIEW,
   UNCOLLECTED_VIEW
 } from './review/screen.js';
@@ -55,10 +57,17 @@ import { SettingsScreen } from './settings/screen.js';
 import { shell } from './shell.js';
 import { Appearance } from './theme.js';
 
-/* Which tab each of a run's two addresses draws. */
+/* The tab for each of a run's addresses, and the address for each
+ * tab. */
 const VIEW_OF = {
   [RUN]: SHIFTS_VIEW,
-  [RUN_UNCOLLECTED]: UNCOLLECTED_VIEW
+  [RUN_UNCOLLECTED]: UNCOLLECTED_VIEW,
+  [RUN_SENT]: SENT_VIEW
+};
+const ROUTE_OF = {
+  [SHIFTS_VIEW]: RUN,
+  [UNCOLLECTED_VIEW]: RUN_UNCOLLECTED,
+  [SENT_VIEW]: RUN_SENT
 };
 
 /** Draw the page.
@@ -307,6 +316,17 @@ async function start() {
       return;
     }
 
+    /* A run that may not be sent has no preview. Show the Sent tab if
+     * the run has sent shifts, or the run if it has not. */
+    if (name === RUN_PREVIEW && run.maySend === false) {
+      /* Replaces the preview address in the history, so that Back
+       * skips it. */
+      router.say(pathFor(run.sentAt ? RUN_SENT : RUN, runId));
+      router.draw();
+
+      return;
+    }
+
     if (name === RUN_PREVIEW) {
       show(
         new SendingScreen(
@@ -324,10 +344,7 @@ async function start() {
         { runs, run, revisions, config, view: VIEW_OF[name] },
         {
           onOpenRun: (chosen) => router.go(pathFor(RUN, chosen)),
-          onView: (view) => router.go(pathFor(
-            view === UNCOLLECTED_VIEW ? RUN_UNCOLLECTED : RUN,
-            runId
-          )),
+          onView: (view) => router.go(pathFor(ROUTE_OF[view], runId)),
           onSeeInterrupted: () => seeInterrupted(run),
           onCollectNew: () => collect(config),
           onCollectAgain: () => collect(config, run.id),

@@ -23,6 +23,9 @@ const NOTHING_YET = (
   'This run has no changes. Your edits will display here.'
 );
 
+/* Shown instead when the run has sent shifts. */
+const NOTHING_CHANGED = 'This run was sent with no changes.';
+
 /** Return how many changes were made in the revision being edited.
  *
  * Counted from the log rather than read off the revision, so it
@@ -143,7 +146,10 @@ export function changeLogPanel(state, context, onClose) {
       )
     ),
     entries.length === 0
-      ? el('p', { class: 'muted meta', text: NOTHING_YET })
+      ? el('p', {
+        class: 'muted meta',
+        text: run.mayChange === false ? NOTHING_CHANGED : NOTHING_YET
+      })
       : el(
         'ol',
         { class: 'log-entries' },

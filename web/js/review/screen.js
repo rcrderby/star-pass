@@ -25,6 +25,7 @@ import {
   editEvents,
   idempotencyKey,
   listRevisions,
+  listSentShifts,
   listUncollected,
   listUnmatchedTitles,
   recordUnmatchedTitle,
@@ -39,6 +40,7 @@ import { FILTER_SELECTS, reviewBanners, RUN_FAILED } from './banners.js';
 import { metaText, reviewHeader } from './header.js';
 import { reviewTable } from './table.js';
 import { selectionToolbar, undoable } from './selection.js';
+import { sentView } from './sent.js';
 import { notedKey, uncollectedView } from './uncollected.js';
 
 /* What the hint above the table says. Which one depends on whether
@@ -56,6 +58,13 @@ const TIMES_OFFSET = (
   + 'note under each time says what that opportunity\'s setting is, '
   + 'and it stays put when you edit a time. Changes save as you make '
   + 'them.'
+);
+
+/* Shown instead of the editing hint when the run has sent shifts. */
+const LOCKED = (
+  'This run sent shifts to Amplify, so its events cannot be changed. '
+  + 'The Sent tab lists the shifts Amplify was given. The change log '
+  + 'lists what was changed before the send.'
 );
 
 /* Said when the table has more columns than the window has room for. */
@@ -95,11 +104,13 @@ const CLEAR_FILTERS = 'Clear filters';
  * have to be the same word. */
 export const SHIFTS_VIEW = 'shifts';
 export const UNCOLLECTED_VIEW = 'uncollected';
+export const SENT_VIEW = 'sent';
 
 /* What did not happen, said above what is still readable. */
 const NOT_CHANGED = 'That change was not made.';
 const NOT_NOTED = 'That title was not noted.';
 const NOT_READ = 'What this run left out could not be read.';
+const NOT_READ_SENT = 'What this run sent could not be read.';
 const NOT_SEALED = 'That revision was not saved.';
 const NOT_REVERTED = 'This run was not taken back.';
 
@@ -107,6 +118,7 @@ const NOT_REVERTED = 'This run was not taken back.';
  * read has failed: a line saying something is happening, above a
  * notice saying it did not, is the screen contradicting itself. */
 const READING = 'Reading what this run left out';
+const READING_SENT = 'Reading what this run sent';
 
 /* Offered when that read did not arrive. */
 const TRY_AGAIN = 'Try again';
@@ -221,7 +233,9 @@ function toolbar(state, shown, handlers) {
   return el(
     'div',
     { class: 'toolbar card elev-sm' },
-    el(
+
+    /* Select-all is only for a run that may be changed. */
+    state.run.mayChange === false ? null : el(
       'button',
       {
         type: 'button',
@@ -351,7 +365,11 @@ export class ReviewScreen {
       uncollected: null,
       noted: null,
       notedKeys: new Set(),
-      reading: false
+      reading: false,
+
+      /* The Sent tab's shifts, read when the tab first opens. */
+      sent: null,
+      readingSent: false
     };
 
     this.handlers = handlers;
@@ -383,6 +401,10 @@ export class ReviewScreen {
     if (this.state.view === UNCOLLECTED_VIEW) {
       this.loadUncollected();
     }
+
+    if (this.state.view === SENT_VIEW) {
+      this.loadSent();
+    }
   }
 
   /** Return what the rows are drawn against.
@@ -413,6 +435,9 @@ export class ReviewScreen {
       collapsed: this.state.collapsed,
       selection: this.state.selection,
       busy: this.state.busy,
+
+      /* Whether the rows are read-only. */
+      locked: run.mayChange === false,
       onToggleDay: (day) => this.toggleDay(day),
       onToggleSelected: (eventId) => this.toggleSelected(eventId),
       /* One operation or several, applied as one action: a start
@@ -446,6 +471,12 @@ export class ReviewScreen {
   redraw() {
     if (this.state.view === UNCOLLECTED_VIEW) {
       this.drawUncollected();
+
+      return;
+    }
+
+    if (this.state.view === SENT_VIEW) {
+      this.drawSent();
 
       return;
     }
@@ -528,7 +559,8 @@ export class ReviewScreen {
 
         this.redraw();
       },
-      onSeeInterrupted: () => this.handlers.onSeeInterrupted()
+      onSeeInterrupted: () => this.handlers.onSeeInterrupted(),
+      onSeeSent: () => this.handlers.onView(SENT_VIEW)
     };
 
     /* Each of these is one operation naming every selected event, not
@@ -566,12 +598,14 @@ export class ReviewScreen {
         ? ''
         : refusalNotice(this.state.refusal),
       toolbar(this.state, shown.length, handlers),
-      this.state.selection.size > 0
+      this.state.selection.size > 0 && !context.locked
         ? selectionToolbar(this.state, context, bulk, hidden)
         : '',
       el('p', {
         class: 'table-hint muted note',
-        text: anyOffset ? TIMES_OFFSET : TIMES_MATCH
+        text: context.locked
+          ? LOCKED
+          : (anyOffset ? TIMES_OFFSET : TIMES_MATCH)
       }),
       el(
         'p',
@@ -703,32 +737,17 @@ export class ReviewScreen {
    * @returns {void}
    */
   drawUncollected() {
-    const { refusal, reading, uncollected, noted } = this.state;
+    const { reading, uncollected, noted } = this.state;
     const readable = uncollected !== null && noted !== null;
 
     fill(
       this.body,
-      refusal === null ? null : refusalNotice(refusal),
-      reading
-        ? el(
-          'p',
-          { class: 'reading muted meta' },
-          icon('circle-notch'),
-          el('span', { text: READING })
-        )
-        : null,
-      readable || reading
-        ? null
-        : el(
-          'button',
-          {
-            type: 'button',
-            class: 'btn btn-secondary self-start',
-            onclick: () => this.loadUncollected()
-          },
-          icon('arrows-clockwise'),
-          TRY_AGAIN
-        ),
+      ...this.readingParts({
+        reading,
+        readable,
+        words: READING,
+        onRetry: () => this.loadUncollected()
+      }),
       readable
         ? uncollectedView(this.state, {
           onAdd: (eventId) => this.addFromWindow(eventId),
@@ -741,6 +760,91 @@ export class ReviewScreen {
      * rather than left showing, because the toggle that opens it is
      * on the other tab and there would be no way to close it. */
     this.panel.replaceChildren();
+  }
+
+  /** Return a tab's refusal, loading message, and retry button.
+   *
+   * The loading message and the retry button never show together.
+   *
+   * @param {Object} read The state of the request.
+   * @param {boolean} read.reading Whether the request is in progress.
+   * @param {boolean} read.readable Whether the data has loaded.
+   * @param {string} read.words The loading message.
+   * @param {Function} read.onRetry What the retry button does.
+   * @returns {Array<HTMLElement|null>} The three parts, each null when
+   *     it does not apply.
+   */
+  readingParts({ reading, readable, words, onRetry }) {
+    const { refusal } = this.state;
+
+    return [
+      refusal === null ? null : refusalNotice(refusal),
+      reading
+        ? el(
+          'p',
+          { class: 'reading muted meta' },
+          icon('circle-notch'),
+          el('span', { text: words })
+        )
+        : null,
+      readable || reading
+        ? null
+        : el(
+          'button',
+          {
+            type: 'button',
+            class: 'btn btn-secondary self-start',
+            onclick: onRetry
+          },
+          icon('arrows-clockwise'),
+          TRY_AGAIN
+        )
+    ];
+  }
+
+  /** Draw the Sent tab.
+   *
+   * @returns {void}
+   */
+  drawSent() {
+    const { readingSent, sent } = this.state;
+
+    fill(
+      this.body,
+      ...this.readingParts({
+        reading: readingSent,
+        readable: sent !== null,
+        words: READING_SENT,
+        onRetry: () => this.loadSent()
+      }),
+      sent === null ? null : sentView(this.state)
+    );
+
+    /* The change log does not show on this tab. */
+    this.panel.replaceChildren();
+  }
+
+  /** Read the Sent tab's shifts.
+   *
+   * @returns {Promise<void>} When the tab has redrawn.
+   */
+  async loadSent() {
+    if (this.state.readingSent) {
+      return;
+    }
+
+    this.state.readingSent = true;
+    this.state.refusal = null;
+    this.redraw();
+
+    try {
+      this.state.sent = await listSentShifts(this.state.run.id);
+    } catch (error) {
+      this.refused(error, NOT_READ_SENT);
+    } finally {
+      this.state.readingSent = false;
+      this.redraw();
+    }
   }
 
   /** Return the header, built against what the screen now shows.
@@ -846,6 +950,10 @@ export class ReviewScreen {
 
     if (view === UNCOLLECTED_VIEW && this.state.uncollected === null) {
       this.loadUncollected();
+    }
+
+    if (view === SENT_VIEW && this.state.sent === null) {
+      this.loadSent();
     }
   }
 

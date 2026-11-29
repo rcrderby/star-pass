@@ -4,7 +4,7 @@
 # pylint: disable=missing-function-docstring,missing-class-docstring
 
 # Imports - Python Standard Library
-from typing import Callable
+from typing import Callable, List, Optional
 
 # Imports - Third-Party
 import pytest
@@ -25,13 +25,15 @@ OTHER_IDENTITY: ShiftIdentity = ('654321', '2026-09-06', '09:00', '23:00')
 def record_one(
     sent: SentShiftRepository,
     run_id: str,
-    identity: ShiftIdentity
+    identity: ShiftIdentity,
+    slots: Optional[List[int]] = None
 ) -> None:
     sent.record(
         run_id=run_id,
         identities=(identity,),
         principal_id=PRINCIPAL,
-        idempotency_key=KEY
+        idempotency_key=KEY,
+        slots=slots
     )
 
 
@@ -259,3 +261,47 @@ class TestTheRecordAndTheIdentityAgree:
             event.shift_start,
             event.shift_end
         )
+
+
+class TestTheSlotsASendAskedFor:
+    def test_they_are_kept_with_each_shift(
+        self,
+        sent: SentShiftRepository,
+        run_id: str,
+        shift_identity: ShiftIdentity
+    ) -> None:
+        record_one(
+            sent=sent,
+            run_id=run_id,
+            identity=shift_identity,
+            slots=[6]
+        )
+
+        assert sent.list_for_run(run_id=run_id)[0].slots == 6
+
+    def test_none_are_kept_when_none_are_given(
+        self,
+        sent: SentShiftRepository,
+        run_id: str,
+        shift_identity: ShiftIdentity
+    ) -> None:
+        record_one(sent=sent, run_id=run_id, identity=shift_identity)
+
+        assert sent.list_for_run(run_id=run_id)[0].slots is None
+
+    def test_a_count_per_shift_is_required(
+        self,
+        sent: SentShiftRepository,
+        run_id: str,
+        shift_identity: ShiftIdentity
+    ) -> None:
+        # Counts match shifts by position.
+        with pytest.raises(ValueError):
+            record_one(
+                sent=sent,
+                run_id=run_id,
+                identity=shift_identity,
+                slots=[]
+            )
+
+        assert sent.list_for_run(run_id=run_id) == []

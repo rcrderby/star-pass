@@ -36,6 +36,7 @@ from star_pass_contract import (
     EditView,
     IDEMPOTENCY_KEY_HEADER,
     to_edit_view,
+    why_not_change,
     WriteRefusals
 )
 from . import _defaults
@@ -72,7 +73,9 @@ REFUSALS = WriteRefusals(
         'request and writes no changes.\n\n`set_start` and `set_end` '
         'set the **shift** times sent to Amplify. `undo` restores an '
         'event\'s collected opportunity, shift times, and volunteer '
-        'count.\n\nRequires an `Idempotency-Key` header. A retry with '
+        'count.\n\n**Refused for a run that sent shifts to Amplify**, '
+        'partly or fully. Start a new run to collect events instead.'
+        '\n\nRequires an `Idempotency-Key` header. A retry with '
         'the same key receives the first answer. A key sent with '
         'different operations is refused.'
     ),
@@ -113,8 +116,8 @@ async def edit_events(
         Raises:
             HTTPException:
                 404 when there is no such run, 409 when an operation
-                cannot be applied, 422 when the key carries a different
-                request.
+                cannot be applied or the run has sent, 422 when the
+                key carries a different request.
 
         Returns:
             edited (EditView):
@@ -163,7 +166,8 @@ def _pulled_in(
 
         Raises:
             HTTPException:
-                404 when there is no such run.
+                404 when there is no such run, 409 when the run has
+                sent shifts to Amplify.
 
             ValidationError:
                 If the event may not be pulled into this run.
@@ -175,6 +179,17 @@ def _pulled_in(
             added (EditView):
                 The revision as it now is, and what was logged.
     """
+
+    # Refuse a sent run before reading the event or Amplify.
+    before = RunRepository(connection=connection).get(run_id=run_id)
+
+    if before is None:
+        raise missing_run(run_id=run_id)
+
+    refusal = why_not_change(run=before)
+
+    if refusal is not None:
+        raise conflict(detail=refusal)
 
     added = pull_in(
         connection=connection,
@@ -217,7 +232,8 @@ def _pulled_in(
         'search term returned. Events excluded by title, all-day '
         'events, and untitled events are refused. An event already in '
         'the revision is also refused, so a repeated request does not '
-        'add a duplicate row.\n\nThe added event is matched and timed '
+        'add a duplicate row. A run that sent shifts to Amplify, '
+        'partly or fully, is refused.\n\nThe added event is matched and timed '
         'the same way a collected event is, and is marked as manually '
         'added. Reverting to revision 1 removes the event and returns '
         'it to the uncollected list.\n\nIf the event has an Amplify '

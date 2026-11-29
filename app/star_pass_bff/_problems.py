@@ -1,19 +1,16 @@
 #!/usr/bin/env python3
-""" Saying no in the shape the API says it, and recording that it said so.
+""" Problem documents and log entries for refused requests.
 
-    A caller sees problem documents (RFC 9457) whichever side refused.
-    The API's are passed through untouched; the few this service
-    raises are shaped here to match, reference included, because a
-    refusal a caller can quote is one that can be answered.
+    Problem documents (RFC 9457) from this service and the API have the
+    same format.  This service does not change the API's problem
+    documents.
 
-    Every refusal is logged against that reference.  This service
-    enforces a session, a token, an origin and a body size, and a
-    status code in an access log cannot say which of them answered.
+    Each refusal's log entry includes the reference in its problem
+    document.
 
-    The handler is registered on Starlette's base HTTPException rather
-    than FastAPI's subclass: the page mounted at the root raises the
-    base for a path it does not hold, and a handler on the subclass
-    alone would let that out in a different shape.
+    The handler is for Starlette's HTTPException, because the mount at
+    the root raises it for a missing file.  FastAPI's subclass does not
+    include it.
 """
 
 # Imports - Python Standard Library
@@ -30,8 +27,7 @@ from ._logging import get_logger
 # What a problem document is sent as.
 PROBLEM_MEDIA_TYPE = 'application/problem+json'
 
-# The type identifier of a refusal with nothing more specific to say,
-# which is what a status code alone means.
+# The problem type for a refusal described by its status code.
 PROBLEM_TYPE_BLANK = 'about:blank'
 
 # Module logger
@@ -89,9 +85,8 @@ def _log_refusal(
 ) -> None:
     """ Record one refusal against the reference the caller was given.
 
-        The method and path, and nothing else off the request: a query
-        string is the caller's to write, and this line is not the place
-        to find out what they put in it.
+        Logs only the request's method and path.  Do not log the query
+        string.
 
         Args:
             request (Request):
