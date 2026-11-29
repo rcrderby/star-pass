@@ -1,22 +1,14 @@
 #!/usr/bin/env python3
 """ Logging configuration for the front-end service.
 
-    One handler on the root logger, writing JSON to standard error, so
-    that a deployment reads one format from both containers.
+    One handler on the root logger writes JSON to standard error.
 
-    What this service records is what it refused and why.  The API
-    logs every refusal against the reference the caller was given;
-    this process now enforces a session, a token, an origin and a body
-    size, and a status code alone cannot say which of them answered.
+    Each refusal's log line includes its reason and its reference.
 """
-# The formatter and the level resolution repeat the core's.  Sharing
-# one would mean importing the core, and
-# 'tests/test_bff_configuration.py' asserts the core never appears in
-# this package's import graph.  The repetition is what that boundary
-# costs, so this file is named in '.github/linters/.jscpd.json' as
-# well; 'tests/test_bff_logging.py' holds the two copies to each other,
-# for the reason 'test_bff_headers.py' holds the policy to the
-# Caddyfile's.
+# The formatter and the level lookup repeat the core's.  This package
+# must not import the core, and 'tests/test_bff_configuration.py' checks
+# that it does not.  'tests/test_bff_logging.py' checks that the two
+# copies match, and '.github/linters/.jscpd.json' excludes this file.
 # pylint: disable=duplicate-code
 
 # Imports - Python Standard Library
@@ -32,10 +24,7 @@ from ._exceptions import ConfigurationError
 # Constants
 PACKAGE_LOGGER_NAME = 'star_pass_bff'
 
-# The levels a deployment may ask for, by name.  A mapping rather than
-# a lookup on the 'logging' module: that module holds attributes in
-# capitals which are not levels, and a name it does not hold at all
-# would fall back to a default with nothing said about the typo.
+# The valid log levels, by name.
 LEVELS = {
     'CRITICAL': logging.CRITICAL,
     'ERROR': logging.ERROR,
@@ -56,13 +45,9 @@ SERVER_LOGGERS = (
 class JSONFormatter(logging.Formatter):
     """ Render a record as one line of JSON.
 
-        One line, so the reference that ties a refusal to the line
-        that produced it is a field rather than something to match
-        with a regular expression.
+        Each record is one line of JSON.
 
-        Records this service writes carry no credential: it holds one,
-        and no line here is given it.  A record adopted from the
-        server is formatted as the server produced it.
+        Do not log credentials.
     """
 
     def format(
@@ -77,9 +62,8 @@ class JSONFormatter(logging.Formatter):
 
             Returns:
                 line (str):
-                    The record as JSON.  Newlines inside the message
-                    are escaped by the encoder, so a record is always
-                    exactly one line.
+                    The record as one line of JSON.  The encoder escapes
+                    newlines.
         """
 
         written = {
@@ -130,10 +114,7 @@ def resolve_level(
 def configure_logging() -> logging.Logger:
     """ Put every log line on one stream in one format.
 
-        The handler goes on the root logger, so a package nobody
-        thought to name is still formatted rather than falling to
-        'logging.lastResort', which prints the bare message at
-        WARNING.
+        The root logger's handler formats records from every package.
 
         Idempotent: repeated calls do not attach a second handler.
 
@@ -155,8 +136,6 @@ def configure_logging() -> logging.Logger:
         isinstance(handler.formatter, JSONFormatter)
         for handler in root.handlers
     ):
-        # Standard error, so that a log line never lands in whatever
-        # is reading standard output.
         handler = logging.StreamHandler(stream=sys.stderr)
         handler.setFormatter(JSONFormatter())
         root.addHandler(handler)
@@ -171,18 +150,13 @@ def configure_logging() -> logging.Logger:
 def send_server_logs_the_same_way() -> None:
     """ Put the server's own lines through the same handler.
 
-        Uvicorn configures 'uvicorn' and 'uvicorn.access' with a
-        handler each and 'propagate' off, so without this a
-        container's output is JSON from the application and plain text
-        from the server carrying it.
+        Uvicorn adds its own handlers and turns off propagation.
 
-        Their handlers are taken away rather than re-dressed, so there
-        is one handler in the process and one place the format is
-        decided.
+        Removes those handlers, so that the root logger's handler
+        formats every record.
 
-        Called after the server has started, from the lifespan:
-        uvicorn applies its logging configuration as it boots, after
-        this module is imported.
+        Call this at startup, because Uvicorn configures its loggers
+        after this module is imported.
 
         Args:
             None.

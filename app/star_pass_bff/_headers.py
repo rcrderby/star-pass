@@ -1,21 +1,13 @@
 #!/usr/bin/env python3
 """ The policy the page is served under, set by the service itself.
 
-    The Caddyfile sets the same three headers, and two copies is the
-    arrangement rather than an oversight: a policy that arrives only
-    from the proxy is one the deployment happens to have rather than
-    one the application holds.  'docs/deployment.md' documents running
-    both services under bare uvicorn, and in that mode there is no
-    Caddy and there would be no policy at all.
+    The Caddyfile sets the same three headers.  This module also sets
+    them so that they apply when the service runs without Caddy.
 
-    The policy is load-bearing rather than decorative.  It makes
-    'href: opportunity.url' in 'web/js/review/table.js' safe against a
-    'javascript:' value arriving from upstream, and it is what leaves
-    the page no route out.
+    The Content-Security-Policy protects the 'href' values in
+    'web/js/review/table.js' from 'javascript:' URLs.
 
-    Two copies that can drift will, so a test holds this module and
-    the Caddyfile to each other, for the reason 'test_web_routes.py'
-    holds the page's route table and the service's to each other.
+    'tests/test_bff_headers.py' checks that the two copies match.
 """
 
 # Imports - Python Standard Library
@@ -24,14 +16,11 @@ from typing import Awaitable, Callable, Dict
 # Imports - Third-Party
 from fastapi import FastAPI, Request, Response
 
-# What the page is allowed to load, and from where.  It loads no
-# third-party script, style, font or image, and talks to no origin but
-# its own.  No 'unsafe-inline': the script and the stylesheet are
-# files, which is what lets this be strict rather than decorative.
+# Allows scripts, styles, fonts, and connections from this origin only.
+# Does not allow inline scripts or styles.
 #
-# 'form-action' is here rather than left to 'default-src', which it
-# does not fall back to: without it named, a form on this page may
-# submit anywhere.  Nothing here posts a form, so the answer is none.
+# 'form-action' does not use the 'default-src' value, so it must be set
+# here.
 CONTENT_SECURITY_POLICY = (
     "default-src 'self'; "
     "connect-src 'self'; "
@@ -41,15 +30,12 @@ CONTENT_SECURITY_POLICY = (
     "frame-ancestors 'none'"
 )
 
-# The whole policy, by header name.  Read by the middleware below and
-# by the test that holds this file and the Caddyfile to each other.
+# The security headers.  The Caddyfile must set the same values.
 SECURITY_HEADERS: Dict[str, str] = {
     'Content-Security-Policy': CONTENT_SECURITY_POLICY,
-    # A response typed 'application/json' is never run as script,
-    # whatever the browser would otherwise guess it was.
+    # Stops a browser from guessing a response's content type.
     'X-Content-Type-Options': 'nosniff',
-    # A path here names a run, an event or a person; there is nowhere
-    # off-site to send it to, and no reason to offer.
+    # Stops a browser from sending run paths to other sites.
     'Referrer-Policy': 'same-origin'
 }
 
@@ -58,11 +44,6 @@ def add_security_headers(
         api: FastAPI
 ) -> None:
     """ Set the policy on every response the service makes.
-
-        On every response rather than on the page alone: a module, a
-        stylesheet and a proxied answer are all things a browser is
-        given, and a header set in one place is one rule rather than
-        a list of exceptions.
 
         Args:
             api (FastAPI):

@@ -1,20 +1,15 @@
 #!/usr/bin/env python3
 """ The browser's session, and the token that proves a request is ours.
 
-    The one module that decides what a session is.  Everything else
-    asks it which session a request carries and whether the token
-    beside it is right.
+    Creates sessions, and checks session cookies and CSRF tokens.
 
-    A session is an opaque identifier and nothing else: there is no
-    login, so it carries no name, scope or token.  The CSRF token is
-    an HMAC of that identifier rather than a stored value, so the pair
-    is checked without a store and knowing one does not give you the
-    other, and restarting the service logs nobody out.
+    A session is a random ID with no user data.  The CSRF token is an
+    HMAC of that ID, so neither value is stored, and a restart does not
+    end sessions.
 
-    Three things make a write ours: the cookie is 'SameSite=Strict',
-    so a browser sends it on nothing an off-site page started; the
-    token arrives in a header, which an off-site form cannot set; and
-    the origin is checked.
+    Three checks protect writes: the session cookie is
+    'SameSite=Strict', the CSRF token must be in a header, and the
+    origin must match.
 """
 
 # Imports - Python Standard Library
@@ -29,8 +24,7 @@ from fastapi import Request, Response
 # Imports - Local
 from . import _defaults
 
-# How much randomness a session identifier carries.  Bytes before
-# encoding, so the value a browser holds is longer than this.
+# The number of random bytes in a session ID, before encoding.
 SESSION_BYTES = 32
 
 
@@ -78,9 +72,7 @@ def started(
 ) -> str:
     """ Give a response a new session, and return it.
 
-        Both cookies are set together, because a browser holding one
-        of them is a browser that cannot make a write and cannot be
-        told why.
+        Sets both cookies, because a write requires both.
 
         Args:
             response (Response):
@@ -119,12 +111,9 @@ def carries_our_token(
 ) -> bool:
     """ Return whether a request carries this session's token.
 
-        Compared in constant time, for the reason a credential is: a
-        comparison that stops at the first wrong character reports, in
-        how long it took, how much of the value was right.  As bytes,
-        because the str form refuses operands holding non-ASCII
-        characters, and Starlette decodes a header latin-1, so any byte
-        above 0x7F reaches here as one.
+        Uses a constant-time comparison to protect the token.  Compares
+        bytes, because the string comparison does not accept non-ASCII
+        characters.
 
         Args:
             request (Request):
@@ -135,7 +124,7 @@ def carries_our_token(
 
         Returns:
             carried (bool):
-                Whether the header holds the right token.
+                Whether the header has the correct token.
     """
 
     presented = request.headers.get(_defaults.CSRF_HEADER)
