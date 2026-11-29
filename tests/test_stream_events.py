@@ -1,11 +1,9 @@
 #!/usr/bin/env python3
-""" What arrives on a stream becomes a record, once, on one side.
+""" Tests for reading events from a stream.
 
-    The parsing is here rather than in the caller because the local
-    half answers the same operation from the database and has no wire
-    syntax to produce.  These tests hold the reading of the wire
-    format; that a caller gets the same record either way is held by
-    the client's own tests.
+    Only the remote client reads this format, because the local client
+    reads the database. Other tests check that both clients return the
+    same events.
 """
 
 # pylint: disable=missing-function-docstring,missing-class-docstring
@@ -25,8 +23,8 @@ from star_pass_client._stream import (
 )
 
 # Constants
-# A frame as the service writes one: named, carrying an object, and
-# ended by the blank line that says it is complete.
+# A complete frame has a name and a JSON object, and ends with a blank
+# line.
 A_FRAME = ['id: 7', 'event: progress', 'data: {"done": 1}', '']
 
 
@@ -63,15 +61,13 @@ class TestReadingAFrame:
     def test_the_break_between_data_lines_is_part_of_the_value(
         self
     ) -> None:
-        # Run together instead, two tokens on separate lines would
-        # become one, and the value read would be a number nobody
-        # sent rather than a frame that could not be read.
+        # Join the lines with a newline. Otherwise, '1' and '2' would
+        # become 12, which is a valid number.
         with pytest.raises(StreamProtocolError):
             read(['event: progress', 'data: {"done": 1', 'data: 2}', ''])
 
     def test_a_field_this_client_does_not_read_is_ignored(self) -> None:
-        # A sender is allowed to add fields, and a reader that refused
-        # one could not be extended without breaking every client.
+        # The service can add new fields.
         assert read(
             ['retry: 5000', 'event: progress', 'data: {"done": 1}', '']
         ) == [StreamEvent(kind='progress', payload={'done': 1})]
@@ -84,7 +80,7 @@ class TestReadingAFrame:
 
 class TestWhatIsNotAnEvent:
     def test_a_comment_reports_nothing(self) -> None:
-        # How the stream stays open while a job is quiet.
+        # These comments keep the stream open.
         assert not read([': keep-alive', ''])
 
     def test_a_comment_between_frames_leaves_them_alone(self) -> None:
@@ -96,9 +92,7 @@ class TestWhatIsNotAnEvent:
     def test_a_frame_the_stream_ended_in_the_middle_of_is_discarded(
         self
     ) -> None:
-        # The blank line is what says a frame is complete, so what
-        # arrived without one was cut off and there is no telling how
-        # much of it is missing.
+        # A frame with no blank line at the end is not complete.
         assert not read(['event: progress', 'data: {"done": 1}'])
 
     def test_an_unterminated_frame_does_not_lose_the_ones_before_it(
@@ -109,8 +103,7 @@ class TestWhatIsNotAnEvent:
 
 class TestAFrameThatCannotBeRead:
     def test_an_identifier_that_is_not_a_number_is_refused(self) -> None:
-        # Its only use is to be given back as the place to resume
-        # from, which a value nothing can compare cannot do.
+        # Clients use this number to continue a stream.
         with pytest.raises(StreamProtocolError) as error:
             read(['id: seven', 'event: progress', 'data: {}', ''])
 
@@ -125,7 +118,7 @@ class TestAFrameThatCannotBeRead:
             read(['event: progress', 'data: [1, 2]', ''])
 
     def test_a_frame_is_refused_rather_than_skipped(self) -> None:
-        # A report that was made and then dropped would leave a caller
-        # watching a job that had gone quiet for no recorded reason.
+        # Do not skip an invalid frame, because the caller would not
+        # know that an event is missing.
         with pytest.raises(StreamProtocolError):
             read(A_FRAME + ['event: progress', 'data: {', ''] + A_FRAME)

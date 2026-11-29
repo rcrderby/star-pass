@@ -1,58 +1,47 @@
-/* What the service resolved at start up, and how long it keeps what a
- * run leaves behind.
+/* The service's settings and retention periods.
  *
- * A pure reading of `GET /v1/config`: every value was answered by the
- * service, and nothing here works one out.
+ * Shows the values from `GET /v1/config`. Do not calculate any of them.
  *
- * **Two columns, not three.**  Where a value came from - a default,
- * the environment, fixed in the tool - is not published, so a third
- * column would be blank or invented.
+ * **Do not add a column for a setting's source**, because the API does
+ * not return it.
  *
- * The words are this client's.  The contract answers with a zone, a
- * threshold and three numbers of days, and saying what each is
- * measured from is the job of whoever shows it.
+ * This file has the text for each value.
  */
 
 import { el, icon } from '../dom.js';
 import { counted } from '../format.js';
 
-/* What a calendar searched for nothing in particular is said to be
- * searched for.  An empty query string is a value rather than an
- * absence: it returns the whole window, which is what makes a search
- * miss impossible on a calendar configured with one. */
+/* The text for an empty search term, which returns every event. */
 const EVERYTHING = 'All events';
 
-/* Stood in for a list the deployment configured nothing in. */
+/* The text for an empty list. */
 const NOTHING = '—';
 
-/* How a list of terms is joined. */
+/* The text between search terms. */
 const TERM_GAP = ', ';
 
-/* The note under the settings table.  The zone above is the one a
- * window's dates are read in, and it belongs to the service rather
- * than to whoever is looking at this page. */
+/* The text below the table, which explains that the time zone is the
+ * service's. */
 const TIMEZONE_NOTE = (
-  'Runs use the configured time zone to read and display calendar data.'
+  'Runs use this time zone to read and display League Calendar events.'
 );
 
-/* The note under the calendars table, one line per sentence. */
+/* The text below the calendars table, with one sentence on each line. */
 const SEARCH_NOTE = [
-  'Each search term requires a separate request to the League Calendar.',
-  'League Calendar events that do not match a search term are classified '
-    + 'as "Not Collected" and may be added to a run manually.'
+  'Each search term is a separate request to the League Calendar.',
+  'Events that do not match a search term are not collected. You may '
+    + 'add them to a run from its "Not Collected" tab.'
 ];
 
-/* What each row of the settings table is called and how its value is
- * worded.  A table rather than three builders, because the difference
- * between the rows is data. */
+/* Each setting's name, and a function to format its value. */
 const SETTINGS = [
   {
     name: 'Time zone',
     value: (config) => config.timezone
   },
   {
-    name: 'Match confidence threshold',
-    value: (config) => `${config.matchThreshold} out of 100`
+    name: 'Match threshold',
+    value: (config) => `${config.matchThreshold} of 100`
   },
   {
     name: 'Filtered event titles',
@@ -60,45 +49,38 @@ const SETTINGS = [
   }
 ];
 
-/* What is kept, for how long, and why that is the window it is on.
- * Three axes rather than one: the first two expire by age and
- * the third is answered by the data model coming to match a title,
- * and a single window over all three would delete the thing one of
- * them measures. */
+/* Each type of data, its retention period, and why it is kept.
+ * Unmatched titles are also removed when the data model matches them. */
 const STORES = [
   {
-    name: 'Job Logs',
-    kept: (retention) => `${counted(retention.jobLogDays, 'day')} after the `
-      + 'job finished',
-    note: 'The job itself is not removed with its log. The record of '
-      + 'when a run occurred and its outcome survives longer than the '
-      + 'run data.'
+    name: 'Job logs',
+    kept: (retention) => `${counted(retention.jobLogDays, 'day')} after a `
+      + 'job finishes',
+    note: 'The job itself remains.'
   },
   {
     name: 'Revisions',
     kept: (retention) => `${counted(retention.revisionDays, 'day')} after `
-      + 'the run last experienced activity',
-    note: 'The first and current revisions persist indefinitely. '
-      + 'Intermediate revisions expire.'
+      + 'a run was last changed',
+    note: 'The first revision and the current revision remain.'
   },
   {
-    name: 'Unmatched Titles',
+    name: 'Unmatched titles',
     kept: (retention) => `${counted(retention.unmatchedTitleDays, 'day')} `
       + 'after a title was last seen, or after the data model matches it',
-    note: 'Add an alias for a title to models/shift_info.yml to match it.'
+    note: 'To match a title, add an alias to models/shift_info.yml.'
   },
   {
-    name: 'Sent Shifts',
-    kept: () => 'Indefinite',
-    note: 'Shift data sent to Amplify is retained to prevent duplicate '
-      + 'shifts.'
+    name: 'Sent shifts',
+    kept: () => 'Indefinitely',
+    note: 'Sent shifts are retained to prevent duplicate shifts.'
   }
 ];
 
-/** Return what one calendar's window is searched for.
+/** Return the text for a calendar's search terms.
  *
- * @param {Object} calendar A calendar, as the configuration lists it.
- * @returns {string} The terms, or what an empty one means.
+ * @param {Object} calendar The calendar from the configuration.
+ * @returns {string} The search terms, or the text for none.
  */
 function searchedFor(calendar) {
   const terms = calendar.searchTerms.filter((term) => term !== '');
@@ -110,21 +92,18 @@ function searchedFor(calendar) {
   return terms.map((term) => `"${term}"`).join(TERM_GAP);
 }
 
-/** Return a two-column table of names and values.
+/** Return a table of names and values.
  *
- * @param {string} heading What the first column is called.
- * @param {string} second What the second column is called.
- * @param {Array<Array<string>>} rows The pairs, in order.
+ * @param {string} heading The first column's heading.
+ * @param {string} second The second column's heading.
+ * @param {Array<Array<string>>} rows The names and values, in order.
  * @returns {HTMLElement} The table.
  */
 function pairTable(heading, second, rows) {
   return el(
     'table',
-    /* The preview's table, which is the one table this interface
-     * has. A second one styled separately would be two things that
-     * have to look identical and no reason for them to stay that
-     * way; what `settings-table` adds is the column widths, because
-     * a name and a value are not a preview's five columns. */
+    /* Use the same table style as the preview. `settings-table` sets
+     * the column widths. */
     { class: 'table settings-table' },
     el(
       'thead',
@@ -149,10 +128,10 @@ function pairTable(heading, second, rows) {
   );
 }
 
-/** Return the note under a table, saying what it means.
+/** Return the text below a table.
  *
- * @param {...string} lines The sentences, each on its own line.
- * @returns {HTMLElement} The note.
+ * @param {...string} lines The sentences, with one on each line.
+ * @returns {HTMLElement} The text.
  */
 function tableNote(...lines) {
   return el(
@@ -167,10 +146,10 @@ function tableNote(...lines) {
   );
 }
 
-/** Return the settings this service resolved.
+/** Return the service's settings.
  *
- * @param {Object} config What the deployment was configured with.
- * @returns {Array<Node>} The two tables and what they mean.
+ * @param {Object} config The service's settings.
+ * @returns {Array<Node>} The two tables and their text.
  */
 export function resolvedSettings(config) {
   return [
@@ -192,10 +171,9 @@ export function resolvedSettings(config) {
   ];
 }
 
-/** Return what is kept and for how long.
+/** Return the retention period for each type of data.
  *
- * @param {Object} retention The windows, as the configuration
- *     publishes them.
+ * @param {Object} retention The retention periods from the API.
  * @returns {HTMLElement} The rows.
  */
 export function stateRows(retention) {

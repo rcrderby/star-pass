@@ -14,30 +14,22 @@ from ._exceptions import ConfigurationError
 
 
 # Environment
-# Encoding for file *content* (JSON, YAML, .env).  Not the
-# filesystem encoding, which describes path names and is not
-# guaranteed to be UTF-8; a non-ASCII event title needs this one.
+# The encoding for file contents, such as JSON, YAML, and .env files.
 FILE_ENCODING = 'utf-8'
 # .env file path
 ENV_FILE_PATH = './.env'
-# Load environment variables before any setting is read, so every
-# value here can come from the .env file or the process environment.
-# A value already in the environment wins over the file, and the file
-# is read once, so a rotated credential needs a restart.
+# Load the .env file before reading any settings. Environment variables
+# override the file. Changes to the file require a restart.
 #
-# Nothing may call 'getenv' above this line: a setting read before the
-# load binds to its default with no error to say so.
+# Do not call 'getenv' before this line, because it would not use the
+# values in the file.
 load_dotenv(
     dotenv_path=ENV_FILE_PATH,
     encoding=FILE_ENCODING
 )
 
-# The league's local time zone, as an IANA name.  Everything that has
-# to agree with a wall clock reads this: which calendar day a summary
-# covers, the 'as of' stamp on a summary, and the calendar search
-# window.  The host clock cannot be trusted for it -- a container or a
-# CI runner usually runs in UTC, where the local evening is already
-# tomorrow.
+# The league's time zone, as an IANA name. Use it for calendar days and
+# times, because servers often use UTC.
 LOCAL_TIMEZONE = getenv(
     'LOCAL_TIMEZONE',
     'America/Los_Angeles'
@@ -45,16 +37,12 @@ LOCAL_TIMEZONE = getenv(
 
 # Date and time formatting
 AMPLIFY_DATE_TIME_FORMAT = '%Y-%m-%d %H:%M'
-# Amplify returns shift/response datetimes with seconds.
+# Amplify's date and time format for shifts and responses.
 AMPLIFY_SHIFT_DATETIME_FORMAT = '%Y-%m-%d %H:%M:%S'
-# How a date is written wherever one is stored or compared.
+# The format for dates that are stored or compared.
 ISO_DATE_FORMAT = '%Y-%m-%d'
 SIMPLE_DATE_FORMAT = '%A, %B %d %Y'
 SIMPLE_TIME_FORMAT = '%H:%M'
-
-# Data file management
-# 'FILE_ENCODING' and 'ENV_FILE_PATH' are defined with the .env load
-# above, which is the first thing this module does.
 
 
 def _number(
@@ -63,26 +51,25 @@ def _number(
         kind: Callable[[str], Any],
         description: str
 ) -> Any:
-    """ Return a numeric setting, or say which one is unusable.
+    """ Return a numeric setting, or raise an error that names it.
 
         Args:
             var_name (str):
-                Name of the environment variable to read.
+                The environment variable's name.
 
             default (str):
-                What to read when it is unset, written as it would be
-                in the environment so a default goes through the same
-                conversion a supplied value does.
+                The default value, as text. It is converted in the same
+                way as a value from the environment.
 
             kind (Callable):
                 'int' or 'float'.
 
             description (str):
-                What that kind is called in the refusal.
+                The type's name, for the error message.
 
         Raises:
             ConfigurationError:
-                When the value cannot be read as that kind.
+                When the value is not valid for its type.
 
         Returns:
             value (Any):
@@ -96,9 +83,8 @@ def _number(
 
     except (TypeError, ValueError) as error:
         raise ConfigurationError(
-            f'{var_name} must be {description}, and is {raw!r}. It is '
-            'read from the environment or the .env file at the '
-            'repository root (see .env.example).'
+            f'{var_name} must be {description}, not {raw!r}. Correct it '
+            'and restart star-pass. See .env.example.'
         ) from error
 
 
@@ -106,22 +92,14 @@ def int_env(
         var_name: str,
         default: str
 ) -> int:
-    """ Return a whole-number setting, or say which one is unusable.
-
-        Configuration arrives from the environment, which makes it
-        untrusted input and worth the treatment data already gets.
-        'HTTP_TIMEOUT=1O' with a letter O is a typo somebody makes
-        once; left to 'int' it ends the import with a message naming
-        neither the variable nor the value.  'Helpers.convert_to_bool'
-        refuses an unrecognised boolean for the same reason, so that a
-        typo can never silently send live API requests.
+    """ Return a whole-number setting, or raise an error that names it.
 
         Args:
             var_name (str):
-                Name of the environment variable to read.
+                The environment variable's name.
 
             default (str):
-                What to read when it is unset.
+                The default value.
 
         Raises:
             ConfigurationError:
@@ -144,16 +122,14 @@ def float_env(
         var_name: str,
         default: str
 ) -> float:
-    """ Return a numeric setting, or say which one is unusable.
-
-        'int_env' above says why.
+    """ Return a numeric setting, or raise an error that names it.
 
         Args:
             var_name (str):
-                Name of the environment variable to read.
+                The environment variable's name.
 
             default (str):
-                What to read when it is unset.
+                The default value.
 
         Raises:
             ConfigurationError:
@@ -180,17 +156,16 @@ def _get_env_list(
 
         Args:
             var_name (str):
-                Name of the environment variable to read.
+                The environment variable's name.
 
             default (List[str]):
-                Value to return when the variable is unset.
+                The value to return when the variable is not set.
 
         Returns:
             List[str]:
-                The comma-separated values as a list of stripped
-                strings, or 'default' when the variable is unset.  A
-                variable set to nothing names no values, which is what
-                an unset GitHub repository variable produces.
+                The values, without surrounding spaces, or 'default'
+                when the variable is not set. The list is empty when
+                the variable is blank.
     """
 
     raw_value = getenv(var_name)
@@ -220,11 +195,7 @@ MODELS_DIR_PATH = Path.joinpath(
     'models'
 )
 
-# SQLite database file path.  Holds the state the repository layer
-# owns: runs, the revisions of each one, their events and the change
-# log.  Named by an environment variable because it is an attached
-# resource (twelve-factor), so a deployment points it at a mounted
-# volume without a code change.
+# The SQLite database file.
 DATABASE_FILE = Path(
     getenv(
         'STAR_PASS_DATABASE_PATH',
@@ -236,20 +207,14 @@ DATABASE_FILE = Path(
         )
     )
 )
-# Jobs run at once.  One by default: the tool does one operation at a
-# time, Amplify is written to by exactly one of them, and SQLite takes
-# one writer, so a second worker would add contention without adding
-# throughput.  A job asked for while another runs waits its turn as a
-# queued job, which is a state a caller can see, rather than failing.
+# The number of jobs that can run at the same time. Other jobs are
+# queued. SQLite allows only one writer, so use one worker.
 JOB_WORKERS = int_env(
     'STAR_PASS_JOB_WORKERS',
     '1'
 )
 
-# Seconds a statement waits for another connection to release its lock
-# before giving up.  SQLite takes one writer at a time, so a wait is
-# ordinary rather than a fault; failing immediately would turn two
-# overlapping requests into an error the caller has to retry.
+# The number of seconds to wait for a database lock.
 DATABASE_BUSY_TIMEOUT = float_env(
     'STAR_PASS_DATABASE_BUSY_TIMEOUT',
     '5'
@@ -284,9 +249,9 @@ HTTP_RETRY_BACKOFF_FACTOR = float_env(
     'HTTP_RETRY_BACKOFF_FACTOR',
     '0.5'
 )
-# Response status codes that trigger a retry (idempotent methods only;
-# see Helpers._build_session).  urllib3 never retries a POST body-write
-# on these, so shift-creating POSTs are not automatically re-sent.
+# The status codes to retry. urllib3 does not retry POST requests for
+# these codes, which prevents duplicate shifts. See
+# 'Helpers._build_session'.
 HTTP_RETRY_STATUS_FORCELIST = (429, 500, 502, 503, 504)
 
 # Logging configuration
@@ -295,9 +260,8 @@ LOG_LEVEL = getenv(
     'INFO'
 )
 
-# Fuzzy match confidence threshold (0-100).  When no alias appears
-# literally in an event title, the fuzzy fallback must score at least
-# this high to assign a category; otherwise the title is sent to review.
+# The minimum score (0-100) for a fuzzy match. Used when a title does
+# not include an alias. A title with a lower score has no match.
 FUZZY_MATCH_THRESHOLD = int_env(
     'FUZZY_MATCH_THRESHOLD',
     '80'
@@ -308,13 +272,8 @@ BASE_GCAL_ENDPOINT = '/events'
 GCAL_ORDER_BY = 'startTime'
 GCAL_SHOW_DELETED = 'false'
 GCAL_SINGLE_EVENTS = 'true'
-# The calendar search window has no default here.  It moves with every
-# run, so no default stays correct and a stale one collects zero
-# events; a run carries its own window and `runs collect` requires it.
-# Time zone applied to a search window value written without a UTC
-# offset, so a plain local date means the same thing year round and
-# Daylight Saving is applied automatically.  A value that carries its
-# own offset is used as written.
+# The time zone for dates with no UTC offset. Adjusts for Daylight
+# Saving Time.
 GCAL_TIMEZONE = getenv(
     'GCAL_TIMEZONE',
     LOCAL_TIMEZONE
@@ -335,21 +294,15 @@ BASE_GCAL_PARAMS = {
     'timeMin': '',
     'timeMax': '',
 }
-# Which calendars this deployment reads.  **No default**: one would
-# be some other organization's calendar, and an installation that
-# forgot the variable would collect their events with no way to tell.
+# The calendars' IDs. **Do not add default values**, because they could
+# be another organization's calendars.
 #
-# Read here and required elsewhere.  Every run mode imports this
-# module, including the Slack summary, which reads no calendar, so the
-# requirement is stated where a service that needs them is built.
+# The API service checks for these values at startup. The Slack summary
+# does not need them.
 GCAL_EVENTS_CAL_ID = getenv('GCAL_EVENTS_CAL_ID')
 GCAL_PRACTICES_CAL_ID = getenv('GCAL_PRACTICES_CAL_ID')
-# 'notes' says whether this calendar's entries carry a description
-# worth keeping with the event.  A property of the calendar
-# rather than of the interface: a client deciding it by the calendar's
-# name would be second-guessing configuration it is handed.  The
-# events calendar puts the door and game times there; the practices
-# calendar carries nothing of the kind.
+# 'notes' is whether to store the descriptions of the calendar's events.
+# Do not use the calendar's name to decide this.
 GCAL_CALENDARS = {
     'events': {
         'gcal_id': GCAL_EVENTS_CAL_ID,
@@ -370,126 +323,113 @@ GCAL_PREFIX_FILTERS = (
     'summer camp'
 )
 
-# The key Amplify's create endpoint takes its shifts under.
+# The field for shifts in a request to Amplify.
 SHIFTS_DICT_KEY_NAME = 'shifts'
 
-# Amplify shift output formatting
+# The formats for Amplify shift output
 VERBOSITY_LEVELS = (
     'basic',    # Shift name and number of new shifts
     'simple',   # Basic data plus shift dates and times
     'detailed'  # JSON data with headings
 )
 
-# Slack configuration
-# Destination channel IDs (non-secret deployment config).  The bot
-# token itself is a secret and is read in slack_notify.py, not here.
+# The Slack channel IDs, which are not secrets. 'slack_notify.py' reads
+# the bot token, which is a secret.
 SLACK_CHANNEL_ID = getenv('SLACK_CHANNEL_ID')
 SLACK_DEV_CHANNEL_ID = getenv('SLACK_DEV_CHANNEL_ID')
-# Displayed when a Slack post is skipped in check mode (dry run).
+# Displayed when check mode does not post a message.
 SLACK_CHECK_MODE_MESSAGE = '\n** Slack Check Mode Run (no message sent) **'
-# Text appended to a sign-up button's label, marking that it opens a
-# browser rather than acting inside Slack.  A plain arrow rather than
-# ':arrow_upper_right:', which Slack renders as a full emoji tile that
-# crowds out the label.  Set it empty for no suffix.
+# The text after a sign-up button's label. Shows that the button opens
+# a browser. Use an empty value for no text.
 #
-# U+2197 carries an emoji presentation and would render as that same
-# tile, so U+FE0E follows it to ask for the text glyph.  Both are
-# written as escapes because the selector is invisible.
+# U+FE0E makes the arrow (U+2197) display as text, and not as an emoji.
+# Use escape sequences, because U+FE0E is invisible.
 SLACK_SIGN_UP_BUTTON_SUFFIX = getenv(
     'SLACK_SIGN_UP_BUTTON_SUFFIX',
     ' \u2197\ufe0e'
 )
-# Slack button style for the sign-up buttons: 'primary' fills them,
-# which reads as a control rather than a label on a phone.  Slack
-# also accepts 'danger'; an empty value leaves them outlined.
+# The style of the sign-up buttons: 'primary', 'danger', or an empty
+# value for the default style.
 SLACK_SIGN_UP_BUTTON_STYLE = getenv(
     'SLACK_SIGN_UP_BUTTON_STYLE',
     'primary'
 )
-# Call to action shown above the sign-up buttons.
+# The text above the sign-up buttons.
 SLACK_SIGN_UP_PROMPT = getenv(
     'SLACK_SIGN_UP_PROMPT',
     "Sign up if you plan to attend and haven't already. Thanks!"
 )
-# Optional emoji flanking the summary heading, as Slack shortcodes
-# (for example ':flamingo::zebra:').  Empty by default.
+# Emoji for the summary's heading, as Slack shortcodes such as
+# ':flamingo::zebra:'. The default is none.
 SLACK_SUMMARY_EMOJI = getenv(
     'SLACK_SUMMARY_EMOJI',
     ''
 )
-# Separator between an event name and a role in an opportunity title,
-# used to group opportunities and shorten their labels.  A title
-# without it forms a group of its own.
+# Separates an event's name from a role in an opportunity's title. The
+# summary uses it to group opportunities.
 SLACK_TITLE_SEPARATOR = getenv(
     'SLACK_TITLE_SEPARATOR',
     ': '
 )
-# Comma-separated Amplify need IDs summarized when -N is not supplied.
+# The need IDs to summarize when -N is not used, separated by commas.
 SLACK_SUMMARY_NEED_IDS = _get_env_list(
     'SLACK_SUMMARY_NEED_IDS',
     []
 )
-# Number of calendar days a sign-up summary covers, counting today as
-# day one: 1 is today only, 2 adds tomorrow, and so on.  The summary
-# replaces a same-day call for volunteers, so the default is today.
+# The number of days in a summary, including its first day.
 SLACK_SUMMARY_DAYS = int_env(
     'SLACK_SUMMARY_DAYS',
     '1'
 )
-# Days between today and the first day a sign-up summary covers: 0
-# starts today, 1 starts tomorrow.  A post made ahead of the shifts it
-# covers uses this to leave out the day it is sent, so a Friday notice
-# about the weekend lists Saturday and Sunday only.
+# The number of days from today to a summary's first day. 0 is today,
+# and 1 is tomorrow.
 SLACK_SUMMARY_START_IN_DAYS = int_env(
     'SLACK_SUMMARY_START_IN_DAYS',
     '0'
 )
 
-# Amplify responses (sign-ups)
-# Public need-detail URL used for shift sign-up link buttons.
+# The address that the sign-up buttons open, followed by the need ID.
 AMPLIFY_NEED_DETAIL_URL = getenv(
     'AMPLIFY_NEED_DETAIL_URL',
     'https://rosecityrollers.galaxydigital.com/need/detail/'
 )
-# Extended timeout (seconds) for a responses page.  Response reads are
-# slower than a need read, so the default HTTP_TIMEOUT is too short.
+# The timeout in seconds for reading a page of responses, which takes
+# longer than other requests.
 AMPLIFY_RESPONSES_TIMEOUT = int_env(
     'AMPLIFY_RESPONSES_TIMEOUT',
     '90'
 )
-# Look-back window (days) for the 'since_created' filter on the
-# responses read.  Amplify has no server-side filter for a need or a
-# shift's date, so the domain's recent responses are paged and
-# filtered to the target need here.
+# The number of days of responses to read. Amplify cannot filter
+# responses by an opportunity's or a shift's date, so the summary
+# filters them.
 #
-# A sign-up cannot predate the shift it is for, and shifts are created
-# at most a month or two ahead.  Widen this if sign-ups might be
-# created further ahead; 'AmplifyResponses' logs the observed margin
-# and warns when it gets thin.
+# Increase this value if shifts are created further ahead.
+# 'AmplifyResponses' logs a warning when it may be too small.
 AMPLIFY_RESPONSES_SINCE_DAYS = int_env(
     'AMPLIFY_RESPONSES_SINCE_DAYS',
     '90'
 )
-# Results per page for the responses read (the API maximum is 150).
+# The number of responses on each page. Amplify's maximum is 150.
 AMPLIFY_RESPONSES_PER_PAGE = int_env(
     'AMPLIFY_RESPONSES_PER_PAGE',
     '150'
 )
-# Safety cap on the number of response pages read in one run.
+# The maximum number of response pages to read.
 AMPLIFY_RESPONSES_MAX_PAGES = int_env(
     'AMPLIFY_RESPONSES_MAX_PAGES',
     '80'
 )
-# Datetime format the API expects for the 'since_created' parameter.
+# Amplify's date and time format for 'since_created'.
 AMPLIFY_RESPONSES_SINCE_FORMAT = '%Y-%m-%d %H:%M'
-# Warn when the oldest counted sign-up was created fewer than this many
-# days after the 'since_created' cutoff (a thin margin risks undercount).
+# The minimum number of days between the start of the responses and the
+# oldest sign-up. A smaller number logs a warning, because some
+# sign-ups may be missing.
 AMPLIFY_RESPONSES_MARGIN_WARN_DAYS = int_env(
     'AMPLIFY_RESPONSES_MARGIN_WARN_DAYS',
     '7'
 )
 
-# Amplify Shift lookup data model
+# The data model files
 SLACK_ROLE_LABELS_FILE_NAME = 'slack_role_labels.yml'
 SLACK_ROLE_LABELS_FILE = Path.joinpath(
     MODELS_DIR_PATH,
@@ -502,70 +442,40 @@ SHIFTS_INFO_FILE = Path.joinpath(
     SHIFTS_INFO_FILE_NAME
 )
 
-# How long what a run leaves behind is kept.  The driver is the
-# volunteer names and schedules this data holds, not disk: a job's
-# event log names people and the times they were asked to be
-# somewhere, and a superseded revision holds the events that were in
-# it.  What is never purged is the sent record, because duplicate
-# safety reads it -- an expiry there would mean a run eventually
-# offering to create shifts Amplify already has.
-#
-# Every window is a config value, so a deployment whose policy differs
-# changes a setting rather than the code.
+# The retention periods. They limit how long volunteers' names and
+# schedules are stored. Never delete sent shifts, because they prevent
+# duplicate shifts.
 
-# A job's event log.  Ninety days rather than thirty: the feedback
-# loop here is monthly, so a problem found at the next collection
-# would have no evidence left under a shorter window.  The job row
-# itself stays -- that a send ran on a date and how it ended is not
-# what the window is protecting.
+# The number of days to keep the log of a finished job. The job is not
+# deleted.
 RETENTION_JOB_LOG_DAYS = int_env(
     'STAR_PASS_RETENTION_JOB_LOG_DAYS',
     '90'
 )
 
-# How long a run's sealed revisions are kept.  The first and the
-# current one are never removed: the first is the run as the calendar
-# gave it, and reverting to it is a published operation; the current
-# one is what the run *is*.  What goes is the sealed ones in between,
-# once the run has gone untouched for this long.
-#
-# Every revision is reachable - a caller can list them and go back to
-# any - so there is no moment at which one is superseded and a window
-# is what decides instead.
+# The number of days of inactivity before a run's old revisions are
+# deleted. The first and current revisions are never deleted.
 RETENTION_REVISION_DAYS = int_env(
     'STAR_PASS_RETENTION_REVISION_DAYS',
     '90'
 )
 
-# Titles the data model did not match.  Much longer than the rest, and
-# a backstop rather than the rule: what usually removes a title is the
-# model coming to match it, because that is the whole purpose of
-# recording one.  This window is for the title nobody ever acted on
-# and nothing has seen since, and it is a year because the calendar
-# repeats annually -- anything shorter would forget a title between
-# one season and the next, which is exactly when the count is worth
-# reading.
+# The number of days to keep an unmatched title after its latest
+# sighting. A title is deleted sooner if the data model matches it. Use
+# at least a year, because calendar events repeat annually.
 RETENTION_UNMATCHED_TITLE_DAYS = int_env(
     'STAR_PASS_RETENTION_UNMATCHED_TITLE_DAYS',
     '365'
 )
 
-# How long a reservation may sit without a response before it is
-# treated as abandoned.  A reservation is written before the write it
-# claims, and completed after; one whose process died keeps no
-# response, and every replay of that key is told the first request is
-# still running.  Hours rather than days, and well above the longest
-# write: a send of a month of shifts is minutes.
+# The number of hours before an idempotency key with no response is
+# deleted. This must be longer than the longest write.
 RETENTION_ABANDONED_KEY_HOURS = int_env(
     'STAR_PASS_RETENTION_ABANDONED_KEY_HOURS',
     '24'
 )
 
-# How often the service sweeps.  Once a day: the shortest window
-# above is a day and the rest are months, so a reservation is
-# forgotten within a day of becoming eligible and nothing is gained by
-# looking more often.  A sweep is a write against the database the
-# service is answering from.
+# The number of hours between checks for data to delete.
 RETENTION_SWEEP_HOURS = float_env(
     'STAR_PASS_RETENTION_SWEEP_HOURS',
     '24'

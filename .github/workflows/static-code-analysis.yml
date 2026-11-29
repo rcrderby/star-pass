@@ -10,8 +10,8 @@ on:
   pull_request:
   workflow_dispatch:
 
-# Cancel superseded runs on a branch; never cancel main runs so the
-# post-merge run (and status badges) always complete.
+# Cancel older runs on a branch. Do not cancel runs on main, so that
+# every merge is tested and the status badges are correct.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
@@ -19,9 +19,8 @@ concurrency:
 jobs:
   static_code_analysis:
     name: Static code analysis
-    # Same-repo pushes are already covered by the 'push' event, so only
-    # run the pull_request event for forks (their branches are not in
-    # this repo and so never trigger 'push').
+    # Branches in this repository already run on a push, so run the
+    # pull_request event only for forks.
     if: >-
       github.event_name != 'pull_request' ||
       github.event.pull_request.head.repo.full_name != github.repository
@@ -59,10 +58,8 @@ jobs:
         run: |
           bandit -rc .bandit.yml .
 
-      # Comments and docstrings, on the files this branch touches.
-      # Scoped to the diff rather than the tree: the sweep in issue
-      # #374 is still working through what was written before this
-      # check existed, and new work is held to the standard now.
+      # Check the comments and docstrings in the files this branch
+      # changes
       - name: Comment and docstring style
         run: |
           git fetch --no-tags --depth=1 origin main

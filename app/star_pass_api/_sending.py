@@ -1,22 +1,15 @@
 #!/usr/bin/env python3
-""" Putting a run's shifts into Amplify.
+""" Send a run's shifts to Amplify.
 
-    A module of its own rather than another endpoint beside the run
-    reads.  This is the only write in the service that cannot be
-    undone, and everything it needs -- the idempotency key, the two
-    checks against what Amplify already holds, the refusals -- is here
-    rather than mixed in with reading a run.
+    The endpoint to send a run. A send cannot be undone.
 
-    **Checked twice, as the plan asks.**  Once here, before a job
-    exists, so a caller who cannot send is told why in the answer to
-    their own request; and once in the core, against each opportunity
-    immediately before the request that writes to it.  The count the
-    caller confirmed against is checked against the first of those.
+    **Two checks protect a send.** This endpoint checks the run and the
+    confirmed shift count before it creates a job. The core checks each
+    opportunity immediately before it writes to it.
 
-    The key and the check do different jobs and neither replaces the
-    other.  The key stops one request being carried out twice; the
-    live read stops a row being created twice, whoever created it the
-    first time.
+    Both protections are required. The idempotency key stops a request
+    from running twice. Reading Amplify stops a send from creating
+    shifts that already exist.
 """
 
 # Imports - Third-Party
@@ -51,35 +44,34 @@ async def _handed_over(
         principal_id: str,
         key: str
 ) -> JobView:
-    """ Give the sending to the runner and answer with the job.
+    """ Start the send job, and return the job.
 
-        The answer is recorded against the key before it is returned,
-        so a retry arriving after this point is given this job rather
-        than starting another.
+        Records the response with the key before returning it, so that a
+        retry returns the same job.
 
         Args:
             request (Request):
-                The request, which carries the runner.
+                The request, which has the job runner.
 
             job_id (str):
-                Job the work is recorded against, already queued.
+                The queued job.
 
             run_id (str):
-                Run to send.
+                The ID of the run to send.
 
             principal_id (str):
-                Who asked.
+                Who made the request.
 
             key (str):
-                The key the send is made under.
+                The send's idempotency key.
 
         Returns:
             job (JobView):
-                The job, as it stands when the answer is sent.
+                The job's current state.
     """
 
     def work(reporter: Reporter) -> None:
-        """ Send, on a connection belonging to the job's thread. """
+        """ Send shifts with the job's database connection. """
         in_database(
             lambda connection: send(
                 connection=connection,
@@ -117,25 +109,30 @@ async def _handed_over(
 @router.post(
     '/runs/{run_id}/send',
     status_code=status.HTTP_202_ACCEPTED,
-    summary='Create this run\'s shifts in Amplify',
+    summary="Send a run's shifts to Amplify",
     description=(
-        'Creates every shift in the run\'s current revision that '
-        'Amplify does not have. **Sending creates shifts in Amplify, '
-        'and it may not be undone.**\n\nSet `expectedShiftCount` to '
-        'the preview\'s `totals.willCreate`. If there are changes to '
-        'the run or Amplify shifts after the preview, the send is '
-        'refused. Read the preview again to see the current number of '
-        'shifts.\n\nRequires an `Idempotency-Key` header. A retry with '
-        'the same key receives the first answer. A key sent with a '
-        'different `expectedShiftCount` is refused.\n\nBefore writing '
-        'to each opportunity, the service reads the opportunity from '
-        'Amplify and skips the shifts it already has. The service '
-        'sends one request per opportunity. If a request\'s answer '
-        'does not arrive, the run is `partly_sent`, and sending again '
-        'creates only the missing shifts.\n\nAnswers when the job is '
-        'created.\n\nYou may not send a run while another job is '
-        'working on it, while it is being collected, or while any '
-        'event in it is blocking.'
+        "Creates each shift in the run's current revision that Amplify "
+        'does not have. **Sending creates shifts in Amplify, and this '
+        'cannot be undone.**\n\n'
+        'Set `expectedShiftCount` to `totals.willCreate` from the '
+        'preview. If there are changes to the run or Amplify shifts after '
+        'the preview, the send is refused. Read the preview again to see '
+        'the current number of shifts.\n\n'
+        'Requires an `Idempotency-Key` header. A retry with the same key '
+        'and `expectedShiftCount` receives the original response. A '
+        'request with the same key and a different `expectedShiftCount` '
+        'is refused.\n\n'
+        'Before it creates shifts for each opportunity, the service reads '
+        'the opportunity from Amplify and skips the shifts it already '
+        'has. The service sends one request for each opportunity. If a '
+        'send stops after it creates some shifts, the run is '
+        '`partly_sent`. Sending it again creates only the missing '
+        'shifts.\n\n'
+        'Returns the send job after it is created.\n\n'
+        'You may not send a run while it has an active job or is '
+        'collecting events, after its collection failed, or after it was '
+        'fully sent. You also may not send a run while any of its events '
+        'block the send.'
     ),
     response_model=JobView
 )
@@ -143,49 +140,45 @@ async def send_run(
         request: Request,
         sending: SendRequest,
         run_id: str = Path(
-            description='Identifier the run was created with.'
+            description="The run's ID."
         ),
         idempotency_key: str = Header(
             alias=IDEMPOTENCY_KEY_HEADER,
             min_length=1,
             description=(
-                'A value of the caller\'s choosing, unique to this '
-                'attempt to send this run. Repeat it when retrying a '
-                'request whose answer was lost; choose a new one when '
-                'asking for something different.'
+                'A unique value for this send. To retry the send, use the '
+                'same value. For a new send, use a new value.'
             )
         ),
         principal: Principal = requires(SCOPE_SEND_EXECUTE)
 ) -> JobView:
-    """ Send a run's outstanding shifts to Amplify.
+    """ Send a run's missing shifts to Amplify.
 
         Args:
             request (Request):
-                The request, which carries the runner that jobs are
-                given to.
+                The request, which has the job runner.
 
             sending (SendRequest):
-                How many shifts the operator was told would be created.
+                The number of shifts the caller confirmed.
 
             run_id (str):
-                Identifier of the run to send.
+                The run's ID.
 
             idempotency_key (str):
-                What this attempt is claimed under.
+                The send's idempotency key.
 
             principal (Principal):
-                The authenticated caller, which the dependency supplies
-                after checking the scope.
+                The authenticated caller.
 
         Raises:
             HTTPException:
-                404 when there is no such run, 409 when the run is not
-                one that may be sent, 422 when the key carries a
-                different request.
+                404 when there is no such run, 409 when the run cannot
+                be sent, and 422 when the key was used for a different
+                request.
 
         Returns:
             job (JobView):
-                The job sending the run, queued.
+                The send job, which is queued.
     """
 
     found = await in_the_database(

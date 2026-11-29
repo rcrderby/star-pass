@@ -1,11 +1,9 @@
 #!/usr/bin/env python3
-""" Asking the service what the data model has not matched.
+""" Tests for the API's log of unmatched titles.
 
-    What the log does is pinned in 'test_unmatched_repository.py'.
-    These tests ask what the endpoints add: that a sighting is
-    recorded under a calendar the deployment actually reads, that the
-    answer carries the count rather than the row, and that reading the
-    log needs no run to exist.
+    'test_unmatched_repository.py' tests the log. These tests check
+    that the calendar is valid, that the response includes the number of
+    sightings, and that a run is not required.
 """
 
 # pylint: disable=missing-function-docstring,missing-class-docstring
@@ -25,8 +23,7 @@ from star_pass_api._problems import PROBLEM_MEDIA_TYPE
 # Constants
 UNMATCHED_PATH = f'{_defaults.API_VERSION_PREFIX}/unmatched-titles'
 
-# A title the model has no alias for, in a calendar the test
-# deployment configures.
+# A title that does not match the data model, and its calendar.
 TITLE = 'Jet City vs Cherry City'
 CALENDAR = 'events'
 
@@ -36,11 +33,11 @@ def fixture_record(
     authenticated_client: TestClient,
     service_database: Path
 ) -> Callable[..., Any]:
-    """ Return a way to record one sighting of a title. """
+    """ Return a function that records a sighting of a title. """
     del service_database
 
     def send(**overrides: Any) -> Any:
-        """ Ask, and return what the service answered. """
+        """ Send a request, and return the response. """
         body: dict = {'calendar': CALENDAR, 'title': TITLE}
         body.update(overrides)
 
@@ -54,11 +51,11 @@ def fixture_listed(
     authenticated_client: TestClient,
     service_database: Path
 ) -> Callable[[], List[Dict[str, Any]]]:
-    """ Return a way to read the log. """
+    """ Return a function that reads the log. """
     del service_database
 
     def read() -> List[Dict[str, Any]]:
-        """ Read it, failing the test if it was refused. """
+        """ Read the log, and fail the test if there is an error. """
         response = authenticated_client.get(UNMATCHED_PATH)
 
         assert response.status_code == 200
@@ -82,8 +79,6 @@ class TestRecordingATitle:
         self,
         record: Callable[..., Any]
     ) -> None:
-        # Which is what a reader of the log is scanning for, so the
-        # screen that recorded one can show it without asking again.
         record()
 
         assert record().json()['timesSeen'] == 2
@@ -111,8 +106,7 @@ class TestWhatIsRefused:
         self,
         record: Callable[..., Any]
     ) -> None:
-        # Allowlisted from the configuration rather than taken as free
-        # text, and the refusal names the ones that are configured.
+        # The message must list the valid calendars.
         answer = record(calendar='not-a-calendar')
 
         assert answer.status_code == 422
@@ -140,8 +134,6 @@ class TestReadingTheLog:
         self,
         listed: Callable[[], List[Dict[str, Any]]]
     ) -> None:
-        # A database with no runs in it answers, because the log
-        # belongs to no run.
         assert listed() == []
 
     def test_every_title_is_listed_with_where_it_was_seen(
@@ -190,8 +182,7 @@ class TestWhoMayAsk:
         self,
         client: TestClient
     ) -> None:
-        # It writes something durable, even though it writes nothing
-        # about a run.
+        # This request changes the log.
         published = client.get(
             _defaults.API_OPENAPI_PATH
         ).json()['paths'][UNMATCHED_PATH]['post']

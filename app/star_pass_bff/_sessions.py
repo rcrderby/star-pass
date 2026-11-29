@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-""" The browser's session, and the token that proves a request is ours.
+""" Create and check browser sessions and CSRF tokens.
 
     Creates sessions, and checks session cookies and CSRF tokens.
 
-    A session is a random ID with no user data.  The CSRF token is an
+    A session is a random ID with no user data. The CSRF token is an
     HMAC of that ID, so neither value is stored, and a restart does not
     end sessions.
 
@@ -31,15 +31,15 @@ SESSION_BYTES = 32
 def csrf_token(
         session: str
 ) -> str:
-    """ Return the token that goes with one session.
+    """ Return a session's CSRF token.
 
         Args:
             session (str):
-                The session identifier.
+                The session's ID.
 
         Returns:
             token (str):
-                What a write has to carry to be this session's.
+                The session's CSRF token.
     """
 
     return hmac.new(
@@ -52,7 +52,7 @@ def csrf_token(
 def session_of(
         request: Request
 ) -> Optional[str]:
-    """ Return the session a request arrived with, if it has one.
+    """ Return the request's session, if it has one.
 
         Args:
             request (Request):
@@ -60,8 +60,7 @@ def session_of(
 
         Returns:
             session (str | None):
-                The identifier, or None when the browser has no
-                session yet.
+                The session ID, or None when the request has no session.
     """
 
     return request.cookies.get(_defaults.SESSION_COOKIE)
@@ -80,21 +79,20 @@ def started(
 
         Returns:
             session (str):
-                The identifier the browser will now carry.
+                The new session ID.
     """
 
     session = token_urlsafe(SESSION_BYTES)
 
-    # HttpOnly: script never needs to read this, and what script
-    # cannot read, injected script cannot send anywhere.
+    # The session cookie is HttpOnly, so scripts cannot read it.
     _set_cookie(
         response=response,
         name=_defaults.SESSION_COOKIE,
         value=session,
         readable_by_script=False
     )
-    # Readable, deliberately: the page has to put this in a header on
-    # every write, which is the half an off-site page cannot do.
+    # The web UI must read the CSRF cookie to send its value in a
+    # header.
     _set_cookie(
         response=response,
         name=_defaults.CSRF_COOKIE,
@@ -109,9 +107,9 @@ def carries_our_token(
         request: Request,
         session: str
 ) -> bool:
-    """ Return whether a request carries this session's token.
+    """ Return whether a request has its session's CSRF token.
 
-        Uses a constant-time comparison to protect the token.  Compares
+        Uses a constant-time comparison to protect the token. Compares
         bytes, because the string comparison does not accept non-ASCII
         characters.
 
@@ -120,7 +118,7 @@ def carries_our_token(
                 The request to check.
 
             session (str):
-                The session it arrived with.
+                The request's session.
 
         Returns:
             carried (bool):
@@ -144,11 +142,11 @@ def _set_cookie(
         value: str,
         readable_by_script: bool
 ) -> None:
-    """ Set one of the pair, with the flags both of them share.
+    """ Set a cookie, with the flags that both cookies use.
 
         Args:
             response (Response):
-                The response to set it on.
+                The response to set the cookie on.
 
             name (str):
                 Cookie name.
@@ -157,8 +155,8 @@ def _set_cookie(
                 Cookie value.
 
             readable_by_script (bool):
-                Whether script may read it.  The session may not; the
-                token has to be.
+                Whether scripts can read the cookie. True only for the
+                CSRF cookie.
 
         Returns:
             None.

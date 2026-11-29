@@ -1,28 +1,19 @@
-/* Where the page is, said as a path.
+/* Matches paths to screens.
  *
- * Every screen has an address, so a reload comes back to it, Back
- * stays inside the application, and the two screens over one run can
- * be told apart from outside the page.
+ * Every screen has a path, so that reloading and Back work.
  *
- * The History API rather than a fragment, so the path reaches the
- * service and the frontend can answer it with the page.  What the
- * frontend answers that way is **enumerated**, and the list below is
- * the page's half of it: `tests/test_web_routes.py` holds the two
- * together, because a path this table routes and the service refuses
- * is a screen that works until somebody reloads it.
+ * Uses the History API. The frontend service returns the page **only
+ * for the paths in its list**. `tests/test_web_routes.py` checks that
+ * the lists match.
  *
- * A route names a screen and, where it has one, the run it is over.
- * Nothing else is carried: the search text, the filters and which day
- * groups are collapsed are how a screen is being read rather than
- * which screen it is, and a path that carried them would be one a
- * person cannot type.
+ * A route can have a run ID. It does not include the search, filters,
+ * or closed groups.
  */
 
 // Imports - Local
 import { remember, restore } from './scroll.js';
 
-/* What each route is called, so that nothing matches on a spelling.
- */
+/* The names of the routes. */
 export const HOME = 'home';
 export const RUNS = 'runs';
 export const RUN = 'run';
@@ -31,14 +22,12 @@ export const RUN_PREVIEW = 'runPreview';
 export const RUN_SENT = 'runSent';
 export const SETTINGS = 'settings';
 
-/* The screens that have an address.
+/* The screens that have a path.
  *
- * Ordered from the most specific: '/runs/{runId}' would match
- * '/runs/1/preview' if asked first, because a run identifier matches
- * as a segment and the tail would be thrown away.
+ * Put more specific routes first.
  *
- * A job has no address of its own.  A run being worked on opens on
- * the work, so the job is reached at the run's own path.
+ * A job does not have its own address. A run with an active job shows
+ * the job.
  */
 export const ROUTES = [
   { name: HOME, path: '/' },
@@ -50,29 +39,27 @@ export const ROUTES = [
   { name: SETTINGS, path: '/settings' }
 ];
 
-/* One segment, which is what a run identifier is. Anything with a
- * slash in it is a different path rather than a run with an odd
- * name. */
+/* Matches a run ID, which cannot include a slash. */
 const SEGMENT = '([^/]+)';
 
-/* The placeholder in the table above, wherever it appears. */
+/* Finds each placeholder in a route's path. */
 const PLACEHOLDER = /\{[^}]+\}/gu;
 
-/** Return the pattern a route matches paths with.
+/** Return the pattern that matches a route's paths.
  *
  * @param {string} path The route's path, with its placeholder.
- * @returns {RegExp} What it matches.
+ * @returns {RegExp} The pattern.
  */
 function pattern(path) {
   return new RegExp(`^${path.replace(PLACEHOLDER, SEGMENT)}$`, 'u');
 }
 
-/** Return a path with nothing on it that changes what it means.
+/** Return an address in a standard format.
  *
- * A trailing slash and an empty path are the same screen as the path
- * without one; the root is left alone, being nothing but the slash.
+ * Removes a trailing slash, except from '/'. An empty address becomes
+ * '/'.
  *
- * @param {string} path What the address bar holds.
+ * @param {string} path The address.
  * @returns {string} The path to match on.
  */
 function tidied(path) {
@@ -83,11 +70,11 @@ function tidied(path) {
   return path.endsWith('/') ? path.slice(0, -1) : path;
 }
 
-/** Return the screen a path names, and the run it is over.
+/** Return a path's screen, and its run if it has one.
  *
- * @param {string} path What the address bar holds.
- * @returns {Object|null} The route and its run, or null when the path
- *     names no screen.
+ * @param {string} path The address.
+ * @returns {Object|null} The route and its run ID, or null when there
+ *     is no match.
  */
 export function match(path) {
   const asked = tidied(path);
@@ -105,8 +92,8 @@ export function match(path) {
 
 /** Return the path for a screen.
  *
- * @param {string} name Which screen, from the names above.
- * @param {string} [runId] The run it is over, where it has one.
+ * @param {string} name The screen's name, from the list above.
+ * @param {string} [runId] The ID of the screen's run, if it has one.
  * @returns {string} The path.
  */
 export function pathFor(name, runId = '') {
@@ -119,44 +106,34 @@ export function pathFor(name, runId = '') {
   return route.path.replace(PLACEHOLDER, runId);
 }
 
-/** The address, and what it draws.
+/** Changes the address, and shows its screen.
  *
- * Held here rather than in the screens: a screen that pushed its own
- * address would be a screen that has to know it was reached by Back,
- * and the same drawing has to answer both.
+ * Screens must use this class to change the address.
  */
 export class Router {
   /** Start routing.
    *
-   * @param {Function} onRoute What draws a route. Given the match, or
-   *     null when the path names no screen.
+   * @param {Function} onRoute Shows a route's screen. Called with the
+   *     match, or null.
    */
   constructor(onRoute) {
     this.onRoute = onRoute;
 
-    /* Which address the page is showing, so that leaving it can be
-     * told from redrawing it.  Read from here rather than from
-     * 'location' when a place is put away, because by the time a
-     * press is being drawn the address has already moved. */
+    /* The current screen's address. Use this, and not 'location', to
+     * save the scroll position, because 'location' may have already
+     * changed. */
     this.at = tidied(window.location.pathname);
 
-    /* Back and Forward are the same drawing as a press, and the
-     * address has already moved by the time this runs -- so it reads
-     * the address rather than what it was given. */
+    /* Back and Forward change the address before this event. */
     window.addEventListener('popstate', () => this.draw());
   }
 
-  /** Draw whatever the address currently names.
+  /** Show the screen for the current path.
    *
-   * Where the reader was is put away against the address being left
-   * and asked for again against the one being entered, both here
-   * because this is the one place a press, Back and a redraw all
-   * pass through, kept under the names the addresses give them.
+   * Saves the previous address's scroll position, and restores the new
+   * address's.
    *
-   * A redraw of the address already showing keeps its place: the
-   * retry on a failed screen draws again, and starting the reader at
-   * the top of what they were already reading would be the change,
-   * not the fix.
+   * Keeps the scroll position if the address is the same.
    *
    * @returns {void}
    */
@@ -178,12 +155,9 @@ export class Router {
 
   /** Go to a path, adding it to the history.
    *
-   * A press that lands somewhere is a place to come back to, so it is
-   * pushed. Going to where the page already is draws again without
-   * adding an entry nobody asked for: Back would otherwise return to
-   * the screen it was pressed on.
+   * Adds the address to the history, unless it is the current address.
    *
-   * @param {string} path Where to go.
+   * @param {string} path The path to open.
    * @returns {void}
    */
   go(path) {
@@ -197,14 +171,12 @@ export class Router {
     this.draw();
   }
 
-  /** Say where the page is without adding to the history.
+  /** Change the path without adding it to the history.
    *
-   * For an address that follows what was drawn rather than causing
-   * it: opening the newest run at the root, or a collection naming
-   * the run it started. Pushing those would put a screen nobody chose
-   * behind the Back button.
+   * Use this when the user did not select the address, such as for a
+   * new collection's run. Back skips the previous address.
    *
-   * @param {string} path Where the page turned out to be.
+   * @param {string} path The new path.
    * @returns {void}
    */
   say(path) {

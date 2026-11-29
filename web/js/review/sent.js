@@ -1,31 +1,30 @@
 /* The Sent tab: the shifts a run created in Amplify.
  *
- * Read-only, from the run's sent record.
+ * Read-only. Uses the run's sent shifts, and not its events.
  */
 
 import { el, icon } from '../dom.js';
 import { counted, lengthText, moment, shortDay } from '../format.js';
 
-/* Shown above the shifts. */
+/* The text above the shifts. */
 const LEDE = (
-  'The shifts this run created in Amplify, as Amplify was given them. '
-  + 'A shift that was already in Amplify when the run was sent is not '
-  + 'listed, because this run did not create it.'
+  'The shifts this run created in Amplify. Shifts that were already '
+  + 'in Amplify are not included.'
 );
 
-/* Shown when the run created no shifts. */
+/* The message when the run created no shifts. */
 const NOTHING_SENT = (
-  'This run did not create any shifts in Amplify. Every shift it asked '
-  + 'for was already there.'
+  'This run did not create any shifts, because all of its shifts were '
+  + 'already in Amplify.'
 );
 
-/* Shown when a shift has no recorded volunteer count. */
-const SLOTS_UNKNOWN = 'slots not recorded';
+/* The text for a shift with no recorded volunteer slots. */
+const SLOTS_UNKNOWN = 'volunteer slots not recorded';
 
-/** Return one shift a run created, as a row.
+/** Return a sent shift's row.
  *
- * @param {Object} shift A sent shift, as the contract lists it.
- * @param {string} timeZone The zone the run's times are read in.
+ * @param {Object} shift The sent shift from the API.
+ * @param {string} timeZone The run's time zone.
  * @returns {HTMLElement} The row.
  */
 function sentRow(shift, timeZone) {
@@ -48,20 +47,20 @@ function sentRow(shift, timeZone) {
       class: shift.slots === null ? 'muted note' : 'mono note',
       text: shift.slots === null
         ? SLOTS_UNKNOWN
-        : counted(shift.slots, 'slot')
+        : counted(shift.slots, 'volunteer slot')
     }),
     el('span', {
       class: 'uncollected-seen muted note',
-      text: `Sent ${moment(shift.sentAt, timeZone)} by ${shift.sentBy}`
+      text: `Sent ${moment(shift.sentAt, timeZone)}`
     })
   );
 }
 
-/** Return the shifts a run created under one opportunity.
+/** Return the shifts a run created for an opportunity.
  *
- * @param {Object} group A group, as the contract lists it.
+ * @param {Object} group The group from the API.
  * @param {Map} opportunities The run's opportunities, by need ID.
- * @param {string} timeZone The zone the run's times are read in.
+ * @param {string} timeZone The run's time zone.
  * @returns {HTMLElement} The section.
  */
 function sentGroup(group, opportunities, timeZone) {
@@ -103,9 +102,9 @@ function sentGroup(group, opportunities, timeZone) {
 
 /** Return the Sent tab.
  *
- * @param {Object} state What the screen is showing. `state.sent` is
- *     the run's sent record, as the contract lists it.
- * @returns {Array<Node>} The tab's contents.
+ * @param {Object} state The screen's state. `state.sent` has the sent
+ *     shifts from the API.
+ * @returns {Array<Node>} The tab's content.
  */
 export function sentView(state) {
   const { run, sent } = state;

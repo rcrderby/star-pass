@@ -1,34 +1,23 @@
-/* The words this page puts on the identifiers the contract publishes.
+/* The text for the API's values.
  *
- * The contract answers with identifiers -- `partly_sent`, and the
- * reasons and operations the later screens branch on -- which is right
- * for something a program reads and wrong for something a person does.
- * Each client words them itself: the command line has
- * `_render.UNCOLLECTED_PHRASES` and `_sending.BLOCKER_PHRASES` for the
- * same reason, and neither wording belongs in the answer both read.
+ * Converts values from the API, such as `partly_sent`, to text. The
+ * command line has its own text.
  *
- * They are held in `phrases.json` rather than written here, so that a
- * test can hold them to what the core publishes.  There is no build
- * step and no JavaScript test runner, so the test is a Python one that
- * loads the same file -- see `tests/test_web_phrases.py`.  A value
- * with no wording would otherwise reach a screen as its identifier,
- * quietly, which is exactly what the command line's own tests exist to
- * prevent.
+ * The text is in `phrases.json`. `tests/test_web_phrases.py` checks
+ * that every value has text.
  *
- * Fetched once while the page starts.  A screen calls `phrase` and
- * never waits, because nothing is drawn until the fetch has returned.
+ * The text is loaded once, before any screen is shown.
  */
 
 const PHRASES_URL = '/phrases.json';
 
 let loaded = null;
 
-/** Read the wordings, once.
+/** Read the text once.
  *
- * @throws {Error} When the file cannot be read, which means the page
- *     was deployed incompletely -- worth failing on rather than
- *     drawing screens full of identifiers.
- * @returns {Promise<void>} When they are ready to be asked for.
+ * @throws {Error} When the file cannot be read. Do not show screens
+ *     without their text.
+ * @returns {Promise<void>} Resolves when the text is loaded.
  */
 export async function loadPhrases() {
   const response = await fetch(PHRASES_URL, { credentials: 'same-origin' });
@@ -40,30 +29,24 @@ export async function loadPhrases() {
   loaded = await response.json();
 }
 
-/** Return what to call one identifier.
+/** Return the text for an ID.
  *
- * @param {string} group Which map to read, such as `runStatus`.
- * @param {string} key The identifier the contract published.
- * @returns {string} What to show. The identifier itself when nothing
- *     words it, because a screen with a gap in it is more use than a
- *     screen that will not draw.
+ * @param {string} group The group to read, such as `runStatus`.
+ * @param {string} key The ID from the API.
+ * @returns {string} The text, or the value if it has no text.
  */
 export function phrase(group, key) {
   return loaded?.[group]?.[key] ?? key;
 }
 
-/** Return a wording with its placeholders filled in.
+/** Return text with values in its placeholders.
  *
- * The notes beside a row are sentences with values in them, so the
- * wording carries `{name}` where a value goes. Kept in the same file
- * as the plain ones, because the reason they live outside the code is
- * the same: a client words what the contract publishes, and a test
- * holds the wordings to it.
+ * Replaces each `{name}` in the text with its value.
  *
- * @param {string} group Which map to read.
- * @param {string} key The identifier the contract published.
- * @param {Object} values What to put in the gaps.
- * @returns {string} The sentence.
+ * @param {string} group The group to read.
+ * @param {string} key The ID from the API.
+ * @param {Object} values The values for the placeholders.
+ * @returns {string} The text.
  */
 export function filled(group, key, values) {
   return phrase(group, key).replace(

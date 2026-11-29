@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-""" Wording shared by the package's messages. """
+""" Text that the package's messages share. """
 
 
 def counted(
@@ -7,7 +7,7 @@ def counted(
         noun: str,
         plural: str = ''
 ) -> str:
-    """ Return a count with its noun, singular for one.
+    """ Return a number and its noun, such as '1 shift'.
 
         Args:
             count (int):
@@ -17,7 +17,7 @@ def counted(
                 The singular noun.
 
             plural (str):
-                The plural, when it is not the noun and an 's'.
+                The plural noun, if it is not the noun and an 's'.
 
         Returns:
             text (str):

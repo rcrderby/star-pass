@@ -1,15 +1,11 @@
 #!/usr/bin/env python3
 """ Read the YAML data models.
 
-    Separate from '_defaults' so that reading a model can log: '_logging'
-    reads its level from '_defaults', so a reader living there could not
-    import a logger without a cycle.  '_defaults' keeps the paths; this
-    module reads what is at them.
+    Separate from '_defaults', because '_logging' imports '_defaults'
+    and this module uses a logger.
 
-    The models are read on first use, not at import.  A file read at
-    import time fails before logging is configured and before any
-    caller exists to catch it; read on demand, a bad model is an
-    ordinary ConfigurationError.
+    Reads each model when it is first used, so that callers can handle
+    errors.
 """
 
 # Imports - Python Standard Library
@@ -36,14 +32,14 @@ def _read_model(
         path: Path,
         description: str
 ) -> Any:
-    """ Read one YAML data model.
+    """ Read a YAML data model.
 
         Args:
             path (Path):
-                Full path to the model file.
+                The file's full path.
 
             description (str):
-                How to name the file in an error message.
+                The file's name, for an error message.
 
         Raises:
             ConfigurationError:
@@ -51,7 +47,7 @@ def _read_model(
 
         Returns:
             model (Any):
-                The parsed YAML content.
+                The data from the file.
     """
 
     try:
@@ -77,10 +73,9 @@ def _read_model(
 
 @cache
 def get_shifts_info() -> Any:
-    """ Return the Amplify shift data model.
+    """ Return the shift data model.
 
-        Read once and reused.  Required: without it an event title
-        cannot be matched to a need.
+        Reads the model once. Raises an error if the file is missing.
 
         Args:
             None.
@@ -91,7 +86,7 @@ def get_shifts_info() -> Any:
 
         Returns:
             shifts_info (Any):
-                The parsed shift data model.
+                The data from the shift data model.
     """
 
     return _read_model(
@@ -104,10 +99,8 @@ def get_shifts_info() -> Any:
 def _get_role_label_model() -> dict:
     """ Return the Slack role label model.
 
-        Optional, unlike the shift data model: without it a summary
-        keeps the full role text from each opportunity title, which is
-        correct, only long.  Malformed YAML is still an error, because a
-        file that exists is meant to be used.
+        The file is optional. Without it, the summary uses the full
+        role text. An invalid file raises an error.
 
         Args:
             None.
@@ -118,7 +111,8 @@ def _get_role_label_model() -> dict:
 
         Returns:
             model (dict):
-                The parsed model, or an empty dict when absent.
+                The data from the model, or an empty dictionary if there
+                is no file.
     """
 
     if not _defaults.SLACK_ROLE_LABELS_FILE.is_file():
@@ -131,30 +125,30 @@ def _get_role_label_model() -> dict:
 
 
 def get_slack_role_labels() -> dict:
-    """ Return the short label for each role, keyed on the role.
+    """ Return the short label for each role.
 
-        A role with no entry keeps its full text.
+        A role without a label uses its full text.
 
         Args:
             None.
 
         Returns:
             labels (dict):
-                Role text mapped to its short form.
+                Each role and its short label.
     """
 
     return _get_role_label_model().get('labels') or {}
 
 
 def get_slack_default_role_label() -> str:
-    """ Return the label for an opportunity whose title carries no role.
+    """ Return the label for an opportunity with no role in its title.
 
         Args:
             None.
 
         Returns:
             label (str):
-                The configured default, or 'Officials'.
+                The default label, or 'Officials'.
     """
 
     return _get_role_label_model().get('default') or 'Officials'

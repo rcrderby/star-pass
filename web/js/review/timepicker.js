@@ -1,34 +1,27 @@
-/* Choosing a shift time.
+/* The field for a shift time.
  *
- * Fifteen-minute steps across the whole day, because that is the grain
- * shifts are actually set at and typing `18:37` into Amplify helps
- * nobody.  The full day rather than a range around the current value:
- * a shift moved from the evening to the morning is a real edit, and a
- * list that only offered nearby times would make it impossible.
+ * Lists every time in the day, in 15-minute steps.
  *
- * The keyboard does the same thing without opening anything: up and
- * down move by a step, Enter commits and closes.  That is what makes
- * the list a convenience rather than the only way in.
+ * The up and down arrow keys change the time, and Enter saves it.
  */
 
 import { el, icon } from '../dom.js';
 import { closeAnyPopover, Popover } from '../popover.js';
 
-/* The grain, in minutes, and what a day holds at that grain. */
+/* The length of a step, and the number of minutes in a day. */
 const STEP = 15;
 const IN_A_DAY = 24 * 60;
 
-/* The design's width for the list. */
+/* The width of the list. */
 const WIDTH = 132;
 
-/* The last time of day a shift can hold.  A shift cannot leave its
- * day: the service parses a time of day to 23:59 at the latest. */
+/* The last time in the day. A shift must end on the same day. */
 const LAST_MINUTE = IN_A_DAY - 1;
 
-/** Return a count of minutes as a clock reads it.
+/** Convert minutes since midnight to a time.
  *
- * @param {number} minutes Minutes since midnight.
- * @returns {string} `HH:MM`.
+ * @param {number} minutes The number of minutes since midnight.
+ * @returns {string} The time, as `HH:MM`.
  */
 function asClock(minutes) {
   const whole = ((minutes % IN_A_DAY) + IN_A_DAY) % IN_A_DAY;
@@ -38,10 +31,10 @@ function asClock(minutes) {
   return `${hours}:${rest}`;
 }
 
-/** Return a clock time as minutes since midnight.
+/** Convert a time to minutes since midnight.
  *
- * @param {string} clock `HH:MM`.
- * @returns {number|null} The minutes, or null when it is not a time.
+ * @param {string} clock The time, as `HH:MM`.
+ * @returns {number|null} The minutes, or null if the time is not valid.
  */
 function asMinutes(clock) {
   const parts = /^(\d{1,2}):(\d{2})$/.exec(clock.trim());
@@ -60,9 +53,9 @@ function asMinutes(clock) {
   return (hours * 60) + rest;
 }
 
-/** Return every time the list offers.
+/** Return the times in the list.
  *
- * @returns {Array<string>} The whole day, a step apart.
+ * @returns {Array<string>} The times in a day, at regular steps.
  */
 function everyStep() {
   const times = [];
@@ -74,25 +67,20 @@ function everyStep() {
   return times;
 }
 
-/** Put the list where the time it is showing is, as it opens.
+/** Scroll the list to the current time when it opens.
  *
- * Ninety-six options and nothing scrolling them leaves the list at
- * 00:00, so a field reading 19:15 would open on small hours with the
- * time it holds nineteen hours below the fold.
+ * Scrolls the list to the current time.
  *
- * Centred rather than brought to an edge: the steps either side of
- * the current time are what somebody opening this list wants.
+ * Centers it, to show the times before and after it.
  *
- * @param {HTMLElement} panel The list, once it is on the page.
- * @param {string} clock What the field says.
+ * @param {HTMLElement} panel The list, after it is added to the page.
+ * @param {string} clock The field's value.
  * @returns {void}
  */
 function showTime(panel, clock) {
   const minutes = asMinutes(clock);
-  /* Rounded rather than floored, and clamped: the field can hold a
-   * time the list does not offer, because the keyboard steps from
-   * wherever it already was and because a time can be typed. That
-   * opens on the step nearest it. */
+  /* Round to the nearest step, because the field can have a time that
+   * is not in the list. */
   const index = Math.min(
     panel.children.length - 1,
     Math.max(0, Math.round((minutes === null ? 0 : minutes) / STEP))
@@ -107,23 +95,20 @@ function showTime(panel, clock) {
     - ((panel.clientHeight - option.offsetHeight) / 2);
 }
 
-/** Return where a shift's end goes when its start is moved onto it.
+/** Return a shift's new end time after its start time changes.
  *
- * A start set onto or past its end takes the end with it, so the
- * length survives: 19:00 to 20:00, with the start set to 20:00,
- * becomes 20:00 to 21:00.  A start still before the end moves
- * nothing.
+ * If the new start time is not before the end time, moves the end time
+ * to keep the shift's length.
  *
- * **A shift cannot leave its day.**  Where keeping the length would
- * carry the end past 23:59 this answers nothing, so the start is sent
- * alone and the service refuses it.  Clamping would silently change
- * the length.
+ * **A shift must end on the same day.** Returns null if the new end
+ * time would be after 23:59, so that the service refuses the new start
+ * time. Do not change the shift's length here.
  *
- * @param {string} shiftStart The start as it stands, `HH:MM`.
- * @param {string} shiftEnd The end as it stands.
- * @param {string} chosen The start that was chosen.
- * @returns {string|null} Where the end goes, or null when it does not
- *     move.
+ * @param {string} shiftStart The current start time, as `HH:MM`.
+ * @param {string} shiftEnd The current end time.
+ * @param {string} chosen The new start time.
+ * @returns {string|null} The new end time, or null when it does not
+ *     change.
  */
 export function endFollowing(shiftStart, shiftEnd, chosen) {
   const started = asMinutes(shiftStart);
@@ -143,14 +128,13 @@ export function endFollowing(shiftStart, shiftEnd, chosen) {
   return landing > LAST_MINUTE ? null : asClock(landing);
 }
 
-/** Return a shift time field, and the list that opens beside it.
+/** Return a shift time field and its list of times.
  *
- * @param {Object} options What it edits.
- * @param {string} options.value The time now, as `HH:MM`.
- * @param {string} options.label What the field is called.
- * @param {boolean} options.busy Whether an edit is in flight.
- * @param {Function} options.onChoose Called with the new time, once,
- *     when the reader has settled on one.
+ * @param {Object} options The field's options.
+ * @param {string} options.value The current time, as `HH:MM`.
+ * @param {string} options.label The field's label.
+ * @param {boolean} options.busy Whether an edit is in progress.
+ * @param {Function} options.onChoose Called once, with the new time.
  * @returns {HTMLElement} The field and its list.
  */
 export function timeField({ value, label, busy, onChoose }) {
@@ -163,16 +147,13 @@ export function timeField({ value, label, busy, onChoose }) {
     autocomplete: 'off'
   });
 
-  /* An edit is sent once per field. Choosing from the list fires on
-   * mousedown, and the field's own blur follows it -- which would
-   * send the same edit a second time, under a second key, and move
-   * the shift twice. Whichever gets there first wins, and the screen
-   * redraws over this field either way. */
+  /* Send only one edit from each field. Selecting a time also causes a
+   * blur event, which would send the edit again. */
   let sent = false;
 
-  /** Send one edit from this field, and only one.
+  /** Send one edit from this field.
    *
-   * @param {string} time What was chosen.
+   * @param {string} time The chosen time.
    * @returns {void}
    */
   function fire(time) {
@@ -184,7 +165,7 @@ export function timeField({ value, label, busy, onChoose }) {
     onChoose(time);
   }
 
-  /** Commit what the field says, if it says something new and valid.
+  /** Save the field's value, if it is new and valid.
    *
    * @returns {void}
    */
@@ -192,9 +173,7 @@ export function timeField({ value, label, busy, onChoose }) {
     const minutes = asMinutes(field.value);
 
     if (minutes === null) {
-      /* Not a time: put back what it was rather than sending it. The
-       * service would refuse it, and refusing it here says so without
-       * a round trip. */
+      /* The value is not a time, so restore the saved time. */
       field.value = value;
 
       return;
@@ -209,9 +188,9 @@ export function timeField({ value, label, busy, onChoose }) {
     }
   }
 
-  /** Move the time by one step and show it, without committing.
+  /** Change the time that is shown, without saving it.
    *
-   * @param {number} steps How many steps, signed.
+   * @param {number} steps The number of steps, which may be negative.
    * @returns {void}
    */
   function nudge(steps) {
@@ -233,8 +212,7 @@ export function timeField({ value, label, busy, onChoose }) {
     }
   });
 
-  /* Leaving the field commits too: somebody who typed a time and
-   * clicked elsewhere has finished with it. */
+  /* Also save the value when the user leaves the field. */
   field.addEventListener('blur', commit);
 
   const popover = new Popover({
@@ -246,8 +224,7 @@ export function timeField({ value, label, busy, onChoose }) {
       type: 'button',
       class: time === value ? 'time-option time-option-now' : 'time-option',
       text: time,
-      /* Chosen before the field's own blur runs, so the click is what
-       * commits rather than the value the field still held. */
+      /* Use 'mousedown', which is before the field's blur event. */
       onmousedown: (event) => {
         event.preventDefault();
         closeAnyPopover();
@@ -260,9 +237,7 @@ export function timeField({ value, label, busy, onChoose }) {
     }))
   });
 
-  /* Focusing opens it, which is what the design asks: the field is
-   * the trigger, so tabbing to it offers the list without a second
-   * control to find. */
+  /* Open the list when the field has focus. */
   if (!busy) {
     field.addEventListener('focus', () => {
       popover.show();
@@ -270,11 +245,8 @@ export function timeField({ value, label, busy, onChoose }) {
     });
   }
 
-  /* The field opens a list on focus and said nothing about it: a
-   * bordered box holding a time reads as a box to type a time into,
-   * which it also is. The glyph is what says there is a list behind
-   * it. Inside the anchor, which is already positioned, and taking
-   * no pointer events so the field underneath keeps the click. */
+  /* Show an icon for the list. It ignores clicks, so that they reach
+   * the field. */
   popover.element.classList.add('time-field');
   popover.element.append(icon('clock'));
 

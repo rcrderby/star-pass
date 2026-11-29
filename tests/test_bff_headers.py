@@ -1,21 +1,14 @@
 #!/usr/bin/env python3
-""" The policy the page is served under, and who sets it.
+""" Tests for the web UI's security headers.
 
-    The front end sets it, and the Caddyfile repeats it.  That is the
-    arrangement rather than a duplication: 'docs/deployment.md'
-    documents running both services under bare uvicorn, and a policy
-    that arrives only from the proxy disappears the moment the process
-    is started a different way.
+    The frontend service and the Caddyfile both set the security
+    headers. The service sets them so that they apply when it runs
+    without Caddy.
 
-    So there are two claims here.  The first is that the service sets
-    the policy on everything it answers -- the page, a proxied answer,
-    and a refusal -- because a header set in one place is one rule
-    rather than a list of exceptions.
+    These tests check that every response has the headers.
 
-    The second is that the two copies say the same thing.  A test for
-    it for the reason 'test_web_routes.py' holds two route tables to
-    each other: neither copy shows the drift in a diff of one file,
-    and the Caddyfile's is the copy that wins in the deployment.
+    They also check that the service and the Caddyfile set the same
+    values.
 """
 
 # pylint: disable=missing-function-docstring,missing-class-docstring
@@ -43,7 +36,7 @@ HEADER_NAMES = sorted(SECURITY_HEADERS)
 
 
 def _caddy_sets(name: str) -> str:
-    """ Return the value the Caddyfile sets for one header. """
+    """ Return a header's value from the Caddyfile. """
     found = search(
         rf'^\s*{name}\s+"(?P<value>[^"]*)"\s*$',
         CADDYFILE.read_text(encoding='utf-8'),
@@ -80,8 +73,6 @@ class TestWhatEveryAnswerCarries:
         assert answer.headers[name] == SECURITY_HEADERS[name]
 
     def test_a_refusal_carries_the_policy(self) -> None:
-        # A refusal is a response a browser is given like any other,
-        # and is the one an attacker is most likely to be looking at.
         client, _api = opened()
 
         answer = client.post(RUNS_PATH)
@@ -103,13 +94,9 @@ class TestTheTwoCopiesAgree:
 
 class TestWhatThePolicyNames:
     def test_form_action_is_named(self) -> None:
-        # Unlike 'object-src' it does not fall back to 'default-src',
-        # so a policy that leaves it out lets a form on this page
-        # submit anywhere.
+        # 'form-action' does not use the 'default-src' value.
         assert "form-action 'none'" in CONTENT_SECURITY_POLICY
 
     def test_nothing_inline_is_allowed(self) -> None:
-        # The script and the stylesheet are files, which is what lets
-        # this be strict rather than decorative.
         assert 'unsafe-inline' not in CONTENT_SECURITY_POLICY
         assert 'unsafe-eval' not in CONTENT_SECURITY_POLICY

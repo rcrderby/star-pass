@@ -1,23 +1,11 @@
 #!/usr/bin/env python3
-""" What a stored event does not say, worked out from what it does.
+""" Calculates an event's values that are not stored.
 
-    The 'Event' record holds facts and nothing else, and its own
-    docstring names the four things it deliberately leaves out: how
-    long the shift is, whether an opportunity's maximum shortened it,
-    whether another event in the revision would create the same shift,
-    and whether the event blocks the run for want of a match.  This is
-    where those four are worked out.
+    These values are the shift's length, the maximum that shortened it,
+    the event that it repeats, and whether the event blocks the run.
 
-    Derived rather than stored because each one is a reading of state
-    that can change without the event changing.  An opportunity's
-    maximum is edited in Amplify; a duplicate appears when a different
-    event is edited to collide with this one; whether an event blocks
-    a run depends on the roles it has now.  Stored, each would be a
-    second copy of a fact with its own way of going stale.
-
-    Pure functions over records, in the core rather than in the
-    service: none of this is about HTTP, and the command line client
-    shows the same figures the web interface does.
+    Do not store these values, because they can change when the event
+    does not.
 """
 
 # Imports - Python Standard Library
@@ -28,8 +16,7 @@ from typing import Dict, Iterable, Optional
 from ._defaults import SIMPLE_TIME_FORMAT
 from ._records import Event, EventRole, ShiftIdentity
 
-# How many minutes are in an hour, for turning a time of day into one
-# number that can be subtracted from another.
+# The number of minutes in an hour.
 MINUTES_PER_HOUR = 60
 
 
@@ -37,22 +24,21 @@ def shift_identity(
         event: Event,
         role: EventRole
 ) -> ShiftIdentity:
-    """ Return the row one role of an event would send Amplify.
+    """ Return the identity of a role's shift.
 
-        Written once and used wherever sameness is decided, so that
-        the answer to "is this the same shift" cannot come out
-        differently in two places.
+        Always use this function to check whether two shifts are the
+        same.
 
         Args:
             event (Event):
-                The event the shift comes from.
+                The shift's event.
 
             role (EventRole):
-                The opportunity the shift is created under.
+                The shift's opportunity.
 
         Returns:
             identity (ShiftIdentity):
-                Need ID, date, start and end.
+                The need ID, date, start time, and end time.
     """
 
     return (
@@ -66,11 +52,11 @@ def shift_identity(
 def _minutes_of_day(
         time_of_day: str
 ) -> int:
-    """ Return a time of day as minutes since midnight.
+    """ Convert a time to minutes since midnight.
 
         Args:
             time_of_day (str):
-                A 24-hour time, as the records store one.
+                A 24-hour time.
 
         Raises:
             ValueError:
@@ -78,7 +64,7 @@ def _minutes_of_day(
 
         Returns:
             minutes (int):
-                Minutes from midnight to that time.
+                The number of minutes since midnight.
     """
 
     parsed = datetime.strptime(time_of_day, SIMPLE_TIME_FORMAT)
@@ -90,29 +76,27 @@ def minutes_between(
         start: str,
         end: str
 ) -> int:
-    """ Return how many minutes separate two times of day.
+    """ Return the number of minutes between two times.
 
-        Below both callers, so the length a person is shown and the
-        duration Amplify is sent are the same number.
+        Use this function for both the length shown to users and the
+        duration sent to Amplify.
 
-        Negative when the end is earlier than the start.  Reported
-        rather than refused: the caller knows whether that is a row to
-        block or a figure to display.
+        Returns a negative number when the end is before the start.
 
         Args:
             start (str):
-                A 24-hour time, as the records store one.
+                A 24-hour time.
 
             end (str):
                 The later time.
 
         Raises:
             ValueError:
-                If either value is not a time.
+                If either time is not valid.
 
         Returns:
             minutes (int):
-                Minutes from the first to the second.
+                The number of minutes.
     """
 
     return (
@@ -124,18 +108,15 @@ def minutes_between(
 def shift_length(
         event: Event
 ) -> int:
-    """ Return how long the shift an event creates lasts, in minutes.
+    """ Return the length of an event's shift, in minutes.
 
-        The duration Amplify is given: it takes a start and a length
-        rather than a start and an end.
+        Amplify uses a start time and a duration.
 
-        Negative when the shift ends before it starts.  Reported
-        rather than refused, because an edit can still produce one and
-        a list is better drawn with the number than stopped.
+        Returns a negative number when the end is before the start.
 
         Args:
             event (Event):
-                The event to measure.
+                The event to check.
 
         Raises:
             ValueError:
@@ -143,8 +124,8 @@ def shift_length(
 
         Returns:
             minutes (int):
-                Length of the shift, which a caller should treat as
-                blocking when it is not above zero.
+                The shift's length. The shift cannot be sent unless
+                this is more than 0.
     """
 
     return minutes_between(
@@ -156,24 +137,20 @@ def shift_length(
 def capping_maximum(
         event: Event
 ) -> Optional[int]:
-    """ Return the maximum that shortened an event's shift, if one did.
+    """ Return the maximum length that shortened an event's shift, or
+        None.
 
-        Compares the shift against the one the calendar and the
-        offsets would have produced alone: when that runs longer than
-        the opportunity allows, the maximum decided the length and the
-        reader is told which number did it.
+        Compares the shift with the length from the calendar times and
+        the offsets.
 
-        The roles can name different opportunities, so the binding
-        maximum is the smallest that applied.  Nothing enforces one
-        timing per category, which is why this does not assume it.
+        Uses the smallest maximum from the event's roles, which can have
+        different opportunities.
 
-        Read from the roles rather than the run's opportunities: the
-        offsets and the maximum are what the role was collected
-        with.
+        Uses the offsets and maximums in the roles.
 
         Args:
             event (Event):
-                The event to examine.
+                The event to check.
 
         Raises:
             ValueError:
@@ -181,8 +158,7 @@ def capping_maximum(
 
         Returns:
             maximum (int | None):
-                The maximum that shortened the shift, or None when
-                nothing did.
+                The maximum that shortened the shift, or None.
     """
 
     calendar_length = (
@@ -210,25 +186,21 @@ def capping_maximum(
 def repeated(
         events: Iterable[Event]
 ) -> Dict[str, str]:
-    """ Return which events would create a shift an earlier one already does.
+    """ Return the events that repeat an earlier event's shift.
 
-        Two events repeat each other when they would send Amplify the
-        same row, identified by need ID, date, start and end.  Sharing
-        a title or a time is not enough: two events at the same hour
-        under different opportunities are two different shifts.
+        Two shifts are the same if their need ID, date, start, and end
+        all match.
 
-        The earlier event is kept, meaning earlier in the sequence
-        given, which is the order the revision is read in.
+        Uses the order of 'events' to find the earlier event.
 
         Args:
             events (Iterable[Event]):
-                Every event in the revision, in the order they are
-                shown.
+                The revision's events, in order.
 
         Returns:
             repeats (Dict[str, str]):
-                Event ID mapped to the ID of the earlier event it
-                repeats.  An event repeating nothing is absent.
+                The ID of each event that repeats another, and the ID of
+                the earlier event.
     """
 
     seen: Dict[ShiftIdentity, str] = {}
@@ -239,8 +211,7 @@ def repeated(
             identity = shift_identity(event=event, role=role)
 
             if identity in seen:
-                # An event repeating on two of its roles is still one
-                # repeat to a reader, and the first is the one to name.
+                # Use the first match for an event with more than one.
                 repeats.setdefault(event.id, seen[identity])
 
             else:
@@ -252,23 +223,21 @@ def repeated(
 def may_unassign(
         event: Event
 ) -> bool:
-    """ Return whether an event can be put back to unassigned.
+    """ Return whether an event's opportunity can be removed.
 
-        True where the collection matched no category, which is the
-        only row unassigned is a state of and where that row began.
+        Returns True only if the collection did not match the event to a
+        category.
 
-        A matched row has no way back and asking for one is refused.
-        A matched row that should create no shift is removed from the
-        revision instead; unassigning it would leave a row behind
-        blocking the whole run.
+        To prevent a matched event from creating a shift, remove it from
+        the revision.
 
         Args:
             event (Event):
-                The event to examine.
+                The event to check.
 
         Returns:
             allowed (bool):
-                Whether the row may be unassigned.
+                Whether the opportunity can be removed.
     """
 
     return event.collected_category is None
@@ -277,22 +246,18 @@ def may_unassign(
 def blocks_the_run(
         event: Event
 ) -> bool:
-    """ Return whether an event stops the run being sent.
+    """ Return whether an event blocks the send.
 
-        True when the event has no role, which is what an unmatched
-        title leaves behind, and what a category resolving to no need
-        ID leaves too.
-
-        A blocked run stops rather than dropping the event, because a
-        missing shift is invisible until volunteers cannot sign up.
+        Returns True if the event has no roles. An event with an
+        unmatched title, or a category with no need IDs, has no roles.
 
         Args:
             event (Event):
-                The event to examine.
+                The event to check.
 
         Returns:
             blocking (bool):
-                Whether the event blocks the run.
+                Whether the event blocks the send.
     """
 
     return not event.roles

@@ -1,12 +1,8 @@
 #!/usr/bin/env python3
-""" The generated client reaches everything the contract publishes.
+""" Tests for the API client.
 
-    Two questions, and they are different.  The first is whether the
-    committed client still matches the contract, which is what makes
-    generating it worth doing: a client generated once and then left
-    behind describes a service that no longer exists.  The second is
-    what the written half does with a request and a response, which no
-    generator decides.
+    These tests check that the generated client matches the API
+    specification, and test its requests and responses.
 """
 
 # pylint: disable=missing-function-docstring,missing-class-docstring
@@ -28,7 +24,7 @@ from star_pass_client._operations import Operations
 
 # Constants
 BASE_URL = 'https://star-pass.test'
-# Long enough to look like a real one, and not a real one.
+# A test value with a valid length.
 CLIENT_CREDENTIAL = 'test-star-pass-api-value-not-a-real-one'
 
 DRIFT_MESSAGE = (
@@ -38,7 +34,9 @@ DRIFT_MESSAGE = (
 
 
 class RecordingSession(Session):
-    """ A session that answers from a script and remembers the asking. """
+    """ An HTTP session that records requests and returns a set
+        response.
+    """
 
     def __init__(
             self,
@@ -47,7 +45,7 @@ class RecordingSession(Session):
             media_type: str = 'application/json',
             lines: Optional[List[str]] = None
     ) -> None:
-        """ Prepare the answer every request will receive. """
+        """ Set the response. """
         super().__init__()
         self.calls: List[Dict[str, Any]] = []
         self._status = status
@@ -55,17 +53,14 @@ class RecordingSession(Session):
         self._media_type = media_type
         self._lines = lines
 
-    # Stands in for 'Session.request' and never reaches a socket.
-    # Every argument beyond the two the client names is collected, so
-    # a test can assert on what was asked for.
+    # Replaces 'Session.request', so there are no live requests. Records
+    # every argument.
     # pylint: disable=arguments-differ
     def request(self, method, url, **kwargs):  # type: ignore[override]
-        """ Record the request and return the prepared answer.
+        """ Record the request, and return the response.
 
-            The headers a request carries are the session's plus its
-            own, which is what the real session does; recorded the
-            other way round, a request naming none of its own would
-            look like one carrying no credential.
+            Like the real session, combines the session's headers with
+            the request's.
         """
         sent = dict(self.headers)
         sent.update(kwargs.pop('headers', None) or {})
@@ -77,11 +72,8 @@ class RecordingSession(Session):
         })
 
         if self._lines is not None:
-            # Every line is terminated, including the last.  Joined
-            # without that, a trailing blank line is only a trailing
-            # newline on the wire and the reader never sees the line
-            # that says the frame is complete -- so the harness would
-            # be sending something the service does not.
+            # Every line must end with a newline, so that a blank line
+            # ends the event.
             content = ''.join(
                 f'{line}\n' for line in self._lines
             ).encode('utf-8')
@@ -91,10 +83,8 @@ class RecordingSession(Session):
         response = Response()
         response.status_code = self._status
         response.headers['Content-Type'] = self._media_type
-        # Both are set: the body is read from '_content' when the
-        # answer is decoded at once, and from 'raw' when it is
-        # streamed, which is also what closing the response reaches
-        # for.
+        # Set both attributes. Regular responses use '_content', and
+        # streams use 'raw'.
         response._content = content  # pylint: disable=protected-access
         response.raw = BytesIO(content)
 
@@ -103,10 +93,10 @@ class RecordingSession(Session):
 
 @pytest.fixture(name='make_client')
 def fixture_make_client() -> Callable[..., Any]:
-    """ Return a way to build a client over a scripted session. """
+    """ Return a function that creates a client with test responses. """
 
     def build(**overrides: Any) -> Any:
-        """ Return the client and the session it sends through. """
+        """ Return the client and its session. """
         session = RecordingSession(**overrides)
 
         return Client(
@@ -127,9 +117,6 @@ class TestTheCommittedClient:
         assert _generator.committed() == generated, DRIFT_MESSAGE
 
     def test_every_operation_has_a_method(self) -> None:
-        # This is the whole point of generating it: an endpoint the
-        # client cannot reach is a failing test rather than something
-        # nobody notices until the command line client needs it.
         published = {
             operation['operationId']
             for verbs in _generator.specification()['paths'].values()
@@ -140,9 +127,8 @@ class TestTheCommittedClient:
         assert published <= set(dir(Operations))
 
     def test_the_contract_names_its_operations_readably(self) -> None:
-        # The identifier is what a method is named after, so the
-        # default built from the method and the path would leave the
-        # client with 'get_run_v1_runs__run_id__get' on it.
+        # The default operation IDs, such as
+        # 'get_run_v1_runs__run_id__get', are not good method names.
         published = [
             operation['operationId']
             for verbs in _generator.specification()['paths'].values()
@@ -153,8 +139,7 @@ class TestTheCommittedClient:
         assert all('__' not in name for name in published)
 
     def test_no_two_operations_share_a_name(self) -> None:
-        # They become methods on one class, so a collision would mean
-        # one endpoint silently replacing another.
+        # Operations with the same ID would replace each other.
         published = [
             operation['operationId']
             for verbs in _generator.specification()['paths'].values()
@@ -189,8 +174,7 @@ class TestSendingARequest:
         self,
         make_client: Callable[..., Any]
     ) -> None:
-        # An identifier is a value. One that could introduce a segment
-        # would let a caller address something they did not ask for.
+        # An ID must not be able to change the request's path.
         client, session = make_client()
 
         client.get_run(run_id='../jobs/j-1')
@@ -202,8 +186,7 @@ class TestSendingARequest:
     def test_a_trailing_slash_on_the_address_is_dropped(
         self
     ) -> None:
-        # Built here rather than through the factory, because the
-        # address is the thing under test.
+        # Create the client here, because this tests its URL.
         session = RecordingSession(body=[])
         client = Client(
             base_url=f'{BASE_URL}/',
@@ -231,7 +214,7 @@ class TestSendingARequest:
         self,
         make_client: Callable[..., Any]
     ) -> None:
-        # A token in a query string lands in access logs.
+        # Access logs can include query strings.
         client, session = make_client(body=[])
 
         client.list_runs()
@@ -242,8 +225,6 @@ class TestSendingARequest:
         self,
         make_client: Callable[..., Any]
     ) -> None:
-        # A client waiting on a service that stopped answering looks
-        # exactly like one doing careful work.
         client, session = make_client(body=[])
 
         client.list_runs()
@@ -288,8 +269,7 @@ class TestReadingAnAnswer:
         self,
         make_client: Callable[..., Any]
     ) -> None:
-        # A response of 500 or above never carries the reason, so the
-        # reference is the one part a person can act on.
+        # A server error has a reference and no reason.
         client, _ = make_client(
             status=500,
             media_type=PROBLEM_MEDIA_TYPE,
@@ -306,9 +286,7 @@ class TestReadingAnAnswer:
         self,
         make_client: Callable[..., Any]
     ) -> None:
-        # Something in front of the service does not answer in problem
-        # documents, and a client that returned its body as an answer
-        # would hand a caller a page of HTML as a run.
+        # A proxy's error page is not a problem document.
         client, _ = make_client(status=502, body='<html>Bad gateway</html>')
 
         with pytest.raises(ApiProblem) as error:
@@ -337,8 +315,7 @@ class TestFollowingAStream:
         self,
         make_client: Callable[..., Any]
     ) -> None:
-        # The other half answers this operation from the database and
-        # has no wire syntax to hand on, so neither half does.
+        # The local client also returns parsed events.
         client, _ = make_client(
             media_type='text/event-stream',
             lines=['event: progress', 'data: {"done": 1}', '']
@@ -365,8 +342,7 @@ class TestFollowingAStream:
         self,
         make_client: Callable[..., Any]
     ) -> None:
-        # A job can be quiet for minutes while it reads a calendar or
-        # waits on Amplify.
+        # A job can be idle for several minutes.
         client, session = make_client(
             media_type='text/event-stream',
             lines=['data: {}', '']

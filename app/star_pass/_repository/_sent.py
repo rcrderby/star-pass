@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-""" What a send put into Amplify, and who put it there. """
+""" The repository for shifts sent to Amplify. """
 
 # Imports - Python Standard Library
 import sqlite3
@@ -13,9 +13,8 @@ from .._records import SentShift, ShiftIdentity
 from ._common import insert_statement, Repository, utc_now
 
 # Constants
-# Columns a sent shift is written with, in the order the record's
-# values are supplied.  The first five are the primary key: the run,
-# and the four that make a 'ShiftIdentity'.
+# The columns to write, in the order of their values. The first five
+# are the primary key: the run ID and the fields of a 'ShiftIdentity'.
 SENT_SHIFT_COLUMNS = (
     'run_id',
     'need_id',
@@ -35,7 +34,7 @@ logger = get_logger(__name__)
 def _to_sent_shift(
         row: sqlite3.Row
 ) -> SentShift:
-    """ Build a sent shift record from a row.
+    """ Create a sent shift from a row.
 
         Args:
             row (sqlite3.Row):
@@ -43,7 +42,7 @@ def _to_sent_shift(
 
         Returns:
             shift (SentShift):
-                The shift the row describes.
+                The sent shift.
     """
 
     return SentShift(
@@ -60,18 +59,12 @@ def _to_sent_shift(
 
 
 class SentShiftRepository(Repository):
-    """ The rows a run's sends created.
+    """ Store the shifts that runs created in Amplify.
 
-        Written as a set per batch rather than one row at a time,
-        because that is how a send reaches Amplify: one request per
-        opportunity carrying every shift for it.  Recording the batch
-        as a unit is what makes the record match what actually
-        happened -- a row written before its request succeeded would
-        claim a shift exists that does not.
+        Record each batch only after its request to Amplify succeeds.
 
-        Nothing here deletes.  The record is what duplicate safety
-        rests on, so it outlives the job logs and superseded revisions
-        that expire around it.
+        Do not delete sent shifts, because they prevent duplicate
+        shifts.
     """
 
     def record(
@@ -82,47 +75,43 @@ class SentShiftRepository(Repository):
             idempotency_key: str,
             slots: Optional[Sequence[int]] = None
     ) -> List[SentShift]:
-        """ Record shifts a send has created.
+        """ Record the shifts a send created.
 
-            Recording the same shift twice is refused rather than
-            ignored: a send that reaches this with a shift already in
-            the record has lost track of what it did, and writing the
-            second row quietly would leave that undetectable.  A retry
-            asks 'already_sent' first and sends the difference.
+            A shift that is already recorded raises an error.
 
             Args:
                 run_id (str):
-                    Run whose send created them.
+                    The run's ID.
 
                 identities (Sequence[ShiftIdentity]):
-                    The shifts created, as need ID, date, start and
-                    end.
+                    The created shifts' need IDs, dates, start times,
+                    and end times.
 
                 principal_id (str):
-                    Who sent them.
+                    The ID of the user who sent the shifts.
 
                 idempotency_key (str):
-                    The key the send was made under.
+                    The send's idempotency key.
 
                 slots (Sequence[int], optional):
-                    Volunteer count for each shift, in the order of
-                    'identities'.  Defaults to None, which records no
-                    counts.
+                    The number of volunteer slots for each shift, in the
+                    same order as 'identities'. Defaults to None, which
+                    does not record them.
 
             Raises:
                 ValueError:
-                    If 'slots' and 'identities' differ in length.
+                    If 'slots' and 'identities' have different lengths.
 
                 ValidationError:
-                    If there is no such run, or one of the shifts is
-                    already recorded.
+                    If the run does not exist, or a shift is already
+                    recorded.
 
                 UpstreamError:
                     If the record cannot be written.
 
             Returns:
                 shifts (List[SentShift]):
-                    The records as stored, in the order supplied.
+                    The records, in the same order as 'identities'.
         """
 
         wanted: Sequence[Optional[int]] = (
@@ -131,8 +120,8 @@ class SentShiftRepository(Repository):
 
         if len(wanted) != len(identities):
             raise ValueError(
-                f'{len(wanted)} slot counts were supplied for '
-                f'{len(identities)} shifts.'
+                f'Volunteer slots were provided for {len(wanted)} shifts, '
+                f'but there are {len(identities)} shifts.'
             )
 
         sent_at = utc_now()
@@ -188,14 +177,11 @@ class SentShiftRepository(Repository):
             self,
             run_id: str
     ) -> Set[ShiftIdentity]:
-        """ Return the shifts a run has already created.
-
-            A set rather than a list, because the only question asked
-            of it is whether a shift about to be sent is in it.
+        """ Return the identities of the shifts a run created.
 
             Args:
                 run_id (str):
-                    Run to read the record of.
+                    The run's ID.
 
             Raises:
                 UpstreamError:
@@ -203,7 +189,7 @@ class SentShiftRepository(Repository):
 
             Returns:
                 identities (Set[ShiftIdentity]):
-                    Every shift the run has created.
+                    The shifts the run created.
         """
 
         rows = query(
@@ -231,14 +217,12 @@ class SentShiftRepository(Repository):
     ) -> List[SentShift]:
         """ Return a run's sent shifts, in the order they were created.
 
-            Ordered by when they were sent and then by identity, so
-            that the shifts of one batch keep a stable order among
-            themselves: a batch is recorded in one statement and every
-            row in it carries the same timestamp.
+            Ordered by the time sent and then by identity, because the
+            shifts in a batch have the same time.
 
             Args:
                 run_id (str):
-                    Run to read the record of.
+                    The run's ID.
 
             Raises:
                 UpstreamError:
@@ -246,7 +230,7 @@ class SentShiftRepository(Repository):
 
             Returns:
                 shifts (List[SentShift]):
-                    Every shift the run created.
+                    The shifts the run created.
         """
 
         rows = query(

@@ -1,23 +1,17 @@
 #!/usr/bin/env python3
-""" SQLite connection, schema and statement helpers.
+""" Functions for the SQLite connection, schema, and statements.
 
-    Everything SQLite-specific that is not a query: opening a
-    connection, the pragmas that make one behave, the schema, and the
-    helpers every query goes through.  The database file is named by an
-    environment variable.
+    Opens SQLite connections, creates the schema, and runs statements.
+    An environment variable sets the database file.
 
-    The lower half of the repository layer.  '_repository' holds the
-    statements and the records they produce; nothing above either
-    module sees a cursor, a row or an exception from 'sqlite3'.
+    '_repository' has the SQL statements for records. Other modules do
+    not use 'sqlite3'.
 
-    What the schema is lives here; what carries an existing database up
-    to it lives in '_migrations'.
+    '_migrations' updates an existing database.
 
-    A failure reaches a caller as one of the core's own exceptions,
-    chosen by what the caller can do about it: a database that cannot
-    be opened is a deployment to fix (ConfigurationError), a constraint
-    the values violated is data to correct (ValidationError), and
-    anything else is a backing service that failed (UpstreamError).
+    Raises 'ConfigurationError' if the database cannot be opened,
+    'ValidationError' for a constraint violation, and 'UpstreamError'
+    for other failures.
 """
 
 # Imports - Python Standard Library
@@ -41,40 +35,27 @@ from ._logging import get_logger
 DATABASE_FILE = _defaults.DATABASE_FILE
 DATABASE_BUSY_TIMEOUT = _defaults.DATABASE_BUSY_TIMEOUT
 
-# Version of the schema this module creates, held in the database's
-# 'user_version' pragma.  An empty database is created at this version,
-# one already at it is used as it is, and an earlier one is carried
-# forward.  A later one means the file was written by a newer version
-# of the application, which is a deployment problem rather than
-# something to guess at.
+# The schema version, stored in SQLite's 'user_version' setting. New
+# databases use this version, and earlier versions are updated to it.
+# Later versions are not supported.
 SCHEMA_VERSION = 12
 
-# Pragmas applied to every connection.  'foreign_keys' is off by
-# default and is per-connection rather than stored in the file, so
-# every connection has to ask for it or the cascades below never fire.
-# 'journal_mode' is stored in the file; setting it each time is
-# harmless and means a database created elsewhere still ends up in
-# write-ahead logging, where a reader does not block the writer.
-# 'synchronous = NORMAL' is the durability setting write-ahead logging
-# is designed for: a crash cannot corrupt the database, and the only
-# loss is the most recent transactions after an operating system
-# failure.
+# The settings for each connection. SQLite turns off foreign keys by
+# default, so every connection must turn them on. With write-ahead
+# logging, requests can read during a write. With 'synchronous =
+# NORMAL', an operating system failure can lose the latest
+# transactions, but does not corrupt the database.
 CONNECTION_PRAGMAS = (
     'PRAGMA foreign_keys = ON',
     'PRAGMA journal_mode = WAL',
     'PRAGMA synchronous = NORMAL'
 )
 
-# The schema.  Times are ISO-8601 strings: SQLite has no date type, and
-# a sortable text format keeps ordering and comparison working in SQL.
-# A timestamp the application records is UTC; a window bound is a plain
-# local date, because a window is a run of calendar days in the
-# league's own time zone rather than an instant.
+# The schema. Times are ISO 8601 text, which SQL can sort and compare.
+# Timestamps are in UTC. The dates in a date range are local dates in
+# the league's time zone.
 #
-# Only facts are stored.  A shift's length, whether an opportunity's
-# maximum shortened it, which events collide, the counts on a run, a
-# run's current revision and when it was last revised are all derived
-# from these columns by the code that reads them.
+# Do not store values that can be calculated from these columns.
 SCHEMA_STATEMENTS = (
     """
     CREATE TABLE IF NOT EXISTS runs (
@@ -152,15 +133,11 @@ SCHEMA_STATEMENTS = (
             REFERENCES events (run_id, revision, id) ON DELETE CASCADE
     )
     """,
-    # What the run's window held and the run does not, with the reason
-    # each one was left out.  Belongs to the run rather than to a
-    # revision: it describes the window the collection read, which is
-    # the same whatever editing has since done to the events.
+    # The events in the run's date range that the run did not collect,
+    # and the reason for each. These are for a run, and not for a
+    # revision.
     #
-    # Every column but the identifier and the reason may be empty,
-    # because the reasons name exactly the events that are missing
-    # something -- an untitled event has no title, an all-day event has
-    # no times.
+    # Only the IDs and the reason are required.
     """
     CREATE TABLE IF NOT EXISTS uncollected_events (
         run_id          TEXT NOT NULL
@@ -234,14 +211,11 @@ SCHEMA_STATEMENTS = (
     CREATE INDEX IF NOT EXISTS ix_job_events_job
         ON job_events (job_id, id)
     """,
-    # What a send put into Amplify.  The key is the four columns a
-    # shift is identified by plus the run, which is the unit
-    # idempotency and duplicate safety work in: a retry asks which rows
-    # it already created, and a count could not say which.
+    # The shifts sent to Amplify. The primary key is the run ID and the
+    # fields that identify a shift.
     #
-    # The reference to 'runs' does not cascade, unlike every other one
-    # above.  This record is never purged, so a deletion that would
-    # take it away fails rather than succeeding quietly.  'slots' is
+    # Do not delete these rows. The foreign key to 'runs' does not
+    # cascade, so a run with sent shifts cannot be deleted. 'slots' is
     # outside the key and null on rows recorded before it was tracked.
     """
     CREATE TABLE IF NOT EXISTS sent_shifts (
@@ -257,13 +231,10 @@ SCHEMA_STATEMENTS = (
         PRIMARY KEY (run_id, need_id, date, shift_start, shift_end)
     )
     """,
-    # Writes that have been asked for, and what each answered.  Keyed
-    # on the operation as well as the key, so one value used on two
-    # operations cannot have one of them replay the other's answer.
+    # The keyed writes and their responses. The primary key includes
+    # the operation, so each operation has its own keys.
     #
-    # The response columns are empty between the reservation and the
-    # answer, which is what lets a second request tell a write still
-    # running from one that finished.
+    # The response columns are empty until the write finishes.
     """
     CREATE TABLE IF NOT EXISTS idempotency_keys (
         operation     TEXT NOT NULL,
@@ -282,16 +253,10 @@ SCHEMA_STATEMENTS = (
     CREATE INDEX IF NOT EXISTS ix_idempotency_keys_run
         ON idempotency_keys (run_id, created_at)
     """,
-    # Titles the data model did not match, kept for the next time the
-    # model is edited.  A sighting rather than a title: the same title
-    # seen in two runs is two rows, because how often something turns
-    # up says whether it is worth an alias.  One row per run per title,
-    # so collecting a window again does not read as the title coming
-    # back.
+    # The titles that did not match the data model. Each row is a
+    # sighting of a title. A run has one row for each title.
     #
-    # Belongs to no run, and the run it was noticed in does not
-    # cascade: what the model is missing outlives the run, so deleting
-    # one must not delete the reason to edit the model.
+    # Deleting a run does not delete its rows.
     """
     CREATE TABLE IF NOT EXISTS unmatched_titles (
         id            INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
@@ -316,22 +281,22 @@ logger = get_logger(__name__)
 def connect(
         path: Optional[Path] = None
 ) -> sqlite3.Connection:
-    """ Open a connection and make sure the schema is present.
+    """ Open a connection, and create or update the schema.
 
         Args:
             path (Path, optional):
-                Database file to open.  Defaults to None, which uses
-                the configured path.  ':memory:' opens a database that
-                lasts as long as the connection.
+                The database file. Defaults to None, which uses the
+                configured path. Use ':memory:' for a temporary
+                database.
 
         Raises:
             ConfigurationError:
-                If the file cannot be created or opened, or holds a
-                schema this version does not know.
+                If the file cannot be created or opened, or its schema
+                version is not supported.
 
         Returns:
             connection (sqlite3.Connection):
-                An open connection with the schema applied.
+                An open connection with the current schema.
     """
 
     database_path = Path(path) if path is not None else DATABASE_FILE
@@ -354,11 +319,8 @@ def connect(
         connection = sqlite3.connect(
             database=str(database_path),
             timeout=DATABASE_BUSY_TIMEOUT,
-            # Transactions are opened and closed explicitly, by
-            # 'transaction' below, so that a group of statements
-            # either all apply or none do.  The alternative is an
-            # implicit transaction whose extent depends on which
-            # statement types were run.
+            # Turn off automatic transactions. Use 'transaction' to
+            # group statements.
             isolation_level=None
         )
 
@@ -383,15 +345,15 @@ def connect(
 def _apply_pragmas(
         connection: sqlite3.Connection
 ) -> None:
-    """ Apply the per-connection pragmas.
+    """ Set the pragmas for a connection.
 
         Args:
             connection (sqlite3.Connection):
-                The connection to configure.
+                The connection to set them for.
 
         Raises:
             UpstreamError:
-                If a pragma is refused.
+                If a pragma cannot be set.
 
         Returns:
             None.
@@ -411,25 +373,25 @@ def _lacks_column(
         table: str,
         column: str
 ) -> bool:
-    """ Return whether a table is still without one of its columns.
+    """ Return whether a table does not have a column.
 
         Args:
             connection (sqlite3.Connection):
-                The database to look at.
+                The database connection to check.
 
             table (str):
-                Table to examine.
+                The table's name.
 
             column (str):
-                Column to look for.
+                The column's name.
 
         Returns:
             lacking (bool):
-                Whether the column has still to be added.
+                Whether the column must be added.
     """
 
-    # A pragma takes a literal rather than a placeholder, and the value
-    # is this module's own, so nothing a caller supplies reaches it.
+    # PRAGMA statements do not support placeholders. The table name
+    # must come from this package.
     rows = query(
         connection=connection,
         statement=f'PRAGMA table_info({table})'
@@ -442,18 +404,18 @@ def _still_to_do(
         connection: sqlite3.Connection,
         step: Step
 ) -> bool:
-    """ Return whether a step has anything left to do.
+    """ Return whether a migration step needs to run.
 
         Args:
             connection (sqlite3.Connection):
-                The database to look at.
+                The database connection to check.
 
             step (Step):
-                The step to ask about.
+                The migration step.
 
         Returns:
             to_do (bool):
-                Whether to run it.
+                Whether to run the step.
     """
 
     lacking = _lacks_column(
@@ -469,24 +431,21 @@ def _migrations_from(
         connection: sqlite3.Connection,
         version: int
 ) -> List[str]:
-    """ Return the migrations that carry a database forward.
+    """ Return the migration steps that a database needs.
 
-        None at all for a database being created: the statements above
-        build it at the current version, and a step replaying their
-        work would fail on a column that is already there.
+        Returns no steps for a new database, because the schema
+        statements create the current version.
 
         Args:
             connection (sqlite3.Connection):
-                The database being carried forward, which is asked
-                what it already has.
+                The database to update.
 
             version (int):
-                The version the database is at, zero for one that does
-                not exist yet.
+                The database's schema version, or 0 for a new database.
 
         Returns:
             statements (List[str]):
-                What to run, in the order the versions came.
+                The steps to run, in version order.
     """
 
     if not version:
@@ -504,23 +463,22 @@ def _apply_schema(
         connection: sqlite3.Connection,
         database_path: Path
 ) -> None:
-    """ Create the schema in an empty database, or check an existing one.
+    """ Create the schema in an empty database, or update an existing
+        one.
 
-        The version lives in the database's own 'user_version' pragma
-        rather than a table of its own, so reading it needs no schema
-        and an empty file reports zero.
+        SQLite's 'user_version' setting has the schema version. It is 0
+        for a new file.
 
         Args:
             connection (sqlite3.Connection):
-                The connection to apply the schema to.
+                The connection to the database.
 
             database_path (Path):
-                Where the database is, for the error message.
+                The database's path, for the error message.
 
         Raises:
             ConfigurationError:
-                If the database is at a version this module does not
-                know how to read.
+                If the database's schema version is not supported.
 
         Returns:
             None.
@@ -544,11 +502,8 @@ def _apply_schema(
         logger.error(message)
         raise ConfigurationError(message)
 
-    # Every statement above creates something only if it is not
-    # already there, so running them all against an earlier database
-    # adds what that version lacked and leaves the rest untouched.
-    # That carries a new table or index and nothing else; a column
-    # added to a table that already exists is what 'MIGRATIONS' is for.
+    # These statements create any missing tables and indexes, and do not
+    # change existing ones. 'MIGRATIONS' changes existing tables.
     with transaction(connection=connection):
         for statement in SCHEMA_STATEMENTS:
             execute(
@@ -565,9 +520,8 @@ def _apply_schema(
                 statement=statement
             )
 
-        # The version cannot be set through a parameter: a pragma takes
-        # a literal, not a placeholder.  The value is this module's own
-        # constant, so nothing a caller supplies reaches the statement.
+        # PRAGMA statements do not support placeholders. The version
+        # must be a constant in this module.
         execute(
             connection=connection,
             statement=f'PRAGMA user_version = {SCHEMA_VERSION}'
@@ -577,8 +531,8 @@ def _apply_schema(
         f'Created schema version {SCHEMA_VERSION} in "{database_path}"'
         if version == 0
         else (
-            f'Carried "{database_path}" from schema version {version} '
-            f'to {SCHEMA_VERSION}'
+            f'Updated "{database_path}" from schema version {version} to '
+            f'{SCHEMA_VERSION}'
         )
     )
     logger.debug(message)
@@ -590,16 +544,14 @@ def _apply_schema(
 def transaction(
         connection: sqlite3.Connection
 ) -> Iterator[sqlite3.Connection]:
-    """ Apply a group of statements as one unit, or none of them.
+    """ Run a group of statements in one transaction.
 
-        Re-entrant: a block opened inside another one leaves the
-        transaction to the outermost block.  SQLite has no nested
-        transaction, and committing on the way out of an inner block
-        would end the outer one early, publishing half of it.
+        A nested call uses the outer transaction. Do not commit in a
+        nested call, because that would end the outer transaction early.
 
         Args:
             connection (sqlite3.Connection):
-                The connection to run the statements on.
+                The connection to use.
 
         Raises:
             UpstreamError:
@@ -607,7 +559,7 @@ def transaction(
 
         Yields:
             connection (sqlite3.Connection):
-                The same connection, for use inside the block.
+                The same connection, for use in the block.
     """
 
     if connection.in_transaction:
@@ -635,18 +587,17 @@ def execute(
         statement: str,
         parameters: Sequence[Any] = ()
 ) -> sqlite3.Cursor:
-    """ Run one statement.
+    """ Run a statement.
 
         Args:
             connection (sqlite3.Connection):
-                The connection to run the statement on.
+                The connection to use.
 
             statement (str):
-                SQL, with placeholders for every supplied value.
+                The SQL, with a placeholder for each value.
 
             parameters (Sequence[Any], optional):
-                Values for the placeholders.  Defaults to an empty
-                sequence.
+                The placeholder values. Defaults to none.
 
         Raises:
             UpstreamError:
@@ -654,7 +605,7 @@ def execute(
 
         Returns:
             cursor (sqlite3.Cursor):
-                The cursor the statement ran on.
+                The statement's cursor.
     """
 
     try:
@@ -669,21 +620,21 @@ def execute_many(
         statement: str,
         parameters: Sequence[Sequence[Any]]
 ) -> None:
-    """ Run one statement once per set of values.
+    """ Run a statement once for each set of values.
 
         Args:
             connection (sqlite3.Connection):
-                The connection to run the statement on.
+                The connection to use.
 
             statement (str):
-                SQL, with placeholders for every supplied value.
+                The SQL, with a placeholder for each value.
 
             parameters (Sequence[Sequence[Any]]):
-                One set of placeholder values per execution.
+                The placeholder values for each run of the statement.
 
         Raises:
             UpstreamError:
-                If any execution fails.
+                If the statement fails.
 
         Returns:
             None.
@@ -707,14 +658,13 @@ def query(
 
         Args:
             connection (sqlite3.Connection):
-                The connection to run the query on.
+                The connection to read from.
 
             statement (str):
-                SQL, with placeholders for every supplied value.
+                The query, with a placeholder for each value.
 
             parameters (Sequence[Any], optional):
-                Values for the placeholders.  Defaults to an empty
-                sequence.
+                The values for the placeholders. Defaults to none.
 
         Raises:
             UpstreamError:
@@ -722,7 +672,7 @@ def query(
 
         Returns:
             rows (List[sqlite3.Row]):
-                Every matching row, in the query's own order.
+                Every matching row, in the query's order.
     """
 
     cursor = execute(
@@ -743,21 +693,19 @@ def query_one(
         statement: str,
         parameters: Sequence[Any] = ()
 ) -> Optional[sqlite3.Row]:
-    """ Run a query written to match one row, and return it.
+    """ Run a query that can match only one row, and return the row.
 
-        A reading of 'query' for the statements that look something up
-        by its key, so that a caller expecting a single row does not
-        index into a list to say so.
+        Use this for a statement that returns one row.
 
         Args:
             connection (sqlite3.Connection):
-                Connection to run it on.
+                The connection to use.
 
             statement (str):
-                SQL matching at most one row.
+                SQL that matches one row or none.
 
             parameters (Sequence[Any], optional):
-                Placeholder values.  Defaults to none.
+                The placeholder values. Defaults to none.
 
         Raises:
             UpstreamError:
@@ -765,7 +713,7 @@ def query_one(
 
         Returns:
             row (sqlite3.Row | None):
-                The first row, or None when nothing matched.
+                The first row, or None when there are no rows.
     """
 
     rows = query(
@@ -780,23 +728,21 @@ def query_one(
 def _translated(
         error: sqlite3.Error
 ) -> StarPassError:
-    """ Return the core exception a database failure belongs to.
+    """ Return the core exception for a database error.
 
-        A constraint violation says the values were wrong -- a run
-        that does not exist, a revision already used -- which the
-        caller fixes by supplying different ones.  Anything else says
-        the database itself failed, which the caller can only retry.
+        Returns 'ValidationError' for a constraint violation, and
+        'UpstreamError' for other failures.
 
-        Neither message carries the statement: the values bound to one
-        can include a volunteer's name.
+        Do not include the statement or its values, which can include
+        volunteers' names.
 
         Args:
             error (sqlite3.Error):
-                The failure to describe.
+                The database error.
 
         Returns:
             exception (StarPassError):
-                The exception to raise, already logged.
+                The exception to raise. It is already logged.
     """
 
     if isinstance(error, sqlite3.IntegrityError):

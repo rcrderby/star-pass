@@ -1,14 +1,7 @@
 #!/usr/bin/env python3
-""" The command line client's reading of the deployment's own settings.
+""" Tests for showing the settings in the command line interface.
 
-    The three 'config' commands: what the service was configured
-    with, whether Amplify still takes the credential it is running on,
-    and the titles the data model has not matched.  Its own module
-    rather than three classes in 'test_cli_commands.py', which is near
-    the thousand-line cap the linter holds a module to, and it is the
-    natural three to move: the module they exercise is its own module
-    for the same reason, since a setting is neither a run nor
-    something somebody did to one.
+    These tests check the output of the 'config' commands.
 """
 
 # pylint: disable=missing-function-docstring,missing-class-docstring
@@ -26,8 +19,7 @@ from star_pass._exceptions import UpstreamError
 from star_pass_cli import _configuration, _render
 
 # Constants
-# Where the settings a configuration reports are read, so a test can
-# show a value reaching the display from the setting it belongs to.
+# The module that reads the settings.
 SETTINGS_READ_IN = 'star_pass_contract._views'
 
 
@@ -45,7 +37,7 @@ class TestShowingTheConfiguration:
         shown = capsys.readouterr().out
 
         assert status == 0
-        assert 'Timezone               UTC' in shown
+        assert 'Time zone              UTC' in shown
         assert 'Match threshold        55' in shown
 
     def test_a_window_of_one_day_says_day(
@@ -86,13 +78,12 @@ class TestShowingTheConfiguration:
     def test_a_calendar_searched_for_nothing_says_what_that_means(
         self
     ) -> None:
-        # The contract publishes the empty query string the deployment
-        # configured; what it means to a reader is worded here.
+        # An empty search term returns every event.
         row = _configuration.calendar_row(
             calendar={'key': 'events', 'searchTerms': ['']}
         )
 
-        assert row[_configuration.CALENDAR_HEADERS.index('SEARCHED FOR')] == (
+        assert row[_configuration.CALENDAR_HEADERS.index('SEARCH TERMS')] == (
             _configuration.EVERYTHING
         )
 
@@ -141,8 +132,7 @@ class TestTestingTheCredential:
         cli: Callable[..., int],
         monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        # An answer rather than a failure, so the command succeeds and
-        # what it printed is the finding.
+        # A failed credential test is not a failed command.
         monkeypatch.delenv('AMPLIFY_TOKEN', raising=False)
 
         status = cli('config', 'credential')
@@ -179,8 +169,6 @@ class TestListingUnmatchedTitles:
         capsys: pytest.CaptureFixture,
         cli: Callable[..., int]
     ) -> None:
-        # A finding rather than an empty screen: every title anybody
-        # recorded matched a category.
         status = cli('config', 'unmatched')
 
         assert status == 0

@@ -1,34 +1,21 @@
-/* What a refused call says, above the content it was about.
+/* The message for a refused request.
  *
- * A notice rather than the screen-wide failure, which would throw
- * away a run that is still perfectly readable.  The service applies
- * an action whole or not at all, so nothing was half done and what is
- * below this is what it was.
+ * Shows the message above the content, which did not change.
  *
- * **The reason is the service's own sentence.**  A screen that
- * invented one would be a second opinion about what went wrong, and
- * the preview was that screen until #297: it said "Amplify did not
- * answer" for every failure, including the ones where Amplify was
- * never reached.
- *
- * Beside `modal.js` rather than under any one screen: three screens
- * can have a call refused now -- both views over a run, and the runs
- * list -- and two copies of the sentence that says so would
- * eventually differ about what a reference is called.
+ * **Always show the service's reason.** Do not write a different one.
  */
 
 import { el, icon } from './dom.js';
 
-/* The one banner allowed the alert colour, which is what makes it
- * read as the thing that did not happen. */
+/* Use the alert color only for errors. */
 const ALERT = 'banner banner-alert';
 
-/** Return what a refused call says.
+/** Return the message for a refused request.
  *
- * @param {Object} options What was refused.
- * @param {string} options.said What did not happen, as a sentence.
- * @param {ApiError} options.failure Why not.
- * @returns {HTMLElement} The notice.
+ * @param {Object} options The error's details.
+ * @param {string} options.said The action that failed, as a sentence.
+ * @param {ApiError} options.failure The error.
+ * @returns {HTMLElement} The message.
  */
 export function refusalNotice({ said, failure }) {
   return el(

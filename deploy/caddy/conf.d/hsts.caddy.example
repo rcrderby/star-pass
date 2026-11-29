@@ -1,15 +1,13 @@
 # HTTP Strict Transport Security.
 #
-# Copy this file to 'hsts.caddy' in the same directory, and restart
-# Caddy, ONCE THE DOMAIN IS SETTLED AND NOT BEFORE (plan section 3).
+# When the domain is final, copy this file to 'hsts.caddy' in the same
+# directory, and restart Caddy.
 #
-# What "settled" means: the name will not change, every service on it
-# will be reachable over HTTPS for at least the max-age below, and the
-# certificate will keep being one the browser accepts.  A browser that
-# has seen this header refuses plain HTTP to this name until the
-# max-age expires, and there is no way to tell it to stop sooner.
+# WARNING: Browsers use only HTTPS for this domain until the max-age
+# ends, and you cannot undo this sooner. The domain must not change.
+# Every service on it must use HTTPS, with a certificate that browsers
+# trust.
 #
-# Two years, which is what a preload list asks for.  'includeSubDomains'
-# covers names that do not exist yet, so leave it off until every
-# subdomain of this name is served over HTTPS as well.
+# The max-age is two years. Do not add 'includeSubDomains' unless every
+# subdomain uses HTTPS, including new ones.
 header Strict-Transport-Security "max-age=63072000"

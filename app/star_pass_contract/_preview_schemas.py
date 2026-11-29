@@ -1,16 +1,8 @@
 #!/usr/bin/env python3
-""" The shapes a preview answers with.
+""" Response models for a preview.
 
-    What sending a revision would create, worked out before it does.
-    Its own module beside '_schemas.py', which the thousand-line cap
-    the linter holds a module to had run out of room in -- and these
-    are the five to move, because the preview is one answer with a
-    boundary of its own: the core works it out in '_preview.py' for
-    the same reason, and nothing outside it builds one of these.
-
-    Read back into '_schemas.py' by nothing.  A caller reaches them
-    through the package, which is where every published shape is
-    named whichever file it is written in.
+    The preview of the shifts a send would create. 'star_pass._preview'
+    calculates the values.
 """
 
 # Imports - Python Standard Library
@@ -24,13 +16,9 @@ from star_pass._preview import BLOCKER_REASONS
 from ._schemas import ApiModel
 
 
-# Described by its scope rather than by how many figures it holds.  A
-# docstring here is published, and a count of the fields below it is a
-# second statement of something the fields already say -- one that
-# needs re-reading every time preview learns to report another figure,
-# and that says nothing a reader could not see.
+# The API publishes this docstring.
 class PreviewTotalsView(ApiModel):
-    """ What a send would do, totaled over the entire revision. """
+    """ The totals for the entire revision. """
 
     will_create: int = Field(
         description=(
@@ -61,16 +49,16 @@ class PreviewTotalsView(ApiModel):
 
 
 class PreviewRowView(ApiModel):
-    """ What one Amplify opportunity would receive. """
+    """ The shifts a send would create for one opportunity. """
 
     need_id: str = Field(
-        description='The Amplify need ID for the shifts.'
+        description="The opportunity's Amplify need ID."
     )
     title: str | None = Field(
         default=None,
         description=(
-            'The opportunity\'s title, or null when the collection did '
-            'not read a title for this need ID.'
+            "The opportunity's title, or null when the collection did not "
+            'read one.'
         )
     )
     will_create: int = Field(
@@ -88,71 +76,68 @@ class PreviewRowView(ApiModel):
     )
     slots: int = Field(
         description=(
-            'Volunteer count across the shifts a send would create. '
-            'Skipped shifts are not included.'
+            'Volunteer slots in the shifts a send would create. Skipped '
+            'shifts are not included.'
         )
     )
     first_date: str | None = Field(
         default=None,
         description=(
-            'Earliest day a shift would be created on, or null when '
-            'none would be.'
+            'The first date a shift would be created on, or null when '
+            'there are none.'
         )
     )
     last_date: str | None = Field(
         default=None,
         description=(
-            'Latest day a shift would be created on, or null when '
-            'none would be. Of the shifts that would be created, not '
-            'of every event under this opportunity: these are the days '
-            'about to arrive in Amplify.'
+            'The last date a shift would be created on, or null when '
+            'there are none. Includes only the shifts that would be '
+            'created.'
         )
     )
 
 
 class SkippedShiftView(ApiModel):
-    """ One shift in the revision that Amplify already has. Each skipped
-        shift is listed by date and time.
-    """
+    """ A shift that is already in Amplify. """
 
     need_id: str = Field(
         description=(
-            'Opportunity the shift would have been created under.'
+            'The Amplify need ID for the shift.'
         )
     )
     date: str = Field(
-        description='Day it falls on, as an ISO date.'
+        description="The shift's date, as an ISO date."
     )
     shift_start: str = Field(
-        description='Time of day it starts.'
+        description="The shift's start time."
     )
     shift_end: str = Field(
-        description='Time of day it ends.'
+        description="The shift's end time."
     )
 
 
 class BlockerView(ApiModel):
-    """ One reason an event cannot become a shift. """
+    """ A reason an event cannot become a shift. """
 
     event_id: str = Field(
-        description='Event that cannot be sent.'
+        description='The title of the event that cannot be sent.'
     )
     reason: str = Field(
         description=(
-            f'Why: {", ".join(BLOCKER_REASONS)}. An event with two '
+            f"The reason: {', '.join(BLOCKER_REASONS)}. An event with two "
             'reasons is listed twice.'
         )
     )
 
 
 class PreviewView(ApiModel):
-    """ What sending the current revision would create, grouped by
-        Amplify opportunity. Several categories may share one
+    """ The shifts a send would create for the current revision, grouped
+        by opportunity. More than one category may have the same
         opportunity.
 
-        The service reads every opportunity from Amplify to answer. The
-        totals do not include shifts already in Amplify. A send checks
-        Amplify again before it writes.
+        The service reads every opportunity from Amplify. The totals do
+        not include shifts already in Amplify. A send checks Amplify
+        again before it creates any shifts.
     """
 
     totals: PreviewTotalsView = Field(
@@ -162,12 +147,11 @@ class PreviewView(ApiModel):
     )
     rows: List[PreviewRowView] = Field(
         description=(
-            'One row per opportunity the revision creates shifts for, '
-            'by title, and by need ID when Amplify gave no title or '
-            'two opportunities share one. In the order a client '
-            'displays them. An opportunity with no shifts in the '
-            'revision has no row. An opportunity whose shifts are all '
-            'in Amplify keeps its row.'
+            'One row for each opportunity with shifts in the revision, '
+            'including opportunities whose shifts are all in Amplify. The '
+            'rows are in order of title, and then need ID. A row with no '
+            'title uses its need ID. Clients display the rows in this '
+            'order.'
         )
     )
     skipped: List[SkippedShiftView] = Field(
@@ -179,6 +163,6 @@ class PreviewView(ApiModel):
     blockers: List[BlockerView] = Field(
         description=(
             'Every reason an event cannot be sent, in the order the '
-            'events are shown.'
+            'events are displayed.'
         )
     )

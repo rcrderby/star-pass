@@ -1,6 +1,5 @@
-# Application runtime dependencies -- required to import the modules
-# under test. The CI pytest job installs only this file, so the runtime
-# packages must be listed here alongside the test tooling.
+# Application packages. The CI tests install only this file, so it
+# must include them.
 fastapi==0.165.0
 python_dotenv==1.2.4
 dateparser==1.5.1
@@ -11,8 +10,8 @@ requests==2.34.2
 slack_sdk==3.48.0
 
 # Python testing
-# The Starlette test client uses httpx2; with httpx instead it
-# still works and warns on every request.
+# The Starlette test client shows warnings if it uses httpx instead of
+# httpx2.
 httpx2==2.16.2
 pytest==9.2.0
 pytest-cov==7.1.0

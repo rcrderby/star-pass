@@ -1,20 +1,13 @@
 #!/usr/bin/env python3
-""" How the service reaches stored state.
+""" Database connections for the service.
 
-    A SQLite connection belongs to the thread that opened it, and a
-    request is not guaranteed to stay on one: a synchronous dependency
-    and the endpoint that uses it can be run on different threads.  So
-    a connection is never handed between them.  'in_database' takes the
-    work instead, and opens, uses and closes a connection inside a
-    single call on a single thread.
+    Do not share a SQLite connection between threads. 'in_database'
+    opens, uses, and closes a connection on one thread.
 
-    Doing it that way also keeps the database off the event loop.
-    SQLite is synchronous, and a read that ran there would stop the
-    service answering anything else while it waited.
+    Use a worker thread, because SQLite calls block the event loop.
 
-    Opening a connection per piece of work is cheap -- SQLite opens a
-    file -- and it is what lets a request read while a job writes,
-    since the database is in write-ahead logging.
+    The database uses write-ahead logging, so requests can read while a
+    job writes.
 """
 
 # Imports - Python Standard Library
@@ -27,15 +20,14 @@ from starlette.concurrency import run_in_threadpool
 # Imports - Local
 from star_pass._database import connect
 
-# What the work returns, so a caller keeps the type it asked for.
+# The return type of a database function.
 Result = TypeVar('Result')
 
 
 def open_connection() -> sqlite3.Connection:
     """ Open a connection to the configured database.
 
-        Named here so that everything the service starts -- a request,
-        a job on its own thread -- opens one the same way.
+        Requests and jobs both use this function.
 
         Args:
             None.
@@ -46,7 +38,7 @@ def open_connection() -> sqlite3.Connection:
 
         Returns:
             connection (sqlite3.Connection):
-                An open connection with the schema applied.
+                An open connection with the current schema.
     """
 
     return connect()
@@ -55,23 +47,23 @@ def open_connection() -> sqlite3.Connection:
 def in_database(
         work: Callable[[sqlite3.Connection], Result]
 ) -> Result:
-    """ Run work against a connection of its own, and close it.
+    """ Open a connection, call a function with it, and close it.
 
         Args:
             work (Callable[[sqlite3.Connection], Result]):
-                What to do with the connection.  Called once, on the
-                calling thread.
+                The function to call with the connection, on the calling
+                thread.
 
         Raises:
             ConfigurationError:
                 If the database cannot be opened.
 
             StarPassError:
-                Whatever the work raises.
+                Any error from the function.
 
         Returns:
             result (Result):
-                What the work returned.
+                The function's result.
     """
 
     connection = open_connection()
@@ -86,27 +78,25 @@ def in_database(
 async def in_the_database(
         work: Callable[[sqlite3.Connection], Result]
 ) -> Result:
-    """ Run work against the database, off the event loop.
+    """ Call a function with a database connection, on another thread.
 
-        What an endpoint calls, for a read or a write.  The work runs
-        on a worker thread, so a slow statement delays the request
-        that asked for it rather than every request the service is
-        serving.
+        Use this function in endpoints, so that a slow database call
+        does not block other requests.
 
         Args:
             work (Callable[[sqlite3.Connection], Result]):
-                What to do with the connection.
+                The function to call with the connection.
 
         Raises:
             ConfigurationError:
                 If the database cannot be opened.
 
             StarPassError:
-                Whatever the work raises.
+                Any error from the function.
 
         Returns:
             result (Result):
-                What the work returned.
+                The function's result.
     """
 
     return await run_in_threadpool(in_database, work)

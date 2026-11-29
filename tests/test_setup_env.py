@@ -1,14 +1,9 @@
 #!/usr/bin/env python3
-""" The setup script writes what a deployment needs and nothing else.
+""" Tests for the script that creates '.env'.
 
-    Three properties are worth a test, and they are the three the
-    instructions this script replaces could not offer: it refuses to
-    overwrite a value already set, it never lets a value reach the
-    screen, and what it writes is readable by its owner and their
-    group and by nobody else.  The
-    fourth is arithmetic the services do at startup - a generated
-    value has to clear the length they refuse to start under - and the
-    number lives in three files, so a test holds them to each other.
+    The script must not replace a value, must not print a value, and
+    must create a file that only its owner and group can read. Its
+    minimum length must match the minimum length in both services.
 """
 
 # pylint: disable=missing-function-docstring,missing-class-docstring
@@ -32,21 +27,18 @@ REPOSITORY_ROOT = Path(__file__).parent.parent
 SCRIPT = REPOSITORY_ROOT / 'scripts' / 'setup_env.py'
 TEMPLATE = REPOSITORY_ROOT / '.env.example'
 
-# The four names the script fills in, bound rather than written
-# where they are used: bandit reads a name holding TOKEN or SECRET
-# beside a string as a credential somebody hardcoded (B105), and a
-# dictionary key is one of the places it looks.
+# The names the script sets. Bandit reports a name that looks like a
+# credential next to a string (B105).
 SIGNS_REQUESTS = 'STAR_PASS_API_TOKEN'
 SIGNS_SESSIONS = 'STAR_PASS_SESSION_SECRET'
 AMPLIFY = 'AMPLIFY_TOKEN'
 GCAL = 'GCAL_TOKEN'
 
-# A value long enough to pass, and one that is not.
+# A value that is long enough, and one that is too short.
 LONG_ENOUGH = 'a' * 40
 TOO_SHORT = 'a' * 8
 
-# What the template says about being a template, which is the block
-# the script leaves behind.
+# The template's first block, which the script does not copy.
 TEMPLATE_BLOCK = (
     '# star-pass environment configuration template.\n'
     '#\n'
@@ -61,15 +53,10 @@ def _setup() -> ModuleType:
 
 @pytest.fixture(name='template')
 def _template(tmp_path: Path) -> Path:
-    """ A template with the shape the real one has: a first block
-        describing the template itself, then two placeholders for the
-        credentials, and the two generated names commented out under
-        the comments that explain them.
+    """ Return a template in the same format as '.env.example'.
 
-        The first block matters to what is tested here rather than
-        being scenery -- it is the part the script drops -- so a
-        fixture without one could not tell a script that drops it
-        from a script that does not.
+        It has a first block that describes the template, two
+        placeholder credentials, and two commented-out names.
     """
 
     template = tmp_path / '.env.example'
@@ -93,8 +80,7 @@ def _template(tmp_path: Path) -> Path:
 
 @pytest.fixture(name='placed')
 def _placed(setup, template, tmp_path, monkeypatch):
-    """ Point the script at a template and a target under 'tmp_path'.
-    """
+    """ Use a template and a '.env' file in 'tmp_path'. """
 
     target = tmp_path / '.env'
     monkeypatch.setattr(setup, 'TEMPLATE', template)
@@ -114,9 +100,8 @@ class TestTheLengthThreeFilesAgreeOn:
         )
 
     def test_a_generated_value_clears_it(self, setup):
-        # The script chooses how many bytes to generate; what matters
-        # is the length of the text that comes out, which is what the
-        # services measure.
+        # Check the length of the text, and not the number of random
+        # bytes.
         generated = setup.collect({SIGNS_REQUESTS: ''})
 
         assert (
@@ -152,21 +137,17 @@ class TestCopyingTheTemplateByHand:
     def test_a_plain_copy_gives_the_application_no_credential(
         self
     ) -> None:
-        # 'cp .env.example .env' is a thing people do, and the two
-        # readers of the result disagree about a placeholder.  The
-        # script treats one as unset; the application does not --
-        # 'getenv' hands back the placeholder text, which is truthy,
-        # so the service starts and spends it.  Read here the way the
-        # application reads it.
+        # The application would use a placeholder as a real credential,
+        # so the template must not have any. Read it in the same way as
+        # the application.
         values = dotenv_values(TEMPLATE)
 
         for name in (SIGNS_REQUESTS, SIGNS_SESSIONS, AMPLIFY, GCAL):
             assert not values.get(name), name
 
     def test_the_template_still_mentions_every_name(self) -> None:
-        # Commented out, not deleted: the script writes each value on
-        # the line that mentions it, so the comment above goes on
-        # describing the value below.
+        # The names are commented out, so that each value is added below
+        # its comment.
         text = TEMPLATE.read_text(encoding='utf-8')
 
         for name in (SIGNS_REQUESTS, SIGNS_SESSIONS, AMPLIFY, GCAL):
@@ -174,8 +155,7 @@ class TestCopyingTheTemplateByHand:
 
     def test_the_script_fills_a_copy_in(self, setup, tmp_path,
                                         monkeypatch):
-        # Holds the two above to something: the names are commented
-        # out and the script still finds and sets all four.
+        # The script can still set the commented-out names.
         target = tmp_path / '.env'
         monkeypatch.setattr(setup, 'TEMPLATE', TEMPLATE)
         monkeypatch.setattr(setup, 'TARGET', target)
@@ -248,8 +228,7 @@ class TestItRefusesToOverwrite:
     def test_a_name_is_set_once_however_often_it_runs(
         self, setup, placed, monkeypatch
     ):
-        # What '>>' could not promise: the second run finds all four
-        # set and writes nothing, so no name appears twice.
+        # The second run must not add a name again.
         monkeypatch.setattr(setup, 'ask', lambda prompt, secret=True: 'typed')
 
         assert setup.main() == 0
@@ -305,9 +284,7 @@ class TestTheTemplateDescribesItselfAndNotWhatItWrites:
     def test_the_block_is_dropped(
         self, setup, placed, monkeypatch
     ):
-        # Copied through, it left the written file calling itself a
-        # template and telling its reader how to create the file they
-        # already had.
+        # This block describes the template, so do not copy it.
         monkeypatch.setattr(
             setup,
             'ask',
@@ -320,17 +297,13 @@ class TestTheTemplateDescribesItselfAndNotWhatItWrites:
         assert 'template' not in written
         assert 'The script writes .env from this file.' not in written
 
-        # The blank line that ended the block goes with it. Keeping it
-        # would open the written file with an empty line, which is the
-        # off-by-one this drop has.
+        # Do not copy the blank line after the block.
         assert written.startswith('# Required: API credentials')
 
     def test_what_follows_the_block_is_kept(
         self, setup, placed, monkeypatch
     ):
-        # The other half, and the one that says the drop stops where
-        # it should: a rule that took the whole file would pass the
-        # test above.
+        # Copy the rest of the template.
         monkeypatch.setattr(
             setup,
             'ask',
@@ -348,10 +321,8 @@ class TestTheTemplateDescribesItselfAndNotWhatItWrites:
     def test_a_file_it_already_wrote_keeps_its_head(
         self, setup, placed, monkeypatch
     ):
-        # An existing '.env' is its own source, and its first block is
-        # the head this already gave it. Dropping that would take a
-        # block off the file every time somebody filled in one more
-        # value.
+        # Do not remove the first block of an existing '.env', because
+        # it has no template block.
         monkeypatch.setattr(
             setup,
             'ask',
@@ -370,8 +341,7 @@ class TestTheTemplateDescribesItselfAndNotWhatItWrites:
         assert placed.read_text(encoding='utf-8') == first
 
     def test_a_template_of_one_block_is_left_alone(self, setup):
-        # Dropping all of it would write an empty file, which is worse
-        # than writing a header nobody wanted.
+        # Otherwise, the new file would be empty.
         only = ['# all of it\n', '# and no more\n']
 
         assert setup.without_the_template_block(only) == only
@@ -381,9 +351,9 @@ class TestWhatIsWritten:
     def test_the_file_is_readable_by_its_owner_and_group(
         self, setup, placed, monkeypatch
     ):
-        # The group bit is what the API container reads it through, a
-        # bind mount keeping the host file's mode and the image
-        # running as UID 1000.
+        # The API container uses the group permission to read this file.
+        # The mounted file keeps its mode, and the image runs as UID
+        # 1000.
         monkeypatch.setattr(setup, 'ask', lambda prompt, secret=True: 'typed')
         setup.main()
 
@@ -394,8 +364,7 @@ class TestWhatIsWritten:
     def test_the_file_is_not_readable_by_everyone(
         self, setup, placed, monkeypatch
     ):
-        # The group is the smaller claim, and the whole reason the
-        # credential is a file rather than the environment.
+        # Only the owner and the group can read the credentials.
         monkeypatch.setattr(setup, 'ask', lambda prompt, secret=True: 'typed')
         setup.main()
 
@@ -423,9 +392,7 @@ class TestWhatIsWritten:
     def test_the_calendar_identifiers_are_asked_for(
         self, setup, placed, monkeypatch
     ):
-        # The API service refuses to start without them, so a '.env'
-        # this script called finished and left them empty is one that
-        # cannot bring the deployment up.
+        # The API service does not start without these IDs.
         monkeypatch.setattr(
             setup, 'ask', lambda prompt, secret=True: 'a-calendar'
         )
@@ -442,8 +409,7 @@ class TestWhatIsWritten:
     def test_a_calendar_identifier_is_asked_for_in_the_open(
         self, setup, monkeypatch
     ):
-        # It is not a secret, and one typed blind is one nobody can
-        # check against the calendar's settings page.
+        # An ID is not a secret, so show it while the user types.
         seen = {}
 
         def watched(prompt, secret=True):
@@ -463,22 +429,21 @@ class TestWhatIsWritten:
     def test_a_calendar_identifier_carrying_a_slash_is_refused(
         self, setup
     ):
-        # The separator belongs to the address, not to the value.
+        # The URL already includes the '/'.
         complaint = setup.short('GCAL_EVENTS_CAL_ID', '/a-calendar')
 
         assert complaint is not None
-        assert 'alone' in complaint
+        assert 'only the calendar ID' in complaint
         assert setup.short('GCAL_EVENTS_CAL_ID', 'a-calendar') is None
 
-        # The rule is the calendars', not every value's: a credential
-        # is whatever it was issued as.
+        # Only the calendar IDs have this rule.
         assert setup.short(AMPLIFY, '/a-token') is None
 
     def test_a_short_answer_is_refused_and_asked_for_again(
         self, setup, placed, capsys, monkeypatch
     ):
-        # Only the generated names carry the length rule: an upstream
-        # credential is whatever Amplify and Google issued.
+        # Amplify and Google create their own credentials, so only the
+        # generated values have a minimum length.
         answers = iter([TOO_SHORT, LONG_ENOUGH])
         monkeypatch.setattr(
             setup,
@@ -503,18 +468,14 @@ class TestWhatIsWritten:
     def test_an_interrupt_is_answered_rather_than_raised(
         self, setup, placed, capsys, monkeypatch
     ):
-        # A prompt is the whole middle of this script, so Ctrl+C is
-        # something somebody does on purpose here, and it reaches the
-        # shell as a stopped command rather than a traceback.
+        # Ctrl+C must stop the script without a traceback.
         def interrupted(prompt, secret=True):
             raise KeyboardInterrupt
 
         monkeypatch.setattr(setup, 'ask', interrupted)
 
-        # The number, not the constant: comparing the constant with
-        # itself would pass whatever it was set to, and what makes
-        # this one right is the shell's own convention for a command
-        # an interrupt ended.
+        # Use a number, and not the constant, to check its value. 130
+        # is the standard exit code for Ctrl+C.
         assert setup.run() == 130
         assert setup.INTERRUPTED == 130
         assert not placed.is_file()
@@ -528,9 +489,7 @@ class TestWhatIsWritten:
     def test_what_it_answers_when_nothing_interrupts_it(
         self, setup, placed, capsys, monkeypatch
     ):
-        # The wrapper has to still be the way the work happens, not a
-        # handler wrapped around nothing: a 'run' that swallowed the
-        # call would pass the test above and write no file ever.
+        # Check that 'run' calls 'main'.
         monkeypatch.setattr(
             setup,
             'ask',

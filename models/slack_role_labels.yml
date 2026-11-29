@@ -1,29 +1,24 @@
 ---
-# Short labels for opportunity roles in Slack sign-up summaries.
+# The short labels for roles in Slack sign-up summaries.
 #
-# A summary derives its labels from opportunity titles: the text after
-# SLACK_TITLE_SEPARATOR becomes the role. Those titles are written for
-# the Amplify website, where there is room for them, and are too long
-# for a Slack button, which truncates. Map them here to the short forms
-# the officials already use in their own posts.
+# A role is the text after SLACK_TITLE_SEPARATOR in an opportunity's
+# title. Roles can be too long for a Slack button, so this file has the
+# shorter names that officials use.
 #
-# Keys are matched against the role exactly as it appears in the title,
-# so "Adult Scrimmages: Skating Officials" matches "Skating Officials".
-# A role with no entry keeps its full text, so this file only needs the
-# roles worth shortening.
+# Each key must match the role exactly. For example, "Adult Scrimmages:
+# Skating Officials" uses "Skating Officials". Other roles use their
+# full text.
 #
-# Entries are keyed on the ROLE, not the opportunity, so a new
-# opportunity using an existing role needs no change here.
+# Use the role, and not the opportunity, so that opportunities with the
+# same role use the same label.
 #
-# Write the plural form. A count of exactly one is made singular
-# automatically by dropping a trailing "s" ("SOs" reads as "1 x SO"),
-# so a label whose singular is not simply its plural minus an "s"
-# should be spelled out in full rather than abbreviated.
+# Use plural labels. If there is only one volunteer, the last "s" is
+# removed. For example, "SOs" becomes "1 x SO". If this would not be
+# correct, use the full text.
 labels:
   Skating Officials: SOs
   Non-Skating Officials: NSOs
 
-# Label used when an opportunity title carries no role at all, because
-# it has no separator. "Officials Practice" then reads "1 x Official"
-# rather than repeating the opportunity name on its own line.
+# The label for an opportunity with no role. For example, "Officials
+# Practice" becomes "1 x Official".
 default: Officials

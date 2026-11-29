@@ -1,23 +1,17 @@
 #!/usr/bin/env python3
-""" The commands that read a run, in whichever mode was asked for.
+""" The commands for API operations, in local or remote mode.
 
-    Each command picks a client, asks it one of the contract's
-    operations, and renders what came back.  None knows which mode it
-    is in, because the answer is the same document either way, which
-    is what makes one renderer correct for both.
+    Each command calls an API operation and prints the response. The
+    responses are the same in local and remote mode.
 
-    A command is a row in 'COMMANDS' naming the operation and the
-    renderer, and one function does the three things for all of them.
-    The rows also build the parser, so a command cannot be offered and
-    unanswered, or the reverse.
+    'COMMANDS' has each command's operation and print function, and is
+    also used to build the parser.
 
-    A failure the client reports is written and becomes a non-zero
-    status; its reason is already written for a person.  A failure the
-    core raises is only counted, because the core logs its own cause
-    before raising.
+    Prints a client's error and exits with a nonzero status. Does not
+    print a core exception, because the core already logged its cause.
 
-    A command that writes takes flags rather than a path value, and
-    its row names the function that turns those into the request.
+    A write command's 'COMMANDS' entry has a function that converts its
+    options to a request.
 """
 
 # Imports - Python Standard Library
@@ -61,16 +55,15 @@ from ._sending import (
 )
 
 # Constants
-# What a command exits with when it could not answer.  Declining to
-# send is neither: the command was told to stop and it stopped.
+# The exit status for a command that fails. A canceled send is not a
+# failure.
 FAILURE = 1
 SUCCESS = 0
 
-# What a send asks before it writes into Amplify.
+# The question to confirm a send.
 SEND_QUESTION = 'Create these shifts in Amplify? This cannot be undone.'
 
-# What a send says when there is nothing to ask about, and when the
-# answer was no.
+# The messages for a send with no new shifts, and for a canceled send.
 NOTHING_TO_SEND = (
     'Every shift in this run is already in Amplify. No shifts were '
     'created.'
@@ -81,35 +74,33 @@ DELETE_QUESTION = (
 )
 NOT_DELETED = 'Delete canceled.'
 
-# The word each group of commands is selected by, and what it covers.
+# The groups of commands and their help text.
 GROUPS = {
-    'runs': 'Collect, read and send runs.',
-    'jobs': 'Watch and resume the jobs long operations run as.',
+    'runs': 'Collect, read, send, and delete runs.',
+    'jobs': 'Read, watch, and resume jobs.',
     'config': (
-        'Read what the deployment was configured with, test the '
-        'credential it runs on, and see what its data model has not '
-        'matched.'
+        'Read the settings and unmatched titles, and test the credentials.'
     )
 }
 
 
 @dataclass(frozen=True)
 class Option:
-    """ One value a command takes as a flag.
+    """ A command line option.
 
         Attributes:
             flag (str):
-                What it is written as on the command line.
+                The option's name.
 
             summary (str):
-                What it is for, shown in the help.
+                The option's help text.
 
             reads (Callable[[str], Any]):
-                What turns the typed value into what the request
-                carries.  Defaults to leaving it as text.
+                A function that converts the option's text. Defaults to
+                keeping the text.
 
             example (str, optional):
-                A value to show in the help, or None.
+                An example value for the help text, or None.
     """
 
     flag: str
@@ -119,71 +110,57 @@ class Option:
 
     @property
     def name(self) -> str:
-        """ Return what the parsed value is called.
+        """ Return the parsed value's name.
 
             Args:
                 None.
 
             Returns:
                 name (str):
-                    The flag as an identifier.
+                    The option's name, with underscores and no dashes at
+                    the start.
         """
 
         return self.flag.lstrip('-').replace('-', '_')
 
 
-# A command holds one field per thing that makes it work, which is
-# more attributes than a class carrying behavior should have.  The
-# limit is aimed at classes that do something; this one only holds
-# values, and the function below does the doing for all of them.
 @dataclass(frozen=True)
 class Command:  # pylint: disable=too-many-instance-attributes
-    """ One command, and everything that makes it work.
+    """ A command and its settings.
 
         Attributes:
             group (str):
-                The word selecting the group it belongs to, which is a
-                key of 'GROUPS'.
+                The command's group, a key of 'GROUPS'.
 
             word (str):
-                The word selecting it within that group.
+                The command's name in its group.
 
             summary (str):
-                What it does, shown in the help.
+                The command's help text.
 
             operation (str):
-                The contract operation to ask, named as the generated
-                client names it.  Both clients inherit that surface, so
-                the name is the same in either mode.
+                The operation's name in the generated client.
 
             render (Callable[..., str]):
-                What turns the answer into something to read.
+                The function that formats the response.
 
             argument (str, optional):
-                The path value the operation takes, named as the
-                operation names it.  Defaults to None, for an operation
-                that addresses nothing.
+                The operation's path parameter. Defaults to None.
 
             options (Tuple[Option, ...]):
-                The flags it takes.  Empty for a command that takes
-                none.
+                The command's options. Defaults to none.
 
             body (Callable[..., Dict[str, Any]], optional):
-                What turns the flags into the request the contract
-                publishes.  Defaults to None, for an operation that is
-                sent nothing.  A function rather than a mapping of flag
-                to field, because a request is allowed to be shaped
-                differently from a command line.
+                The function that converts the options to a request.
+                Defaults to None, for an operation with no request body.
 
             streams (bool):
-                Whether the operation is answered over time, so the
-                renderer is given each thing as it arrives rather than
-                one answer at the end.
+                Whether the operation returns a stream. Each event is
+                printed when it is received.
 
             answer (Callable[..., None], optional):
-                What carries the command out, for one the three things
-                below do not describe.  Defaults to None, which is
-                nearly all of them.
+                A function that runs the command, for a command that
+                needs more than one operation. Defaults to None.
     """
 
     group: str
@@ -201,25 +178,22 @@ class Command:  # pylint: disable=too-many-instance-attributes
 def _collection(
         args: argparse.Namespace
 ) -> Dict[str, Any]:
-    """ Return what a collection is asked for.
+    """ Return the request for a collection.
 
-        The last day is turned into the day after it here, through the
-        one function that converts between the two, because the window
-        crosses the wire with an exclusive end and is spoken about by
-        the last day it covers.  A command line takes the day it
-        displays.
+        The command line uses the date range's last day. The API uses
+        the day after it.
 
         Args:
             args (argparse.Namespace):
-                The parsed command line.
+                The parsed command line arguments.
 
         Raises:
             ValueError:
-                If a date is not a date.
+                If a date is not valid.
 
         Returns:
             body (Dict[str, Any]):
-                The request the contract publishes.
+                The request body for the API.
     """
 
     return {
@@ -234,26 +208,26 @@ def _collection(
 def _recollection(
         args: argparse.Namespace
 ) -> Dict[str, Any]:
-    """ Return what a recollection is asked for.
+    """ Return the request to collect a run again.
 
         Args:
             args (argparse.Namespace):
-                The parsed command line.
+                The parsed command line arguments.
 
         Returns:
             body (Dict[str, Any]):
-                The request the contract publishes.
+                The request body for the API.
     """
 
     return {'expectedChangeCount': args.expected_changes}
 
 
-# Every command, in the order the help lists them.
+# Every command, in the order of the help text.
 COMMANDS = (
     Command(
         group='runs',
         word='list',
-        summary='List the runs, newest first.',
+        summary='List all runs, newest to oldest.',
         operation='list_runs',
         render=runs_table
     ),
@@ -261,8 +235,8 @@ COMMANDS = (
         group='runs',
         word='show',
         summary=(
-            'Show one run, its events, its Amplify opportunities, '
-            'and its changes.'
+            'Show a run, its events, its Amplify opportunities, and its '
+            'changes.'
         ),
         operation='get_run',
         render=run_detail,
@@ -271,7 +245,7 @@ COMMANDS = (
     Command(
         group='runs',
         word='revisions',
-        summary='List a run\'s revisions, oldest first.',
+        summary="List a run's revisions, oldest to newest.",
         operation='list_revisions',
         render=revisions_table,
         argument='run_id'
@@ -280,7 +254,7 @@ COMMANDS = (
         group='runs',
         word='uncollected',
         summary=(
-            'Show the uncollected events in a run\'s date range.'
+            "List the uncollected events in a run's date range."
         ),
         operation='list_uncollected',
         render=uncollected_text,
@@ -289,7 +263,7 @@ COMMANDS = (
     Command(
         group='runs',
         word='sent',
-        summary='Show the shifts a run created in Amplify.',
+        summary='List the shifts a run created in Amplify.',
         operation='list_sent',
         render=sent_text,
         argument='run_id'
@@ -306,7 +280,7 @@ COMMANDS = (
     Command(
         group='runs',
         word='preview',
-        summary='Show what sending a run would create.',
+        summary='Show the shifts a send would create.',
         operation='get_preview',
         render=preview_text,
         argument='run_id'
@@ -315,27 +289,26 @@ COMMANDS = (
         group='runs',
         word='collect',
         summary=(
-            'Collect a calendar\'s events within a date range into '
-            'a new run.'
+            "Collect a calendar's events in a date range into a new run."
         ),
         operation='collect_run',
         render=job_text,
         options=(
             Option(
                 flag='--calendar',
-                summary='Which configured calendar to read.',
+                summary='The calendar to collect.',
                 example='events'
             ),
             Option(
                 flag='--start',
-                summary='First day to cover, as an ISO date.',
+                summary='The first day of the date range, as an ISO date.',
                 example='2026-09-01'
             ),
             Option(
                 flag='--last-day',
                 summary=(
-                    'Last day to cover, as an ISO date. The day '
-                    'itself, not the day after it.'
+                    'The last day of the date range, as an ISO date. This '
+                    'day is included.'
                 ),
                 example='2026-09-30'
             )
@@ -346,8 +319,8 @@ COMMANDS = (
         group='runs',
         word='recollect',
         summary=(
-            'Collect a run again, replacing its events with the '
-            'current League Calendar events.'
+            'Collect a run again, and add a revision with the current '
+            'League Calendar events.'
         ),
         operation='recollect_run',
         render=job_text,
@@ -356,12 +329,10 @@ COMMANDS = (
             Option(
                 flag='--expected-changes',
                 summary=(
-                    'How many changes this would discard, which '
-                    '"runs revisions" reports for the current '
-                    'revision. The service refuses a number that no '
-                    'longer matches, which is what stops a run that '
-                    'has moved on being replaced from a stale reading '
-                    'of it.'
+                    'The number of changes that "runs revisions" reports '
+                    'for the current revision. The new revision does not '
+                    'include these changes. If the number does not match, '
+                    'the run is not collected again.'
                 ),
                 reads=int,
                 example='0'
@@ -381,7 +352,7 @@ COMMANDS = (
     Command(
         group='jobs',
         word='show',
-        summary='Show where a job has got to.',
+        summary="Show a job's progress.",
         operation='get_job',
         render=job_text,
         argument='job_id'
@@ -389,7 +360,7 @@ COMMANDS = (
     Command(
         group='jobs',
         word='watch',
-        summary='Follow a job as it reports, until it is over.',
+        summary="Follow a job's progress until it ends.",
         operation='stream_job_events',
         render=event_line,
         argument='job_id',
@@ -398,7 +369,7 @@ COMMANDS = (
     Command(
         group='jobs',
         word='resume',
-        summary='Run an interrupted job again.',
+        summary='Resume an interrupted job.',
         operation='resume_job',
         render=job_text,
         argument='job_id'
@@ -407,7 +378,7 @@ COMMANDS = (
         group='config',
         word='show',
         summary=(
-            'Show the settings a collection is carried out under.'
+            'Show the current settings.'
         ),
         operation='get_config',
         render=config_text
@@ -416,8 +387,7 @@ COMMANDS = (
         group='config',
         word='credential',
         summary=(
-            'Test the Amplify credential and show its last four '
-            'characters.'
+            'Test the Amplify token and show its last four characters.'
         ),
         operation='test_credential',
         render=credential_text
@@ -426,8 +396,8 @@ COMMANDS = (
         group='config',
         word='calendar-credential',
         summary=(
-            'Test the League Calendar key against each calendar and '
-            'show its last four characters.'
+            'Test the League Calendar key with each calendar and show its '
+            'last four characters.'
         ),
         operation='test_calendar_credential',
         render=calendar_credential_text
@@ -436,14 +406,14 @@ COMMANDS = (
         group='config',
         word='unmatched',
         summary=(
-            'List the titles the shift data model has not matched.'
+            'List the titles the data model has not matched.'
         ),
         operation='list_unmatched_titles',
         render=unmatched_text
     )
 )
 
-# Which command the words on the command line select.
+# Each command, by its group and name.
 BY_WORDS: Dict[Tuple[str, Optional[str]], Command] = {
     (command.group, command.word): command
     for command in COMMANDS
@@ -451,18 +421,17 @@ BY_WORDS: Dict[Tuple[str, Optional[str]], Command] = {
 
 
 def remote_options() -> argparse.ArgumentParser:
-    """ Return the options every command shares.
+    """ Return the options that every command has.
 
-        Held on a parent parser rather than repeated, so that a
-        command added later cannot be the one that forgets to offer
-        the remote mode.
+        Commands use this as a parent parser, so that each one has the
+        options for remote mode.
 
         Args:
             None.
 
         Returns:
             parser (argparse.ArgumentParser):
-                A parser holding only the shared options.
+                A parser with the shared options.
     """
 
     shared = argparse.ArgumentParser(add_help=False)
@@ -471,8 +440,8 @@ def remote_options() -> argparse.ArgumentParser:
         default=None,
         metavar='URL',
         help=(
-            'Read from a star-pass service instead of the local '
-            f'database. Falls back to {API_URL_VARIABLE}.'
+            'Use a running star-pass API instead of the local database. '
+            f'Defaults to {API_URL_VARIABLE}.'
         )
     )
 
@@ -483,17 +452,16 @@ def _add_argument(
         parser: argparse.ArgumentParser,
         argument: str
 ) -> None:
-    """ Add the value a command addresses something by.
+    """ Add a command's path parameter.
 
-        What it is called on the command line comes from what the
-        operation calls it, so the two cannot drift apart.
+        Uses the operation's name for the parameter.
 
         Args:
             parser (argparse.ArgumentParser):
-                The command's own parser.
+                The command's parser.
 
             argument (str):
-                The operation's name for the value.
+                The value's name in the operation.
 
         Returns:
             None.
@@ -504,7 +472,7 @@ def _add_argument(
     parser.add_argument(
         argument,
         metavar=named.upper(),
-        help=f'Identifier of the {named} to read.'
+        help=f'The {named} ID.'
     )
 
     return None
@@ -514,19 +482,17 @@ def _add_option(
         parser: argparse.ArgumentParser,
         option: Option
 ) -> None:
-    """ Add one of the values a command is given.
+    """ Add a command's option.
 
-        Required, every one of them.  A write the contract publishes
-        takes what it takes, and a flag defaulted here would be this
-        module deciding on the operator's behalf what to collect or how
-        much to discard.
+        Every option is required. Do not add default values, because
+        the user must choose what to collect or discard.
 
         Args:
             parser (argparse.ArgumentParser):
-                The command's own parser.
+                The command's parser.
 
             option (Option):
-                What to add.
+                The option to add.
 
         Returns:
             None.
@@ -550,25 +516,20 @@ def _add_option(
 def add_commands(
         parser: argparse.ArgumentParser
 ) -> Any:
-    """ Add the reading commands to a parser.
+    """ Add the commands to a parser.
 
-        Built from 'COMMANDS' rather than written out, so that what the
-        command line offers and what the dispatcher answers are the
-        same list read twice.
+        Adds a command for each entry in 'COMMANDS'.
 
-        Returns what it added them to, because argparse allows a parser
-        only one set of subparsers and the maintenance command is not
-        one of these -- it names no contract operation and takes no
-        '--api-url' (see '_maintenance').
+        Returns the subparsers, because argparse allows only one set and
+        '_maintenance' must add its command to them.
 
         Args:
             parser (argparse.ArgumentParser):
-                The parser to add them to.
+                The parser to add the commands to.
 
         Returns:
             commands (Any):
-                The subparsers action, for anything else adding a group
-                of its own.
+                The subparsers.
     """
 
     shared = remote_options()
@@ -608,38 +569,32 @@ def _send(
         command: Command,
         args: argparse.Namespace
 ) -> None:
-    """ Read what a send would do, ask, and do it.
+    """ Preview a send, ask the user to confirm it, and send.
 
-        Three operations rather than one, and that is the point.  What
-        somebody is asked to confirm is read here and now -- so it
-        describes the run and the Amplify of this moment rather than
-        of whenever they last looked -- and the count they confirmed is
-        the count the send is made with.  The service checks it again
-        against its own reading, which is what catches a run that moved
-        between the question and the answer.
+        Reads a new preview for the user to confirm, and sends the
+        confirmed shift count. The send is refused if the count
+        changes.
 
-        The key is minted per attempt rather than asked for.  It stops
-        one request being carried out twice; what stops a *row* being
-        created twice is the live read the send makes, and that holds
-        however many attempts there are.
+        Creates an idempotency key for each attempt, which stops the
+        request from running twice. The send also reads Amplify, so
+        that it does not create a shift twice.
 
         Args:
             command (Command):
-                The command the words selected.
+                The selected command.
 
             args (argparse.Namespace):
-                The parsed command line.
+                The parsed command line arguments.
 
         Raises:
             ApiProblem:
-                If there is no such run, or it is not one that may be
-                sent.
+                If there is no such run, or it cannot be sent.
 
             ConfirmationUnavailable:
-                If there is no terminal to answer from.
+                If there is no terminal to confirm the send.
 
             StarPassError:
-                If the mode cannot be reached as configured.
+                If the client's settings are invalid.
 
         Returns:
             None.
@@ -685,35 +640,25 @@ def _delete(
 ) -> None:
     """ Ask whether to delete a run, and delete it if the answer is yes.
 
-        The same shape as the send above and for the same reason
-       : what is about to happen is restated, somebody reads it
-        and answers, and no answer is not yes.  A deletion destroys
-        nothing Amplify holds, because a run that sent anything is
-        refused one -- but what it destroys here is gone.
-
-        The run is read before the question so that the restatement
-        can say what is in it.  Whether it may be deleted at all is
-        not decided here: that is the core's answer, and a rule
-        this client kept and the service did not would be a rule the
-        system does not have.
+        Shows the run's details for the user to confirm. The client's
+        operation checks whether the run can be deleted.
 
         Args:
             command (Command):
-                The command the words selected.
+                The selected command.
 
             args (argparse.Namespace):
-                The parsed command line.
+                The parsed command line arguments.
 
         Raises:
             ApiProblem:
-                If there is no such run, or it is not one that may be
-                deleted.
+                If there is no such run, or it cannot be deleted.
 
             ConfirmationUnavailable:
-                If there is no terminal to answer from.
+                If there is no terminal to confirm the deletion.
 
             StarPassError:
-                If the mode cannot be reached as configured.
+                If the client's settings are invalid.
 
         Returns:
             None.
@@ -741,24 +686,24 @@ def _answer(
         command: Command,
         args: argparse.Namespace
 ) -> None:
-    """ Ask one command's operation and write what it answered.
+    """ Run a command's operation, and print the response.
 
         Args:
             command (Command):
-                The command the words selected.
+                The selected command.
 
             args (argparse.Namespace):
-                The parsed command line.
+                The parsed command line arguments.
 
         Raises:
             ApiProblem:
                 If the service reported a failure.
 
             LocalOperationUnavailable:
-                If local mode has no answer for the operation.
+                If the operation is not available in local mode.
 
             StarPassError:
-                If the mode cannot be reached as configured.
+                If the client's settings are invalid.
 
         Returns:
             None.
@@ -773,9 +718,7 @@ def _answer(
     )
 
     if command.streams:
-        # Written as each arrives, rather than gathered and written at
-        # the end: the point of watching a job is being told while it
-        # is still running.
+        # Print each event when it is received.
         for event in answer:
             write(command.render(answer=event))
 
@@ -790,22 +733,22 @@ def _asked(
         command: Command,
         args: argparse.Namespace
 ) -> Dict[str, Any]:
-    """ Return what one command gives its operation.
+    """ Return the arguments for a command's operation.
 
         Args:
             command (Command):
-                The command the words selected.
+                The selected command.
 
             args (argparse.Namespace):
-                The parsed command line.
+                The parsed command line arguments.
 
         Raises:
             ValueError:
-                If a value the body is built from cannot be read.
+                If a value for the request body is not valid.
 
         Returns:
             asked (Dict[str, Any]):
-                What to call the operation with.
+                The operation's arguments.
     """
 
     asked: Dict[str, Any] = {}
@@ -822,16 +765,16 @@ def _asked(
 def selected(
         args: argparse.Namespace
 ) -> Optional[Tuple[str, Optional[str]]]:
-    """ Return which command was asked for, if one was.
+    """ Return the selected command, if there is one.
 
         Args:
             args (argparse.Namespace):
-                The parsed command line.
+                The parsed command line arguments.
 
         Returns:
             command (Tuple[str, str | None] | None):
-                The command and subcommand, or None when the run was
-                selected by a mode flag instead.
+                The command and subcommand, or None when there is no
+                command.
     """
 
     command = getattr(args, 'command', None)
@@ -845,22 +788,21 @@ def selected(
 def run_command(
         args: argparse.Namespace
 ) -> int:
-    """ Run the selected command and report how it went.
+    """ Run a command and return its exit code.
 
         Args:
             args (argparse.Namespace):
-                The parsed command line.
+                The parsed command line arguments.
 
         Returns:
             status (int):
-                Zero when the command answered, one when it could not.
+                0 when the command succeeds, or 1 when it fails.
     """
 
     command = selected(args=args)
 
     if command is None or command not in BY_WORDS:
-        # A command word with no subcommand, which argparse accepts
-        # because the subcommand is what carries the options.
+        # argparse accepts a command with no subcommand.
         named = ' '.join(part for part in command or () if part)
         write(
             f'"{named}" is not a complete command. '
@@ -877,23 +819,19 @@ def run_command(
         ConfirmationUnavailable,
         LocalOperationUnavailable
     ) as error:
-        # Nothing has reported these: they are raised by a client or
-        # by the gate in front of a send, and neither decides what an
-        # operator is shown.
+        # The clients and the confirmation do not print these errors.
         write(str(error))
 
         return FAILURE
 
     except ValueError as error:
-        # A value the operator typed that could not be read -- a date
-        # that is not one.  Nothing has reported it: argparse checked
-        # what it could, and the rest is checked where it is used.
+        # An option has an invalid value, such as a date.
         write(str(error))
 
         return FAILURE
 
     except StarPassError:
-        # Already logged, with its cause, by whatever raised it.
+        # The core already logged this error.
         return FAILURE
 
     return SUCCESS

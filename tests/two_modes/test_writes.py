@@ -1,22 +1,15 @@
 #!/usr/bin/env python3
-""" The two modes write the same way.
+""" Tests that both modes write the same data.
 
-    A write is where the two modes could differ and nobody would
-    notice: one could refuse what the other carried out, or record a
-    different principal, or leave a run in a different state.  So every
-    one is asked of both, and what each refuses is compared word for
-    word.
+    These tests run each write in both modes. They compare the results,
+    the recorded users, the runs, and the error messages.
 
-    The work itself is replaced throughout.  What collecting, sending
-    and resuming do is pinned where each is tested; these ask whether
-    the two halves decide the same things about them.
+    These tests replace the collection, send, and resume work, which
+    other tests check.
 """
 
 # pylint: disable=missing-function-docstring,missing-class-docstring
-# A test asking both modes about an arranged run takes the two clients,
-# the arrangement and the repositories that set it up, and pytest passes
-# a fixture by naming it.  The same disable four other test modules
-# carry, for the same reason.
+# These tests need many fixtures.
 # pylint: disable=too-many-arguments,too-many-positional-arguments
 
 # Imports - Python Standard Library
@@ -78,8 +71,7 @@ class TestTheTwoModesCollectTheSame:
         collecting_service: None,
         connection: sqlite3.Connection
     ) -> None:
-        # The column exists so that two writers can be told apart,
-        # and a local run is not the service acting.
+        # Local runs and the service must record different users.
         del collecting_service
         answered = local_client.collect_run(body=A_COLLECTION)
 
@@ -95,8 +87,7 @@ class TestTheTwoModesCollectTheSame:
         local_client: LocalClient,
         collecting_service: None
     ) -> None:
-        # The process that would run the job is the one about to
-        # return, so the work happens in the call.
+        # The local client runs the job before it returns.
         del collecting_service
         answered = local_client.collect_run(body=A_COLLECTION)
 
@@ -172,10 +163,7 @@ class TestTheTwoModesCollectAgainTheSame:
         collecting_service: None,
         collected_in_both: Tuple[str, str]
     ) -> None:
-        # One question, not two: a recollection answers with a job of
-        # the right kind, working on the run it was asked about, and
-        # a mode that got either wrong would be answering about
-        # something else.
+        # Check both the job's kind and its run.
         del collecting_service
         local_run, remote_run = collected_in_both
 
@@ -248,19 +236,16 @@ def fixture_sending_service(
     monkeypatch: pytest.MonkeyPatch,
     amplify_holds: Callable[..., list]
 ) -> None:
-    """ Replace the sending itself in both modes.
+    """ Replace the send in both modes.
 
-        What a send does is pinned in 'test_send.py'.  What these tests
-        ask is whether the two modes claim the key, refuse the same
-        requests and answer with the same job -- which writing into a
-        stand-in for Amplify would only obscure.  The opportunity read
-        each mode makes before deciding is still answered, because that
-        read is what the expected count is checked against.
+        'test_send.py' tests sends. These tests compare the idempotency
+        keys, the errors, and the jobs. Both modes still read from
+        Amplify, to check the expected number of shifts.
     """
     amplify_holds()
 
     def nothing(**parameters: Any) -> None:
-        """ Stand in for the send. """
+        """ Replace the send. """
         del parameters
 
     monkeypatch.setattr('star_pass_api._sending.send', nothing)
@@ -273,10 +258,10 @@ def fixture_sending_service(
 def fixture_send_asked_of_both(
     sendable_in_both: Tuple[str, str]
 ) -> dict:
-    """ Return the per-mode parameters for sending each mode's run.
+    """ Return each mode's parameters for sending its run.
 
-        A key each, because one database holds both modes and a key
-        claims one send, not one send per mode.
+        Both modes use the same database, so each send needs its own
+        key.
     """
     local_run, remote_run = sendable_in_both
 
@@ -299,15 +284,14 @@ def fixture_send_asked_of_both(
 def fixture_resuming_service(
     monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """ Replace what a resumed job runs, in both modes.
+    """ Replace the function for a resumed job, in both modes.
 
-        What the work does is pinned where that work is tested.  These
-        tests ask whether the two modes queue the job again, hand it to
-        the same kind of worker, and refuse the same things.
+        These tests compare how the two modes queue, run, and refuse a
+        resumed job.
     """
 
     def nothing(job: Any, principal_id: str) -> Callable[..., None]:
-        """ Stand in for the work a resumed job runs. """
+        """ Replace the resumed job's function. """
         del job, principal_id
 
         return lambda _connection, _reporter: None
@@ -324,7 +308,7 @@ def fixture_ended_job(
     jobs: JobRepository,
     collected: str
 ) -> str:
-    """ Return a job that succeeded, which no resume applies to. """
+    """ Return a job that succeeded, which may not be resumed. """
     del resuming_service
 
     job = jobs.create(
@@ -344,11 +328,10 @@ def fixture_interrupted_in_both(
     collected: str,
     other_run_id: str
 ) -> Tuple[str, str]:
-    """ Return an interrupted job for each mode to resume.
+    """ Return an interrupted job for each mode.
 
-        One each, because resuming a job changes it: a pair asked
-        about one job would have the second mode refusing what the
-        first had already queued.
+        Each mode needs its own job, because a job can be resumed only
+        once.
     """
     made = []
 
@@ -375,12 +358,10 @@ def fixture_sendable_in_both(
     runs: RunRepository,
     collected_in_both: Tuple[str, str]
 ) -> Tuple[str, str]:
-    """ Return a run each mode may send, holding nothing to create.
+    """ Return a run for each mode that can be sent and has no shifts.
 
-        A run with no events, so the count both modes confirm against
-        is zero in either.  What is compared is the claiming and the
-        refusing, not the calendar -- which is why the collecting that
-        makes the pair is replaced as well.
+        The runs have no events, so the expected number of shifts is 0.
+        The collection is also replaced.
     """
     del collecting_service
 
@@ -413,8 +394,7 @@ class TestSendingInEitherMode:
         collecting_service: None,
         jobs: JobRepository
     ) -> None:
-        # It is the holder that lets each half sweep up after itself
-        # without ending the other's work.
+        # Each mode must interrupt only its own jobs.
         del collecting_service
 
         local, remote = both('collect_run', body=A_COLLECTION)
@@ -431,8 +411,7 @@ class TestSendingInEitherMode:
         jobs: JobRepository,
         send_asked_of_both: dict
     ) -> None:
-        # Two writers into one live volunteer system are two different
-        # people acting.
+        # The local client and the service are different users.
         del sending_service
 
         local, remote = both.asked(**send_asked_of_both)
@@ -479,8 +458,7 @@ class TestSweepingUpAfterACommandThatStopped:
         jobs: JobRepository,
         collected: str
     ) -> None:
-        # A run with a job still saying it is running is one nothing
-        # can be done with until somebody says what became of the job.
+        # An unfinished job would prevent any other work on the run.
         del collecting_service
         stranded = jobs.create(
             run_id=collected,
@@ -504,9 +482,8 @@ class TestSweepingUpAfterACommandThatStopped:
         collected: str,
         other_run_id: str
     ) -> None:
-        # The two write into one database.  Ended here, a live
-        # send would look finished and the run would take a second one
-        # while the first was still writing into Amplify.
+        # Do not interrupt the service's jobs. Otherwise, a second send
+        # could start while the first is still running.
         del collecting_service
         theirs = jobs.create(
             run_id=other_run_id,
@@ -526,8 +503,6 @@ class TestSweepingUpAfterACommandThatStopped:
         jobs: JobRepository,
         collected: str
     ) -> None:
-        # Reading a run is not a reason to decide something else is
-        # over.
         stranded = jobs.create(
             run_id=collected,
             kind=JOB_KIND_SEND,
@@ -568,7 +543,8 @@ class TestResumingInEitherMode:
         jobs: JobRepository,
         interrupted_in_both: Tuple[str, str]
     ) -> None:
-        # It is the new holder a later sweep has to recognize.
+        # The new process must be recorded, so that it can mark the job
+        # as interrupted.
         del resuming_service
         local_job, remote_job = interrupted_in_both
 
@@ -607,9 +583,8 @@ class TestDeletingInEitherMode:
         collected_in_both: Tuple[str, str],
         runs: RunRepository
     ) -> None:
-        # A deletion has nothing to report beyond having happened, so
-        # the service answers 204 and the local half answers the same
-        # nothing.  A client handling one mode has handled both.
+        # The service returns a 204 response, so both clients return
+        # None.
         del collecting_service
         local_run, remote_run = collected_in_both
 
@@ -646,9 +621,8 @@ class TestDeletingInEitherMode:
         collected_in_both: Tuple[str, str],
         runs: RunRepository
     ) -> None:
-        # Read off 'sent_at' rather than off the status, because
-        # 'mark_sent' writes it for both of the statuses that mean
-        # shifts reached Amplify.
+        # This uses 'sent_at', which 'mark_sent' sets for both sent
+        # statuses.
         del collecting_service
 
         for run_id in collected_in_both:
@@ -668,14 +642,10 @@ class TestDeletingInEitherMode:
         collected_in_both: Tuple[str, str],
         jobs: JobRepository
     ) -> None:
-        # A different answer from the one above, and a temporary one:
-        # such a run becomes deletable when the work finishes.
+        # The run can be deleted after its job finishes.
         #
-        # Asked directly rather than through 'both_refuse', which
-        # compares the wordings with the run identifiers taken out.
-        # This refusal names the job as well, and each mode has a job
-        # of its own, so what is compared here is that each names its
-        # own.
+        # Do not use 'both_refuse', because each message includes a
+        # different job ID.
         del collecting_service
         local_run, remote_run = collected_in_both
         held = {
@@ -706,11 +676,8 @@ class TestDeletingInEitherMode:
         collected_in_both: Tuple[str, str],
         runs: RunRepository
     ) -> None:
-        # The two refusals are separate on purpose: a caller told
-        # something is working on the run would wait and ask again,
-        # and a caller told the run has sent would stop.  The test
-        # above shows the job refusal names its job; this shows the
-        # send refusal is the other answer.
+        # These errors need different messages. A user can wait for a
+        # job to finish, but a sent run can never be deleted.
         del collecting_service
         sent_run, _ = collected_in_both
 

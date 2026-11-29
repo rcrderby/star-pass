@@ -2,7 +2,7 @@
 """ The 'Cache-Control' header for the web UI's files.
 
     'no-cache' makes a browser check with the server before it reuses
-    a file.  Proxied API responses keep the API's own header.
+    a file. Proxied API responses keep the API's own header.
 """
 
 # Imports - Python Standard Library
@@ -22,15 +22,15 @@ CACHE_CONTROL = 'no-cache'
 def is_proxied(
         path: str
 ) -> bool:
-    """ Return whether a path is one this service forwards to the API.
+    """ Return whether this service forwards a path to the API.
 
         Args:
             path (str):
-                The path a request asked for.
+                The request's path.
 
         Returns:
             proxied (bool):
-                True for the API prefix and everything below it.
+                Whether the path is the API prefix or a path below it.
     """
 
     return (
@@ -42,7 +42,7 @@ def is_proxied(
 def add_cache_headers(
         api: FastAPI
 ) -> None:
-    """ Set 'Cache-Control' on every response that is not proxied.
+    """ Set 'Cache-Control' on responses that do not come from the API.
 
         Args:
             api (FastAPI):
@@ -57,7 +57,9 @@ def add_cache_headers(
             request: Request,
             call_next: Callable[[Request], Awaitable[Response]]
     ) -> Response:
-        """ Set the header on a response that is not proxied. """
+        """ Set the header on a response that does not come from the
+            API.
+        """
         response = await call_next(request)
 
         if not is_proxied(path=request.url.path):

@@ -1,22 +1,12 @@
 #!/usr/bin/env python3
-""" What both halves have to decide the same way, read from what is stored.
+""" Decisions and writes shared by the API and the local client.
 
-    A refusal is not only a message.  Deciding whether a run may be
-    sent means reading the run, reading the revision a send would work
-    from, asking Amplify what it already holds, and working out what
-    would be created -- and a half that read one fewer of those, or
-    read them in a different order, would refuse a different thing
-    while saying the same words.
+    Decides whether a run may be sent, and carries out keyed writes.
 
-    So the reading and the deciding live together, below both halves,
-    for the reason '_messages' says of the words alone: the service
-    answers over HTTP and the command line client answers from the same
-    database in the same process, and the two have to reach the same
-    answer.
+    The API service and the command line client's local mode both use
+    these functions, so they make the same decisions.
 
-    Nothing here decides what a refusal *is* to a caller.  A status
-    code is a property of the transport, and each half raises its own
-    kind of failure carrying the reason this module chose.
+    Each caller supplies its own exceptions and status codes.
 """
 
 # Imports - Python Standard Library
@@ -62,39 +52,31 @@ from ._views import (
 )
 
 # Constants
-# What an edit answers with.  It is carried out in the request that
-# asked for it, so there is nothing to watch and nothing to accept.
+# The status code for an edit.
 EDIT_STATUS_CODE = 200
 
-# What sealing a revision answers with.  A revision that was not there
-# before is a thing created, and the answer names it.
+# The status code for a saved revision.
 SEAL_STATUS_CODE = 201
 
-# What reverting answers with.  A revert opens a revision too, but
-# what it answers with is the run: everything on the screen that asked
-# has changed, and the run is not a thing this created.
+# The status code for a revert, which returns the run.
 REVERT_STATUS_CODE = 200
 
 
 @dataclass(frozen=True)
 class WriteRefusals:
-    """ How one half says no to a keyed write.
-
-        A record rather than three parameters: a status code belongs to
-        the transport, so each half supplies its own way of refusing,
-        and three callables in a signature is a signature nobody reads.
+    """ The exceptions a caller raises to refuse a keyed write.
 
         Attributes:
             missing (Callable):
-                Called with 'run_id' when there is no such run.
+                A function to call with 'run_id' when the run does not
+                exist.
 
             conflict (Callable):
-                Called with 'detail' when an operation cannot be
-                applied.
+                Called with 'detail' when the write is refused.
 
             refuse (Callable):
-                Called with 'detail' when a key carries a different
-                request.
+                Called with 'detail' when the key was used for a
+                different request.
     """
 
     missing: Callable[..., Exception]
@@ -107,33 +89,29 @@ def sendable(
         run_id: str,
         expected: int
 ) -> Optional[Tuple[Run, Optional[str]]]:
-    """ Read a run and decide whether a send may go ahead.
+    """ Read a run, and check whether it may be sent.
 
-        The check the plan calls "when the run is opened", made before
-        anything is written, so a caller who cannot send is told why in
-        the answer to their own request rather than by reading a job
-        that failed.  The core makes the other one, against each
-        opportunity immediately before the request that writes to it.
+        Checks the run before a send job starts. The send also checks
+        each opportunity before it writes to it.
 
         Args:
             connection (sqlite3.Connection):
-                The database to read.
+                The database connection to read from.
 
             run_id (str):
-                Run to send.
+                The ID of the run to send.
 
             expected (int):
-                How many shifts the caller was shown.
+                The number of shifts in the caller's preview.
 
         Raises:
             UpstreamError:
-                If an opportunity cannot be read.  A send decided
-                without that answer would create every shift again.
+                If an opportunity cannot be read.
 
         Returns:
             found (Tuple[Run, str | None] | None):
-                The run and why it may not be sent, or None when there
-                is no such run.
+                The run and the reason it may not be sent, or None when
+                the run does not exist.
     """
 
     run = RunRepository(connection=connection).get(run_id=run_id)
@@ -167,19 +145,16 @@ def resumable(
         connection: sqlite3.Connection,
         job_id: str
 ) -> Optional[Tuple[Job, Optional[str]]]:
-    """ Read a job and decide whether it may be resumed.
+    """ Read a job, and check whether it may be resumed.
 
-        The run is read as well as the job, and not only to know it
-        exists: whether something else is already working on it is
-        half of the answer, and a job read without it would be
-        resumable on paper while a send was in hand.
+        Reads the job's run to check for another active job.
 
         Args:
             connection (sqlite3.Connection):
-                The database to read.
+                The database connection to read from.
 
             job_id (str):
-                Job to resume.
+                The job's ID.
 
         Raises:
             UpstreamError:
@@ -187,8 +162,8 @@ def resumable(
 
         Returns:
             found (Tuple[Job, str | None] | None):
-                The job and why it may not be resumed, or None when
-                there is no such job.
+                The job and the reason it may not be resumed, or None
+                when the job does not exist.
     """
 
     job = JobRepository(connection=connection).get(job_id=job_id)
@@ -211,38 +186,33 @@ def replayed(
         refuse: Callable[[str], Exception],
         conflict: Callable[[str], Exception]
 ) -> Dict[str, Any]:
-    """ Return what a used key already answered, or refuse the request.
+    """ Return the first response for a used key, or refuse the request.
 
-        Both halves classify a request arriving on a used key the same
-        way and refuse the same two things about it; what they differ
-        in is only the kind of failure each raises, which is a property
-        of how it is being asked rather than of what was asked.  So the
-        two failures arrive as arguments and everything else is decided
-        here.
+        Each caller supplies the exceptions for the two refusals.
 
         Args:
             record (IdempotencyRecord):
-                What the key reserved.
+                The key's record.
 
             run_id (str):
-                Run this request is about.
+                The run's ID.
 
             fingerprint (str):
-                What it asks for.
+                The request's fingerprint.
 
             refuse (Callable[[str], Exception]):
-                What to raise when the key carries another request.
+                The exception for a key used for a different request.
 
             conflict (Callable[[str], Exception]):
-                What to raise when the first request has not answered.
+                The exception for a first request that has not finished.
 
         Raises:
             Exception:
-                Whichever of the two the caller supplied.
+                The value that the caller provided.
 
         Returns:
             answer (Dict[str, Any]):
-                The body the first request answered with.
+                The first request's response.
     """
 
     kind, reason = replay(
@@ -262,32 +232,23 @@ def replayed(
 
 @dataclass(frozen=True)
 class KeyedWrite:
-    """ One write claimed under a key, and what carrying it out means.
-
-        A record rather than four more parameters, and written once
-        rather than per write: the sequence around it is the same
-        every time and it is the sequence that is the decision.
+    """ A keyed write, and the function that performs it.
 
         Attributes:
             operation (str):
-                Which write, one of 'IDEMPOTENT_OPERATIONS'.  A key is
-                per operation, so the same value used on two of them
-                is two reservations rather than one replaying the
-                other.
+                Which write, one of 'IDEMPOTENT_OPERATIONS'. Each
+                operation has its own keys.
 
             fingerprint (str):
-                What this request asks for, as the key remembers it.
-                A second request on the same key carrying a different
-                one is refused rather than answered from the first.
+                Identifies the request's content. A request that reuses
+                the key with a different fingerprint is refused.
 
             status_code (int):
-                What the answer is recorded under, so a replay is
-                given the status the first request was.
+                The status code to record with the response.
 
             carry_out (Callable):
-                Called with the connection once the key is claimed.
-                Returns the answer as the contract publishes it, or
-                None when the run turned out not to be there.
+                Called with the connection after the key is claimed.
+                Returns the response, or None when there is no such run.
     """
 
     operation: str
@@ -305,51 +266,43 @@ def keyed_write(
         write: KeyedWrite,
         refusals: WriteRefusals
 ) -> Dict[str, Any]:
-    """ Claim the key, carry the write out, and record what it answered.
+    """ Claim the key, perform the write, and record the response.
 
-        Below both halves, and below every write that is answered in
-        the request that asked for it, because **the sequence is the
-        decision**.  Claiming the key after the write would let a
-        retry write twice; recording the answer before the write would
-        answer a retry from something that never happened; and reading
-        the run after the claim would spend a reservation on a run
-        that is not there -- which reported a foreign key violation as
-        a malformed request, once.
+        Check the run, claim the key, write, and then record the
+        response, in that order. Claiming the key before the write
+        stops a retry from writing twice.
 
         Args:
             connection (sqlite3.Connection):
-                Connection to write on.
+                The database connection to write to.
 
             run_id (str):
-                Run the write acts on.
+                The run's ID.
 
             key (str):
-                What this action is claimed under.
+                The idempotency key.
 
             principal_id (str):
-                Who asked.
+                Who made the request.
 
             write (KeyedWrite):
-                Which write it is, and what carrying it out means.
+                The write to perform.
 
             refusals (WriteRefusals):
-                How this half says no.  A status code belongs to the
-                transport, so each half supplies its own.
+                The exceptions the caller raises.
 
         Raises:
-            Whatever 'refusals' raises: the run is not there, the
-            write cannot be carried out, or the key carries a
-            different request.
+            The exceptions in 'refusals', when there is no such run, the
+            write is refused, or the key was used for a different
+            request.
 
         Returns:
             answer (Dict[str, Any]):
-                What the write answered, shaped as the contract
-                publishes it.
+                The response, in the API's format.
     """
 
-    # Before the key is claimed: a run that does not exist would make
-    # the reservation a foreign key violation, which reads as a
-    # malformed request rather than as the missing run it is.
+    # Check the run before claiming the key. Claiming a key for a
+    # missing run violates a foreign key.
     run = RunRepository(connection=connection).get(run_id=run_id)
 
     if run is None:
@@ -362,8 +315,7 @@ def keyed_write(
     if refusal is not None:
         raise refusals.conflict(detail=refusal)
 
-    # Named for what a non-empty answer means here: the action was
-    # already claimed, and this request is its second arrival.
+    # 'claimed' is the key's record, or None for a new key.
     keys = IdempotencyRepository(connection=connection)
     claimed = keys.reserve(
         operation=write.operation,
@@ -386,9 +338,8 @@ def keyed_write(
         answer = write.carry_out(connection)
 
     except ValidationError as error:
-        # The reservation stays, holding this key against the request
-        # that failed: a retry with the same key and the same request
-        # is the same failed action, not a new one.
+        # Keep the key claimed, so that a retry of the failed request
+        # does not run as a new request.
         raise refusals.conflict(detail=str(error)) from error
 
     if answer is None:
@@ -413,42 +364,42 @@ def edited(
         *,
         refusals: WriteRefusals
 ) -> Dict[str, Any]:
-    """ Apply one action's operations to a run's current revision.
+    """ Edit a run's current revision.
 
         Args:
             connection (sqlite3.Connection):
-                Connection to write on.
+                The database connection to write to.
 
             run_id (str):
-                Run whose current revision to edit.
+                The ID of the run to edit.
 
             asked (EditRequest):
-                What the reviewer did.
+                The edit request.
 
             key (str):
-                What this action is claimed under.
+                The idempotency key.
 
             principal_id (str):
-                Who did it.
+                The ID of the user who made the change.
 
             refusals (WriteRefusals):
-                How this half says no.
+                The exceptions the caller raises.
 
         Raises:
-            Whatever 'refusals' raises: the run is not there, an
-            operation cannot be applied, or the key carries a
-            different request.
+            The exceptions in 'refusals', when there is no such run, an
+            operation is refused, or the key was used for a different
+            request.
 
         Returns:
             answer (Dict[str, Any]):
-                The revision as it now is and what was logged, shaped
-                as the contract publishes it.
+                The edited revision and its new change log entries, in
+                the API's format.
     """
 
     def apply_the_edit(
             open_connection: sqlite3.Connection
     ) -> Optional[Dict[str, Any]]:
-        """ Edit the run and return the revision it left. """
+        """ Edit a run, and return its current revision. """
         runs = RunRepository(connection=open_connection)
         run = runs.get(run_id=run_id)
         result = edit(
@@ -492,44 +443,41 @@ def sealed(
         *,
         refusals: WriteRefusals
 ) -> Dict[str, Any]:
-    """ Seal the revision a run is working in and open the next one.
+    """ Save the current revision, and add one that copies it.
 
-        The fingerprint is the operation itself, because the request
-        carries nothing else: sealing a run twice under one key is one
-        seal, and a second key is a second seal.
+        The fingerprint is the operation name, because the request has
+        no other content.
 
         Args:
             connection (sqlite3.Connection):
-                Connection to write on.
+                The database connection to write to.
 
             run_id (str):
-                Run to seal the current revision of.
+                The ID of the run to save a revision of.
 
             key (str):
-                What the seal is claimed under, so a retry opens no
-                second revision.
+                The idempotency key.
 
             principal_id (str):
-                Who sealed it.
+                The ID of the user who saved the revision.
 
             refusals (WriteRefusals):
-                What this half raises when it will not carry the write
-                out.
+                The exceptions the caller raises.
 
         Raises:
-            Whatever 'refusals' raises: no such run, nothing collected
-            to seal, or a key already carrying another request.
+            The exceptions in 'refusals', when there is no such run, the
+            run has no events to save, or the key was used for a
+            different request.
 
         Returns:
             answer (Dict[str, Any]):
-                The revision now being worked in, shaped as the
-                contract publishes it.
+                The new current revision, in the API's format.
     """
 
     def seal_the_revision(
             open_connection: sqlite3.Connection
     ) -> Optional[Dict[str, Any]]:
-        """ Seal the current revision and return the one it opened. """
+        """ Save the current revision, and return the new one. """
         opened = seal(connection=open_connection, run_id=run_id)
 
         if opened is None:
@@ -566,52 +514,45 @@ def reverted(
         *,
         refusals: WriteRefusals
 ) -> Dict[str, Any]:
-    """ Take a run back to what an earlier revision holds.
+    """ Restore the events of an earlier revision.
 
-        The fingerprint is the revision asked for, so a retry after a
-        lost answer is recognised while going back to a *different*
-        revision under the same key is refused -- two reverts are two
-        actions, and the number is the whole of what tells them apart.
+        The fingerprint is the revision number, so a key cannot be
+        reused to revert to a different revision.
 
-        The answer is the run in full rather than the revision that
-        was opened, because reverting changes every row the screen is
-        showing.
+        Returns the full run, because a revert can change every event.
 
         Args:
             connection (sqlite3.Connection):
-                Connection to write on.
+                The database connection to write to.
 
             run_id (str):
-                Run to take back.
+                The run to revert.
 
             number (int):
-                Revision to go back to the contents of.
+                The number of the revision to copy.
 
             key (str):
-                What the revert is claimed under, so a retry opens no
-                second revision.
+                The idempotency key.
 
             principal_id (str):
-                Who reverted it.
+                The ID of the user who reverted the run.
 
             refusals (WriteRefusals):
-                What this half raises when it will not carry the write
-                out.
+                The exceptions the caller raises.
 
         Raises:
-            Whatever 'refusals' raises: no such run, no such revision
-            to go back to, or a key already carrying another request.
+            The exceptions in 'refusals', when there is no such run or
+            revision, or the key was used for a different request.
 
         Returns:
             answer (Dict[str, Any]):
-                The run as it now stands, shaped as the contract
-                publishes it.
+                The run, in the API's format.
     """
 
     def revert_the_run(
             open_connection: sqlite3.Connection
     ) -> Optional[Dict[str, Any]]:
-        """ Take the run back and return everything it now holds. """
+        """ Revert the run and return it. """
         if revert(
             connection=open_connection,
             run_id=run_id,

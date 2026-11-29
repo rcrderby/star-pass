@@ -11,8 +11,8 @@ on:
   pull_request:
   workflow_dispatch:
 
-# Cancel superseded runs on a branch; never cancel main runs so the
-# post-merge run (and status badges) always complete.
+# Cancel older runs on a branch. Do not cancel runs on main, so that
+# every merge is tested and the status badges are correct.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
@@ -20,9 +20,8 @@ concurrency:
 jobs:
   lint_repository:
     name: Lint repository files
-    # Same-repo pushes are already covered by the 'push' event, so only
-    # run the pull_request event for forks (their branches are not in
-    # this repo and so never trigger 'push').
+    # Branches in this repository already run on a push, so run the
+    # pull_request event only for forks.
     if: >-
       github.event_name != 'pull_request' ||
       github.event.pull_request.head.repo.full_name != github.repository
@@ -45,11 +44,7 @@ jobs:
 
       # Super Linter action documentation
       # https://github.com/marketplace/actions/super-linter
-      # The slim image drops language toolchains this repository does
-      # not lint (Rust, .NET, PowerShell, ARM templates), which makes
-      # the image the runner pulls smaller.  Every validator enabled
-      # below is present in it.  Same commit as the standard action;
-      # only the path differs.
+      # The slim image is smaller, and includes every linter below.
       - name: Super Linter
         uses: super-linter/super-linter/slim@2da136927bd4a73596db63044b504547c62cb854  # v9.0.0
         # Configuration settings
@@ -61,11 +56,8 @@ jobs:
           VALIDATE_GITHUB_ACTIONS: true
           VALIDATE_GITLEAKS: true
           VALIDATE_JSCPD: true
-          # Turned on with the web interface's first change.  The
-          # frontend is hand-written ES modules and plain CSS with no
-          # build step, so nothing else reads them before a browser
-          # does: without these two, the first thing to find a mistake
-          # would be somebody loading the page.
+          # There is no build step, so these are the only checks of the
+          # web UI's CSS and JavaScript.
           VALIDATE_CSS: true
           VALIDATE_JAVASCRIPT_ES: true
           VALIDATE_JSON: true

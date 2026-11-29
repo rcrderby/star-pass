@@ -1,31 +1,26 @@
-/* The bar across the top of every screen.
+/* The bar at the top of every screen.
  *
- * The brand, where you are, the theme control and the way into
- * Settings.  It is drawn once and redrawn only when the theme changes,
- * which is what the three buttons need to show which one is chosen.
+ * Has the name, the current screen, the theme buttons, and the Settings
+ * button. Redraws the theme buttons when the theme changes.
  */
 
 import { el, icon, plainClick } from './dom.js';
 import { AUTO, DAY, NIGHT } from './theme.js';
 
-/* What each theme button is: its value, its icon, the word beside it
- * where there is one, and what a screen reader is told.  A table
- * rather than three near-identical builders, because the difference
- * between them is data. */
+/* Each theme button's value, icon, text, and screen reader label. */
 const THEME_BUTTONS = [
   { choice: AUTO, glyph: 'circle-half-tilt', word: 'Auto', label: 'Match the system theme' },
   { choice: DAY, glyph: 'sun', word: '', label: 'Day' },
   { choice: NIGHT, glyph: 'moon', word: '', label: 'Night' }
 ];
 
-/** Return the theme control.
+/** Return the theme field.
  *
- * `aria-pressed` says which is chosen, rather than a class the
- * stylesheet reads: it is the same fact, and stated this way the
- * control is understood by something that cannot see it.
+ * `aria-pressed` shows the selected theme, for both the styles and
+ * screen readers.
  *
- * @param {Appearance} appearance The page's theme setting.
- * @returns {HTMLElement} The segmented control.
+ * @param {Appearance} appearance The web UI's theme and motion.
+ * @returns {HTMLElement} The field.
  */
 function themeControl(appearance) {
   return el(
@@ -47,16 +42,16 @@ function themeControl(appearance) {
   );
 }
 
-/** Return the top bar, and keep its theme control current.
+/** Return the top bar, and update its theme buttons when the theme
+ * changes.
  *
- * @param {Appearance} appearance The page's theme setting.
- * @param {Object} handlers Where the bar leads.
- * @param {Function} handlers.onSettings What opening Settings does.
- * @param {string} handlers.homePath The address of the runs list,
- *     which is home. Real, so the brand can be opened in a tab and
- *     read by the browser as somewhere to go.
- * @param {Function} handlers.onHome What going home does in the page.
- * @returns {HTMLElement} The bar.
+ * @param {Appearance} appearance The web UI's theme and motion.
+ * @param {Object} handlers The bar's handlers.
+ * @param {Function} handlers.onSettings Opens the settings.
+ * @param {string} handlers.homePath The address of the runs list, so
+ *     that the name is a link.
+ * @param {Function} handlers.onHome Opens the first screen.
+ * @returns {HTMLElement} The progress bar.
  */
 export function shell(appearance, { onSettings, homePath, onHome }) {
   const bar = el(
@@ -95,9 +90,7 @@ export function shell(appearance, { onSettings, homePath, onHome }) {
     )
   );
 
-  /* Redrawn on a change rather than each button toggling itself,
-   * because Auto changing with the system is a change nothing on this
-   * page clicked. */
+  /* Auto can change the theme without a click. */
   appearance.onChange(() => {
     bar.replaceChild(themeControl(appearance), bar.children[1]);
   });

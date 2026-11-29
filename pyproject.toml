@@ -19,70 +19,51 @@ classifiers = [
   "Private :: Do Not Upload",
   "Programming Language :: Python :: 3.14"
 ]
-description = "Tool to automate manual volunteer management in Galaxy Digital Amplify."
+description = "Automates Amplify volunteer shift management using events in the League Calendar."
 dynamic = ["dependencies", "version"]
 name = "star-pass"
 readme = "README.md"
 requires-python = ">= 3.14"
 
-# A 'star-pass' console script is deliberately not declared yet.  The
-# entry point would be 'app.__main__:main', but that module imports
-# 'star_pass.<module>' as a top level package, which only resolves when
-# the 'app' directory is on sys.path (as it is for a checkout and for
-# the container image, which sets PYTHONPATH=/app).  Installed, the
-# package is 'app.star_pass', so every import in the entry point would
-# fail.  'star_pass._defaults' also reads 'models/shift_info.yml' and
-# the 'data' directories from paths outside the package, which a wheel
-# in site-packages cannot reach.  Supporting an installable
-# distribution is its own phase of work; run star-pass from a checkout
-# or the container image until then.
+# There is no 'star-pass' console script, because the package cannot be
+# installed. Its modules use imports such as 'star_pass.<module>', which
+# need 'app' on the import path, but an installed package would be
+# 'app.star_pass'. It also reads files outside the package, such as
+# 'models/shift_info.yml'. Run star-pass from a checkout or the
+# container image.
 
 [project.urls]
 Repository = "https://github.com/rcrderby/star-pass.git"
 
 [tool.setuptools.packages.find]
-# Find the packages under the import root rather than listing them.
-# Automatic flat-layout discovery fails on this repository ("Multiple
-# top-level packages discovered in a flat-layout: ['app', 'data',
-# 'models']") because the data and model directories sit alongside the
-# import root, so discovery is pointed at 'app' and everything below
-# it.  Discovery rather than a written list because a list has to be
-# extended whenever a subpackage is added, and a build that misses one
-# still succeeds -- the package is simply absent from the wheel.
+# Find the packages in 'app', so that new packages are included.
+# Automatic discovery would also find the 'data' and 'models'
+# directories, and fail.
 include = ["app", "app.*"]
 
 [tool.setuptools.dynamic]
-# 'readme' is declared statically in [project] above, so it must not be
-# repeated here; only fields listed in [project] 'dynamic' belong in
-# this table.
+# 'readme' is set in [project], so do not add it here.
 version = {attr = "app.__version__"}
-# Read from the requirements files rather than listed again here.  A
-# second list is a second place for a version to be pinned and a
-# package to be forgotten, and the pip files are the ones the image
-# installs, so they are the ones that have to be right.  Both files
-# are named because setuptools reads requirement specifiers and not
-# '-r' lines; 'requirements.txt' is the entry point that reads both.
+# Read the same requirements files as the container image. Both files
+# are listed because setuptools cannot read the '-r' lines in
+# 'requirements.txt'.
 dependencies = {file = [
   "requirements/requirements_core.txt",
   "requirements/requirements_service.txt"
 ]}
 
 [tool.coverage.run]
-# Measure the application only.  Measuring the test files as well
-# would report their own coverage of themselves, which is total, and
-# inflate the figure the floor below is checked against.
+# Measure only the application. Including the tests would increase the
+# coverage.
 source = ["app"]
 
 [tool.coverage.report]
-# Enforce a floor rather than reporting a number nothing acts on.  Set
-# just below the coverage at the time of writing, so a genuine drop
-# fails the run while ordinary variation does not.
+# The minimum coverage. The tests fail if the coverage is lower.
 fail_under = 90
 show_missing = true
 
 [tool.pytest.ini_options]
-# Put the 'app' directory on sys.path so tests can `import star_pass...`
-# without the ./app/__main__.py script-directory trick.
+# Add 'app' to the import path, so that tests can import 'star_pass'.
 pythonpath = ["app"]
 testpaths = ["tests"]
 addopts = "--verbose"

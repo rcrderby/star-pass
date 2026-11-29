@@ -1,16 +1,10 @@
 #!/usr/bin/env python3
-""" A browser opened onto the front end, with the API stood in for.
+""" A browser and a test API for the frontend service.
 
-    Below both callers, because opening one is fiddly in the same way
-    twice: the connection to the API is replaced *after* the
-    application has started, since starting it is what opens the real
-    one, and the test client has to be entered by hand to get a
-    lifespan at all.
+    Replace the API connection after the application starts, because
+    startup creates the real one. Enter the test client to run startup.
 
-    What the stand-in answers is deliberately uninteresting.  These
-    tests are about what this service does to a request and an answer
-    -- the session it requires, the headers it sets, the line it
-    writes -- and never about what the API said.
+    The API always returns the same response.
 """
 
 # Imports - Python Standard Library
@@ -28,15 +22,15 @@ from star_pass_bff import _defaults, create_app
 def _answer(
         _request: httpx2.Request
 ) -> httpx2.Response:
-    """ Answer anything the proxy forwards.
+    """ Return a response from the API.
 
         Args:
             _request (httpx2.Request):
-                What was forwarded, which does not change the answer.
+                The request, which is not used.
 
         Returns:
             answer (httpx2.Response):
-                The same empty list of runs, every time.
+                Always return an empty list of runs.
     """
 
     return httpx2.Response(
@@ -46,12 +40,12 @@ def _answer(
 
 
 def opened() -> Tuple[TestClient, FastAPI]:
-    """ Return a browser onto the front end, and the service behind it.
+    """ Return a browser for the frontend service, and its test API.
 
         Returns:
             opened (Tuple[TestClient, FastAPI]):
-                A client with a lifespan running, and the application
-                it is talking to.
+                A client for the started application, and the
+                application.
     """
 
     api = create_app()

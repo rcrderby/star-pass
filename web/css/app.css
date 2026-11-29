@@ -1,6 +1,5 @@
-/* The shell every screen is drawn inside, and the screens this change
- * brings with it: the empty state, and what a page that could not
- * reach the API says instead.
+/* The page layout, the message for when there are no runs, and the
+ * message for when the runs cannot be read.
  */
 
 .nav {
@@ -9,8 +8,8 @@
   align-items: center;
   padding: 16px 28px;
 
-  /* The one place `--color-section` is allowed besides the run header:
-   * a 100deg sweep that has faded out entirely by 78%. */
+  /* Use `--color-section` only here and in the run header. The gradient
+   * fades out at 78%. */
   background: linear-gradient(
     100deg,
     var(--color-section) 0%,
@@ -32,9 +31,7 @@
   text-decoration: none;
 }
 
-/* The way home reads as the name of the application rather than as a
- * link, the way a run's row does, so it says what it is on hover
- * instead of wearing the link colour all the time. */
+/* The name does not use the link color, so change its color on hover. */
 .nav-brand:hover {
   color: inherit;
   text-decoration: underline;
@@ -55,7 +52,7 @@
   padding: 4px 28px 40px;
 }
 
-/* — the empty state — */
+/* — no runs — */
 
 .empty {
   display: flex;
@@ -108,11 +105,9 @@
   align-self: flex-start;
 }
 
-/* — what a page that could not start says —
+/* — the message for when the runs cannot be read —
  *
- * Its own state rather than an empty screen: a frontend that reached
- * nothing and drew the empty state would be telling somebody they have
- * no runs when what happened is that nobody could be asked. */
+ * Do not show the message for an empty list when the request failed. */
 
 .failure {
   display: flex;

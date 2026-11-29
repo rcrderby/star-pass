@@ -1,23 +1,14 @@
 #!/usr/bin/env python3
-""" Testing the credentials the service runs on, and nothing else.
+""" Endpoints that test the service's credentials.
 
-    The whole of what the API says about its own credentials: the
-    Amplify credential and the League Calendar key.  There is no
-    endpoint that replaces one: rotation is changing the secret and
-    restarting, because an endpoint able to overwrite the service's
-    own production credential is the highest-value target in the
-    system for the least benefit.
+    Tests the Amplify credential and the League Calendar key. Do not
+    add an endpoint that changes a credential.
 
-    What a caller gets is whether a request carrying it succeeded and
-    the last four characters, which is enough to tell two credentials
-    apart and no use to whoever reads it.
+    Returns each test's result and the credential's last four
+    characters. Do not return any other part of a credential.
 
-    **Rate-limited**, which is the point of the endpoint being small.
-    Something that reports a true fact about a secret is worth asking
-    rarely, and every attempt spends a request on somebody else's
-    service; a person clicking Test in Settings needs a handful in a
-    minute and nothing needs more.  The limit is per caller, counted
-    in this process, and refusing costs nothing upstream.
+    Each caller has a rate limit, because each test sends an upstream
+    request.
 """
 
 # Imports - Third-Party
@@ -44,15 +35,16 @@ router = APIRouter(tags=[_defaults.API_TAG_SERVICE])
 
 
 def per_window(seconds: float) -> str:
-    """ Name a rate limit's window, such as 'minute' or '30 seconds'.
+    """ Return the name of a rate limit period, such as 'minute' or '30
+        seconds'.
 
         Args:
             seconds (float):
-                The window's length.
+                The length of the period.
 
         Returns:
             window (str):
-                The window, worded to follow "per".
+                The text to use after "every" or "per".
     """
 
     whole = int(seconds)
@@ -66,16 +58,15 @@ def per_window(seconds: float) -> str:
     return f'{whole} seconds'
 
 
-# What a caller is told when they have asked too often.  The
-# Retry-After header says when to ask again.
+# The message for a caller who exceeds the rate limit. The
+# 'Retry-After' header has the time to wait.
 TOO_OFTEN = (
-    'Maximum test attempts exceeded '
-    f'({_defaults.CREDENTIAL_TEST_ATTEMPTS} per '
-    f'{per_window(_defaults.CREDENTIAL_TEST_WINDOW_SECONDS)}).'
+    f'You have used all {_defaults.CREDENTIAL_TEST_ATTEMPTS} tests allowed '
+    f'every {per_window(_defaults.CREDENTIAL_TEST_WINDOW_SECONDS)}. Try '
+    'again later.'
 )
 
-# The counts themselves, which live as long as the process does.  One
-# per credential, so testing one does not spend the other's allowance.
+# The rate limits. Each credential has its own limit.
 TESTS = RateLimit(
     allowed=_defaults.CREDENTIAL_TEST_ATTEMPTS,
     window_seconds=_defaults.CREDENTIAL_TEST_WINDOW_SECONDS
@@ -90,18 +81,18 @@ def claim_or_refuse(
         limit: RateLimit,
         principal: Principal
 ) -> None:
-    """ Count one test against a caller, or refuse it.
+    """ Count a caller's credential test, or refuse it.
 
         Args:
             limit (RateLimit):
-                The allowance the test is counted against.
+                The credential test's rate limit.
 
             principal (Principal):
-                The caller it is counted for.
+                The caller to count the test for.
 
         Raises:
             HTTPException:
-                429 when this caller has asked too often.
+                429 when the caller exceeds the rate limit.
     """
 
     wait = limit.claim(caller=principal.id)
@@ -109,101 +100,99 @@ def claim_or_refuse(
     if wait is not None:
         raise too_many(
             detail=TOO_OFTEN,
-            # Rounded up: a client told to wait for the whole seconds
-            # left would arrive while the window still holds the
-            # attempt that filled it.
+            # Round up, so that a retry is after the limit ends.
             retry_after=int(wait) + 1
         )
 
 
 @router.post(
     '/credentials/test',
-    summary='Test the Amplify credential this service is running on',
+    summary="Test the service's Amplify token",
     description=(
-        'Sends one read request to Amplify, and indicates whether or '
-        'not Amplify accepted the token. The token\'s last four '
-        'characters are visible in the response. To change the token, '
-        'edit its value in your `.env` file and restart '
-        '`star-pass`.\n\nA refused token is a result, not an '
-        'application error.\n\nThe API rate limits this test per '
-        'caller. A request over the limit receives a `429` with a '
-        '`Retry-After` header, and does not reach Amplify.\n\nStores '
-        'no data and takes no idempotency key.'
+        'Sends one read request to Amplify, and indicates whether or not '
+        "Amplify accepted the token. The token's last four characters are "
+        'visible in the response. To change the token, edit its value in '
+        'your `.env` file and restart `star-pass`.\n\n'
+        'A refused token is a result, not an application error.\n\n'
+        'The API rate limits this test for each caller. A request over '
+        'the limit receives a `429` response with a `Retry-After` header, '
+        'and is not sent to Amplify.\n\n'
+        'This request stores no data and does not use an idempotency key.'
     ),
     response_model=CredentialView
 )
 async def test_credential(
         principal: Principal = requires(SCOPE_CONFIG_READ)
 ) -> CredentialView:
-    """ Report whether Amplify accepts the configured credential.
+    """ Return whether Amplify accepts the configured token.
 
         Args:
             principal (Principal):
-                The authenticated caller, which the dependency
-                supplies after checking the scope.  Also what the
-                limit is counted against.
+                The authenticated caller. The rate limit applies to
+                each caller.
 
         Raises:
             HTTPException:
-                429 when this caller has asked too often.
+                429 when the caller exceeds the rate limit.
 
         Returns:
             checked (CredentialView):
-                Whether it works, and its last four characters.
+                Whether the token works, and its last four characters.
     """
 
     claim_or_refuse(limit=TESTS, principal=principal)
 
     return to_credential_view(
-        # On a worker thread, because it waits on Amplify, and the
-        # event loop is what every other request is being served on.
+        # Use a worker thread, because the request to Amplify blocks the
+        # event loop.
         checked=await run_in_threadpool(check_credential)
     )
 
 
 @router.post(
     '/credentials/calendar/test',
-    summary='Test the League Calendar key this service is running on',
+    summary="Test the service's League Calendar key",
     description=(
         'Reads one event from each configured calendar, and indicates '
-        'whether or not each read was successful. The key\'s last four '
-        'characters are visible in the response. To change the key, '
-        'edit its value in your `.env` file and restart '
-        '`star-pass`.\n\nEach calendar produces its own result because '
-        'Google\'s API may successfully authenticate a key and '
-        'determine the key is not authorized for a calendar. A refused '
-        'key is a result, not an error.\n\nThe API rate limits this '
-        'test per caller, separately from the Amplify test. A request '
-        'over the limit receives a `429` with a `Retry-After` header, '
-        'and does not reach Google.\n\nStores no data and takes no '
-        'idempotency key.'
+        "whether or not each read was successful. The key's last four "
+        'characters are visible in the response. To change the key, edit '
+        'its value in your `.env` file and restart `star-pass`.\n\n'
+        "Each calendar produces its own result because Google's API may "
+        'successfully authenticate a key and determine the key is not '
+        'authorized for a calendar. A refused key is a result, not an '
+        'application error.\n\n'
+        'The API rate limits this test for each caller, separately from '
+        'the Amplify test. A request over the limit receives a `429` '
+        'response with a `Retry-After` header, and is not sent to '
+        'Google.\n\n'
+        'This request stores no data and does not use an idempotency key.'
     ),
     response_model=CalendarCredentialView
 )
 async def test_calendar_credential(
         principal: Principal = requires(SCOPE_CONFIG_READ)
 ) -> CalendarCredentialView:
-    """ Report whether each calendar accepts the configured key.
+    """ Return whether each calendar accepts the configured key.
 
         Args:
             principal (Principal):
-                The authenticated caller, which the dependency
-                supplies after checking the scope.  Also what the
-                limit is counted against.
+                The authenticated caller. The rate limit applies to
+                each caller.
 
         Raises:
             HTTPException:
-                429 when this caller has asked too often.
+                429 when the caller exceeds the rate limit.
 
         Returns:
             checked (CalendarCredentialView):
-                Whether each calendar accepts it, and its last four
+                Each calendar's result, and the key's last four
                 characters.
     """
 
     claim_or_refuse(limit=CALENDAR_TESTS, principal=principal)
 
     return to_calendar_credential_view(
-        # On a worker thread, because it waits on Google.
+        # Use a worker thread, because the request to Google blocks the
+        # event loop.
         checked=await run_in_threadpool(check_calendar_credential)
     )

@@ -1,23 +1,21 @@
 #!/usr/bin/env python3
 """ Draw the architecture diagrams and write them to 'docs/architecture'.
 
-    Run after changing the shape of the deployment - a service, a
-    network, where a credential lives, or what a step of a run
-    touches - and commit what it writes:
+    Run this after changing the deployment or a run's steps, and commit
+    the files that it writes. Deployment changes include its services,
+    its networks, and where its credentials are stored:
 
         python scripts/generate_architecture.py
 
-    The pictures are generated so the thing a person edits is the
-    thing a person can read: the boxes, networks and arrows below are
-    names and coordinates, and the SVG is an artifact of them.
+    To change a diagram, edit its boxes, frames, and arrows below, and
+    not its SVG file.
 
-    Positions are stated rather than computed, and the generator
-    refuses what it cannot draw honestly: a label wider than its box,
-    or an arrow naming a box or a side that is not there.
+    Each position is set by hand. The script stops if a label is too
+    wide for its box, or if an arrow uses a box or a side that does not
+    exist.
 
-    '_drawing.py' beside this holds how a diagram is drawn, and
-    'tests/test_architecture.py' fails while a committed file disagrees
-    with what this writes.
+    '_drawing.py' draws the diagrams. 'tests/test_architecture.py'
+    fails if a committed file is out of date.
 """
 
 # Imports - Python Standard Library
@@ -28,25 +26,24 @@ from typing import Tuple
 # Imports - Local
 from _drawing import Box, Diagram, Edge, Frame, Note, render
 
-# Where the artifacts go, and what regenerates them.  Named here
-# because the drift test quotes the command in its failure message.
+# The output directory and the command to update the files. A test
+# shows this command if a file is out of date.
 OUTPUT_DIRECTORY = Path(__file__).parent.parent / 'docs' / 'architecture'
 REGENERATE_COMMAND = 'python scripts/generate_architecture.py'
 
-# The deployment.  Read left to right: a browser reaches one published
-# port, and every hop after it is inside the host.  The two frames are
-# the two networks in 'compose.yaml', and the frontend is deliberately
-# the only box inside both of them.
+# The deployment, from left to right. Only Caddy publishes a port. The
+# two frames are the networks in 'compose.yaml'. Only the frontend
+# service is on both networks.
 TOPOLOGY = Diagram(
     name='topology',
-    title='star-pass deployment: two networks, one published port',
+    title='star-pass deployment: two networks, two published ports',
     description=(
-        'A browser reaches Caddy, the only service publishing a port. '
-        'Caddy proxies to the frontend on the edge network. The '
-        'frontend proxies to the API on the backend network. Caddy is '
-        'not on the backend network. Only the API has the Amplify '
-        'token and the database, and only the API reaches Amplify '
-        'and the League Calendar.'
+        'A browser reaches Caddy, the only service that publishes a port. '
+        'Caddy sends requests to the frontend on the edge network. The '
+        'frontend sends requests to the API on the backend network. Caddy '
+        'is not on the backend network. Only the API has the Amplify '
+        'token and the database, and only the API reaches Amplify and the '
+        'League Calendar.'
     ),
     size=(1060, 470),
     frames=(
@@ -66,7 +63,7 @@ TOPOLOGY = Diagram(
             at=(204, 156, 160, 98),
             lines=(
                 'Caddy',
-                'only published port',
+                'only published ports',
                 '80 and 443',
                 'TLS ends here'
             )
@@ -90,7 +87,7 @@ TOPOLOGY = Diagram(
                 'API',
                 'has AMPLIFY_TOKEN',
                 'reads ./.env read-only',
-                'owns the database'
+                'has the database'
             )
         ),
         Box(
@@ -141,26 +138,26 @@ TOPOLOGY = Diagram(
             at=(24, 444),
             text=(
                 'Neither application service publishes a port. The API '
-                'documentation at /docs and /redoc may not be reached '
-                'from the host.'
+                'documentation at /docs and /redoc cannot be reached from '
+                'the host.'
             )
         )
     )
 )
 
-# What a run does.  The middle column is the order the four steps
-# happen in; the columns beside it are what each step reaches for.
-# Below the rule is the scheduled post, which shares none of it.
+# The steps in a run. The middle column shows the four steps in order,
+# and the other columns show what each step uses. The scheduled Slack
+# message is below the line, and is separate.
 RUN_PATHS = Diagram(
     name='run-paths',
-    title='A run, and what each step touches',
+    title='What each step of a run reads and writes',
     description=(
-        'A run collects a date range, is reviewed, is previewed and is '
-        'sent. Every step reads the database. Collecting reads the '
-        'League Calendar and the Amplify listings. The preview reads '
-        'Amplify, and the send reads and writes it. Collecting and '
-        'sending run as jobs, watched over the job stream. The '
-        'scheduled Slack post runs elsewhere and touches none of it.'
+        'A run is collected, reviewed, previewed, and sent. Every step '
+        'reads the database. Collecting reads the League Calendar and the '
+        'Amplify opportunities. Previewing reads Amplify, and sending '
+        'reads and writes it. Collecting and sending run as jobs, and the '
+        'job stream shows their progress. The scheduled Slack summary is '
+        'separate from runs.'
     ),
     size=(1060, 870),
     frames=(),
@@ -171,7 +168,7 @@ RUN_PATHS = Diagram(
             at=(300, 64, 360, 56),
             lines=(
                 'The web UI in the browser',
-                'every call below goes through Caddy and the frontend'
+                'every request below uses Caddy and the frontend'
             )
         ),
         Box(
@@ -185,9 +182,9 @@ RUN_PATHS = Diagram(
                 'log, and the shifts',
                 'a send recorded',
                 '',
-                'read by every step',
-                'below, written by',
-                'all but the preview'
+                'read by every step,',
+                'and written by all',
+                'except the preview'
             )
         ),
         Box(
@@ -198,7 +195,7 @@ RUN_PATHS = Diagram(
                 '1. Collect',
                 'POST /v1/runs',
                 'runs as a job on a thread',
-                'watched over the job stream below'
+                'see the job stream below'
             )
         ),
         Box(
@@ -209,7 +206,7 @@ RUN_PATHS = Diagram(
                 '2. Review',
                 'GET /v1/runs/{id}',
                 'POST and PATCH /v1/runs/{id}/events',
-                'every edit writes a log entry'
+                'every edit adds a change log entry'
             )
         ),
         Box(
@@ -219,8 +216,8 @@ RUN_PATHS = Diagram(
             lines=(
                 '3. Preview',
                 'GET /v1/runs/{id}/preview',
-                'reads Amplify before it answers',
-                'read only'
+                'reads Amplify before it responds',
+                'read-only'
             )
         ),
         Box(
@@ -231,7 +228,7 @@ RUN_PATHS = Diagram(
                 '4. Send',
                 'POST /v1/runs/{id}/send',
                 'runs as a job on a thread',
-                'resumable where it was interrupted'
+                'may be resumed if interrupted'
             )
         ),
         Box(
@@ -241,7 +238,7 @@ RUN_PATHS = Diagram(
             lines=(
                 'The job stream',
                 'GET /v1/jobs/{id}/events',
-                'server-sent, and passed on unbuffered'
+                'server-sent events, not buffered'
             )
         ),
         Box(
@@ -260,14 +257,14 @@ RUN_PATHS = Diagram(
             at=(710, 262, 320, 312),
             lines=(
                 'Amplify',
-                'the listings, read at collection',
-                'the shifts it already has,',
-                'read again at preview and',
-                'once more per opportunity',
-                'as a send writes to it',
+                'opportunities, read at collection',
+                'shifts already in Amplify,',
+                'read at the preview and again',
+                'before a send writes to',
+                'each opportunity',
                 '',
-                'the only service outside',
-                'this host a run writes to'
+                'the only outside service',
+                'that a run writes to'
             )
         ),
         Box(
@@ -285,7 +282,7 @@ RUN_PATHS = Diagram(
             kind='service',
             at=(330, 752, 230, 76),
             lines=(
-                'The slim image',
+                'The Slack image',
                 'star-pass -s',
                 'no database, no web UI'
             )
@@ -294,7 +291,7 @@ RUN_PATHS = Diagram(
             name='upstream',
             kind='external',
             at=(600, 752, 190, 76),
-            lines=('Amplify', 'read only')
+            lines=('Amplify', 'read-only')
         ),
         Box(
             name='slack',
@@ -355,8 +352,7 @@ RUN_PATHS = Diagram(
     notes=(
         Note(
             at=(24, 722),
-            text='The scheduled Slack post, separate from everything '
-                 'above',
+            text='The scheduled Slack summary is separate from runs',
             style='section'
         ),
         Note(
@@ -364,7 +360,7 @@ RUN_PATHS = Diagram(
             text=(
                 'It runs on a temporary GitHub machine, from an image '
                 'with only what the summary needs: no API service, '
-                'frontend, database or web UI.'
+                'frontend, database, or web UI.'
             )
         )
     ),
@@ -377,15 +373,16 @@ DIAGRAMS = (TOPOLOGY, RUN_PATHS)
 def write(
         directory: Path = OUTPUT_DIRECTORY
 ) -> Tuple[Path, ...]:
-    """ Draw every diagram and write it where it belongs.
+    """ Draw each diagram, and write it to its file.
 
         Args:
             directory (Path):
-                Where the files go.  Created when it is absent.
+                The directory for the files. It is created if it does
+                not exist.
 
         Returns:
             written (Tuple[Path, ...]):
-                What was written, in the order it was drawn.
+                The files, in the order they were written.
     """
 
     directory.mkdir(parents=True, exist_ok=True)
@@ -400,14 +397,14 @@ def write(
 
 
 def main() -> int:
-    """ Write every diagram and report where each one went.
+    """ Write each diagram, and print its path.
 
         Args:
             None.
 
         Returns:
             status (int):
-                Zero, for a process that succeeded.
+                0, when the script succeeds.
     """
 
     for path in write():

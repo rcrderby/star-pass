@@ -1,14 +1,10 @@
 #!/usr/bin/env python3
-""" The two modes read a run the same way.
+""" Tests that both modes return the same data.
 
-    The command line works with no server running, which only holds
-    while both modes answer the same question the same way.  So every
-    read is asked of both and the two answers are compared -- not
-    described and checked separately, which would compare two
-    descriptions rather than two answers.
+    These tests run each read in both modes and compare the results.
 
-    The harness that asks both is in 'conftest.py', because the writes
-    are compared the same way in 'test_local_writes.py'.
+    The fixtures are in 'conftest.py'. 'test_writes.py' compares the
+    writes.
 """
 
 # pylint: disable=missing-function-docstring,missing-class-docstring
@@ -49,7 +45,7 @@ class TestTheTwoModesAgree:
         local, remote = both('get_run', run_id=populated)
 
         assert local == remote
-        # Guard against both answering an empty document identically.
+        # The response is not empty.
         assert len(local['events']) == 4
         assert local['opportunities']
 
@@ -74,7 +70,7 @@ class TestTheTwoModesAgree:
         local, remote = both('list_uncollected', run_id=populated)
 
         assert local == remote
-        # Guard against both answering an empty document identically.
+        # The response is not empty.
         assert [group['reason'] for group in local] == [
             'search',
             'excluded',
@@ -90,9 +86,8 @@ class TestTheTwoModesAgree:
         not_collected: Callable[[str], list],
         populated: str
     ) -> None:
-        # Whether an event may be pulled in is answered from the
-        # revision as well as the stored row, so a mode that read one
-        # of the two would offer an event the run already holds.
+        # Both modes must check the revision's events and the stored
+        # row.
         left_out = not_collected(populated)
         searched = next(
             row for row in left_out if row.reason == 'search'
@@ -129,7 +124,7 @@ class TestTheTwoModesAgree:
         local, remote = both('list_sent', run_id=populated)
 
         assert local == remote
-        # Guard against both answering an empty document identically.
+        # The response is not empty.
         assert [len(group['shifts']) for group in local] == [1, 1]
 
     def test_a_sent_run_offers_nothing_to_pull_in_in_both(
@@ -154,9 +149,8 @@ class TestTheTwoModesAgree:
         make_amplify_shift: Callable[..., dict],
         populated: str
     ) -> None:
-        # Amplify holds one of the shifts, so the two modes are
-        # compared on the live read as well: a mode that skipped asking
-        # would promise a row the other one knows will not arrive.
+        # Amplify has one of the shifts, so both modes must read from
+        # Amplify.
         amplify_holds({'905196': [make_amplify_shift()]})
 
         local, remote = both('get_preview', run_id=populated)
@@ -192,12 +186,11 @@ class TestTheTwoModesAgree:
     ) -> None:
         local, remote = both('get_config')
 
-        # Only the service limits credential tests, so only it
-        # publishes a limit.
+        # Only the service has a limit.
         assert local.pop('credentialTestLimit') is None
         assert remote.pop('credentialTestLimit') is not None
         assert local == remote
-        # Guard against both answering an empty document identically.
+        # The response is not empty.
         assert local['timezone']
         assert local['calendars']
 
@@ -206,15 +199,14 @@ class TestTheTwoModesAgree:
         answer_requests: Callable[..., Any],
         both: Callable[..., Tuple[Any, Any]]
     ) -> None:
-        # Two answers, so two attempts against the service's limit;
-        # the allowance is larger than that, and local mode is not
-        # limited at all.
+        # Each mode tests the credential once, which is below the
+        # service's limit.
         answer_requests(lambda _request: {'data': []})
 
         local, remote = both('test_credential')
 
         assert local == remote
-        # Guard against both answering an empty document identically.
+        # The response is not empty.
         assert local['working'] is True
         assert local['lastFour']
 
@@ -247,7 +239,7 @@ class TestTheTwoModesAgree:
         local, remote = both('list_unmatched_titles')
 
         assert local == remote
-        # Guard against both answering an empty document identically.
+        # The response is not empty.
         assert local[0]['timesSeen'] == 1
 
     def test_an_empty_database_reads_the_same(
@@ -321,9 +313,8 @@ class TestWhatLocalModeCannotDo:
     def test_every_operation_is_handled_or_declared_unavailable(
         self
     ) -> None:
-        # The point of generating the surface: an endpoint added to
-        # the contract without a local answer fails here rather than
-        # being discovered when somebody runs the command.
+        # Every API operation must have a local handler or be listed as
+        # unavailable.
         published = {
             (verb.upper(), path)
             for path, verbs in specification()['paths'].items()
@@ -357,9 +348,8 @@ class TestWhatLocalModeCannotDo:
         self,
         local_client: LocalClient
     ) -> None:
-        # Not a gap to be filled in later: the command line covers
-        # what the web interface cannot, and parity with it is not a
-        # goal.  The reason says where to go rather than "not yet".
+        # The command line does not need every web UI operation. The
+        # message must explain where to do this.
         with pytest.raises(LocalOperationUnavailable) as error:
             local_client.edit_events(
                 run_id='r-1',
@@ -367,42 +357,41 @@ class TestWhatLocalModeCannotDo:
                 body={'operations': []}
             )
 
-        assert 'web interface' in str(error.value)
+        assert 'web UI' in str(error.value)
 
     def test_pulling_an_event_in_says_where_it_is_done(
         self,
         local_client: LocalClient
     ) -> None:
-        # Reading the list is troubleshooting and has a command;
-        # pulling one off it is reviewing, and its home is the screen
-        # showing the list.
+        # The command line can list these events, but only the web UI
+        # can add them.
         with pytest.raises(LocalOperationUnavailable) as error:
             local_client.add_event(
                 run_id='r-1',
                 body={'uncollectedId': 'gcal-1'}
             )
 
-        assert 'web interface' in str(error.value)
+        assert 'web UI' in str(error.value)
 
     def test_sealing_says_where_a_revision_is_sealed(
         self,
         local_client: LocalClient
     ) -> None:
-        # Reading a run's revisions has a command; saving one is done
-        # in the web interface.
+        # The command line can list revisions, but only the web UI can
+        # save them.
         with pytest.raises(LocalOperationUnavailable) as error:
             local_client.seal_revision(
                 run_id='r-1',
                 idempotency_key='an-attempt'
             )
 
-        assert 'web interface' in str(error.value)
+        assert 'web UI' in str(error.value)
 
     def test_reverting_says_who_decides_to_revert(
         self,
         local_client: LocalClient
     ) -> None:
-        # Reverting is done in the web interface.
+        # You may only revert to a revision in the web UI.
         with pytest.raises(LocalOperationUnavailable) as error:
             local_client.revert_revision(
                 run_id='r-1',
@@ -410,29 +399,27 @@ class TestWhatLocalModeCannotDo:
                 idempotency_key='an-attempt'
             )
 
-        assert 'web interface' in str(error.value)
+        assert 'web UI' in str(error.value)
 
     def test_recording_a_title_says_where_it_is_done(
         self,
         local_client: LocalClient
     ) -> None:
-        # Reading the unmatched titles has a command; noting one is
-        # done in the web interface.
+        # The command line can list unmatched titles, but only the web
+        # UI can record them.
         with pytest.raises(LocalOperationUnavailable) as error:
             local_client.record_unmatched_title(
                 body={'calendar': 'events', 'title': 'Something'}
             )
 
-        assert 'web interface' in str(error.value)
+        assert 'web UI' in str(error.value)
 
     def test_the_two_clients_offer_the_same_operations(
         self,
         local_client: LocalClient,
         remote_client: Client
     ) -> None:
-        # Both inherit the generated surface, so this holds by
-        # construction -- and the test is what says so out loud if
-        # either ever stops inheriting it.
+        # Both clients inherit the generated operations.
         published = {
             operation['operationId']
             for verbs in specification()['paths'].values()

@@ -1,23 +1,14 @@
 #!/usr/bin/env python3
-""" Changing the events in a run's current revision.
+""" Edit the events in a run's current revision.
 
-    A module of its own rather than another endpoint beside the run
-    reads: the idempotency key, the shapes an operation arrives in,
-    and the refusals are its own.  An edit is answered in the request
-    that asked for it, because it touches only this service's own
-    database, so there is no job to watch.  The key is worth having
-    because an edit is not idempotent -- a nudge applied twice moves a
-    shift twice -- so a retry after a lost answer is recognised rather
-    than carried out again.
+    An edit finishes during its request and does not start a job. Edits
+    require an idempotency key, because a repeated edit can change an
+    event again.
 
-    What the edit does, and the order it does it in, is in
-    'star_pass_contract._deciding', shared with the command line
-    client: the run read before the key is claimed, the key claimed
-    before the write, the answer recorded after it.
+    'star_pass_contract._deciding' performs the edit.
 
-    Pulling an event in needs no key: an event the revision already
-    holds is refused, so a second arrival of one request is answered
-    by the refusal.
+    Adding an event does not require a key, because an event that is
+    already in the revision is refused.
 """
 
 # Imports - Python Standard Library
@@ -47,8 +38,7 @@ from ._storage import in_the_database
 
 router = APIRouter(tags=[_defaults.API_TAG_RUNS])
 
-# How this half says no.  A status code belongs to the transport, so
-# the shared sequence is given these rather than choosing them.
+# The exceptions for refused writes.
 REFUSALS = WriteRefusals(
     missing=missing_run,
     conflict=conflict,
@@ -59,69 +49,69 @@ REFUSALS = WriteRefusals(
 @router.patch(
     '/runs/{run_id}/events',
     status_code=status.HTTP_200_OK,
-    summary='Edit the events in this run\'s current revision',
+    summary="Edit events in a run's current revision",
     description=(
-        'One user action, as a list of operations: set the category, '
-        'set a shift start or end, set a role\'s volunteer count, '
-        'nudge, reset volunteer counts, remove events, or undo an '
-        'event\'s changes.\n\nAn action over several rows is one '
-        'request, one change log entry, and one revision change. The '
-        'operations apply in order, and each sees the result of the '
-        'previous operation.\n\n**The service applies the entire '
-        'request or none of it.** If an operation would leave an event '
-        'unable to become a correct shift, the service refuses the '
-        'request and writes no changes.\n\n`set_start` and `set_end` '
-        'set the **shift** times sent to Amplify. `undo` restores an '
-        'event\'s collected opportunity, shift times, and volunteer '
-        'count.\n\n**Refused for a run that sent shifts to Amplify**, '
-        'partly or fully. Start a new run to collect events instead.'
-        '\n\nRequires an `Idempotency-Key` header. A retry with '
-        'the same key receives the first answer. A key sent with '
-        'different operations is refused.'
+        'Applies one user action as a list of operations. An operation '
+        'may set a category, a shift start or end time, or volunteer '
+        'slots. It may also move shift times, reset volunteer slots, '
+        "remove an opportunity, remove events, or undo an event's "
+        'changes.\n\n'
+        'An action on more than one event is one request. Each operation '
+        'is one change log entry. The operations apply in order, and each '
+        'operation uses the result of the one before it.\n\n'
+        '**The service applies all of the operations or none of them.** '
+        'If an operation would leave an event unable to become a correct '
+        'shift, the service refuses the request and writes no changes.\n\n'
+        '`set_start` and `set_end` set the **shift** times sent to '
+        "Amplify. `undo` restores an event's collected opportunity, shift "
+        'times, and volunteer slots.\n\n'
+        '**You may not edit a run that sent shifts to Amplify**, partly '
+        'or fully. Start a new run instead.\n\n'
+        'Requires an `Idempotency-Key` header. A retry with the same key '
+        'and operations receives the original response. A request with '
+        'the same key and different operations is refused.'
     ),
     response_model=EditView
 )
 async def edit_events(
         asked: EditRequest,
         run_id: str = Path(
-            description='Identifier the run was created with.'
+            description="The run's ID."
         ),
         idempotency_key: str = Header(
             alias=IDEMPOTENCY_KEY_HEADER,
             min_length=1,
             description=(
-                'A value of the caller\'s choosing, unique to this '
-                'action. Repeat it when retrying a request whose '
-                'answer was lost; choose a new one for a new action.'
+                'A unique value for this action. To retry the action, use '
+                'the same value. For a new action, use a new value.'
             )
         ),
         principal: Principal = requires(SCOPE_RUNS_WRITE)
 ) -> EditView:
-    """ Apply one action's operations to a run's current revision.
+    """ Edit a run's current revision.
 
         Args:
             asked (EditRequest):
-                What the reviewer did.
+                The edit request.
 
             run_id (str):
-                Identifier of the run to edit.
+                The run's ID.
 
             idempotency_key (str):
-                What this action is claimed under.
+                The idempotency key.
 
             principal (Principal):
-                The authenticated caller, which the dependency supplies
-                after checking the scope.
+                The authenticated caller.
 
         Raises:
             HTTPException:
-                404 when there is no such run, 409 when an operation
-                cannot be applied or the run has sent, 422 when the
-                key carries a different request.
+                404 when there is no such run, 409 when an operation is
+                refused or the run sent shifts, and 422 when the key was
+                used for a different request.
 
         Returns:
             edited (EditView):
-                The revision as it now is, and what was logged.
+                The revision and its new change log entries.
     """
 
     return EditView.model_validate(
@@ -144,40 +134,38 @@ def _pulled_in(
         uncollected_id: str,
         principal_id: str
 ) -> EditView:
-    """ Pull an event in and return the revision it joined.
+    """ Add an uncollected event, and return the current revision.
 
-        The whole revision rather than the event that arrived, for the
-        reason an edit answers with the whole revision: the figures
-        beside a row are answers about the revision as a whole, and
-        one more event changes them for rows nobody named.
+        Returns every event in the revision, because a new event can
+        change values for other events.
 
         Args:
             connection (sqlite3.Connection):
-                Connection to write on.
+                The database connection to write to.
 
             run_id (str):
-                Run whose current revision to add to.
+                The ID of the run to add the event to.
 
             uncollected_id (str):
-                The event to pull in.
+                The ID of the event to add.
 
             principal_id (str):
-                Who pulled it in.
+                Who added the event.
 
         Raises:
             HTTPException:
-                404 when there is no such run, 409 when the run has
+                404 when the run does not exist, 409 when the run has
                 sent shifts to Amplify.
 
             ValidationError:
-                If the event may not be pulled into this run.
+                If the event may not be added to this run.
 
             UpstreamError:
-                If an opportunity it names cannot be read.
+                If an opportunity cannot be read.
 
         Returns:
             added (EditView):
-                The revision as it now is, and what was logged.
+                The revision and its new change log entries.
     """
 
     # Refuse a sent run before reading the event or Amplify.
@@ -205,9 +193,7 @@ def _pulled_in(
     runs = RunRepository(connection=connection)
     run = runs.get(run_id=run_id)
 
-    # The event was pulled into this run on this connection a moment
-    # ago, so the run is there; read for the calendar, which is what
-    # the data model is looked up under to say what has been edited.
+    # Read the run for its calendar.
     if run is None:
         raise missing_run(run_id=run_id)
 
@@ -224,58 +210,56 @@ def _pulled_in(
 @router.post(
     '/runs/{run_id}/events',
     status_code=status.HTTP_201_CREATED,
-    summary='Pull an event the search missed into this run',
+    summary='Add an uncollected event to a run',
     description=(
-        'Adds an uncollected event to the run\'s current revision, by '
-        'its identifier in the run\'s uncollected list.\n\n**Only an '
-        'event with the `search` reason may be added**: an event no '
-        'search term returned. Events excluded by title, all-day '
-        'events, and untitled events are refused. An event already in '
-        'the revision is also refused, so a repeated request does not '
-        'add a duplicate row. A run that sent shifts to Amplify, '
-        'partly or fully, is refused.\n\nThe added event is matched and timed '
-        'the same way a collected event is, and is marked as manually '
-        'added. Reverting to revision 1 removes the event and returns '
-        'it to the uncollected list.\n\nIf the event has an Amplify '
-        'opportunity the run has not read, the service reads its title '
-        'from Amplify.\n\nAnswers with the current revision.'
+        "Adds an uncollected event to the run's current revision, by its "
+        "ID in the run's uncollected list.\n\n"
+        '**You may only add an event with the `search` reason**, which '
+        'means it did not match a search term. You may not add events '
+        'excluded by title, all-day events, or untitled events. You also '
+        'may not add an event that is already in the revision, or add an '
+        'event to a run that sent shifts to Amplify, partly or fully.\n\n'
+        'The event gets its category and shift times in the same way as a '
+        'collected event, and is marked as manually added. Reverting to '
+        'revision 1 removes the event, and you may then add it again.\n\n'
+        "If the run does not have the title of the event's Amplify "
+        'opportunity, the service reads it from Amplify.\n\n'
+        'Returns the current revision.'
     ),
     response_model=EditView
 )
 async def add_event(
         asked: AddEventRequest,
         run_id: str = Path(
-            description='Identifier the run was created with.'
+            description="The run's ID."
         ),
         principal: Principal = requires(SCOPE_RUNS_WRITE)
 ) -> EditView:
-    """ Pull one of a run's uncollected events into its revision.
+    """ Add an uncollected event to a run's current revision.
 
         Args:
             asked (AddEventRequest):
-                Which event to pull in.
+                The ID of the event to add.
 
             run_id (str):
-                Identifier of the run to add to.
+                The run's ID.
 
             principal (Principal):
-                The authenticated caller, which the dependency supplies
-                after checking the scope.
+                The authenticated caller.
 
         Raises:
             HTTPException:
-                404 when there is no such run.
+                404 when the run does not exist.
 
             ValidationError:
-                If the event may not be pulled into this run, which is
-                answered as a 422 carrying the reason.
+                If the event cannot be added. The response is a 422.
 
             UpstreamError:
-                If an opportunity it names cannot be read.
+                If an opportunity cannot be read.
 
         Returns:
             added (EditView):
-                The revision as it now is, and what was logged.
+                The revision and its new change log entries.
     """
 
     return await in_the_database(

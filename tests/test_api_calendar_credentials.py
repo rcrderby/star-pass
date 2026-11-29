@@ -1,10 +1,8 @@
 #!/usr/bin/env python3
-""" Asking the service whether its League Calendar key still works.
+""" Tests for the API's League Calendar key test.
 
-    What the check itself does is pinned in
-    'test_calendar_credentials.py'.  These tests ask what the endpoint
-    adds: each calendar's answer in the body, the scope it needs, and
-    an allowance of its own, apart from the Amplify test's.
+    'test_calendar_credentials.py' tests the check. These tests check
+    the response, its scope, and its separate rate limit.
 """
 
 # pylint: disable=missing-function-docstring,missing-class-docstring
@@ -27,7 +25,7 @@ AMPLIFY_PATH = f'{_defaults.API_VERSION_PREFIX}/credentials/test'
 
 @pytest.fixture(name='fresh_allowances', autouse=True)
 def fixture_fresh_allowances(monkeypatch: pytest.MonkeyPatch) -> None:
-    """ Start both tests' counts from nothing for every test here. """
+    """ Reset both rate limits before each test. """
     for name in ('TESTS', 'CALENDAR_TESTS'):
         monkeypatch.setattr(
             _credentials,
@@ -43,7 +41,7 @@ def fixture_fresh_allowances(monkeypatch: pytest.MonkeyPatch) -> None:
 def fixture_read_accepted(
     answer_requests: Any
 ) -> List[Dict[str, Any]]:
-    """ Have every upstream read succeed, and return what was asked. """
+    """ Accept every request, and return the requests. """
     return answer_requests(lambda _request: {'items': [], 'data': []})
 
 

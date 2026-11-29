@@ -1,13 +1,11 @@
 #!/usr/bin/env python3
-""" Sign-up summary window and date formatting.
+""" Choose and format the dates in a sign-up summary.
 
-    The window bounds which shifts a summary covers: where it starts,
-    where it ends, and which of a need's shifts fall inside it.  The
-    formatting turns Amplify's naive local datetimes into the labels
-    the Slack message shows.
+    Selects the shifts in a summary's dates, and formats dates and times
+    for Slack.
 
-    Amplify reports datetimes as naive local values, so every datetime
-    here is naive and directly comparable.
+    Amplify's dates and times have no time zone, so these functions use
+    datetimes with no time zone.
 """
 
 # Imports - Python Standard Library
@@ -30,15 +28,15 @@ logger = get_logger(__name__)
 def _shift_start_dt(
         shift: Dict[str, Any]
 ) -> Optional[datetime]:
-    """ Return a shift's start as a datetime, or None when unparseable.
+    """ Return when a shift starts, or None if its time is not valid.
 
         Args:
             shift (Dict[str, Any]):
-                Shift object with a 'start' datetime string.
+                A shift with a 'start' date and time.
 
         Returns:
             start (datetime | None):
-                The parsed start datetime, or None.
+                When the shift starts, or None.
     """
 
     return parse_amplify_datetime((shift or {}).get('start'))
@@ -47,18 +45,18 @@ def _shift_start_dt(
 def _response_created_dt(
         response: Dict[str, Any]
 ) -> Optional[datetime]:
-    """ Return a response's creation datetime, or None.
+    """ Return when a response was created, or None.
 
-        The live API returns 'created_at'; the documented schema names
-        this field 'response_date_added'.  Either is accepted.
+        The API returns 'created_at', but its documentation uses
+        'response_date_added'. Accept both.
 
         Args:
             response (Dict[str, Any]):
-                An Amplify response object.
+                A response from Amplify.
 
         Returns:
             created (datetime | None):
-                The parsed creation datetime, or None.
+                When the response was created, or None.
     """
 
     raw = response.get('created_at') or response.get('response_date_added')
@@ -67,35 +65,31 @@ def _response_created_dt(
 
 
 def local_now() -> datetime:
-    """ Return the current local wall-clock time, without a time zone.
+    """ Return the current local time, without a time zone.
 
-        The host clock cannot be trusted to be local: a container or a
-        CI runner usually runs in UTC, where a Portland evening is
-        already the next calendar day.  Reading 'now' in UTC would move
-        a same-day summary onto the wrong day entirely, not just
-        mislabel it.
+        Uses the league's time zone, because servers often use UTC,
+        where the date can be different.
 
-        Amplify reports shift times as naive local datetimes, so the
-        result is made naive too and stays directly comparable.
+        Returns a datetime with no time zone, to compare with Amplify's.
 
         Raises:
             ValueError:
-                If 'LOCAL_TIMEZONE' does not name a known time zone.
+                If 'LOCAL_TIMEZONE' is not a known time zone.
 
         Returns:
             now (datetime):
-                The current time in 'LOCAL_TIMEZONE', without tzinfo.
+                The current time in 'LOCAL_TIMEZONE', without its time
+                zone.
     """
 
-    # 'ZoneInfoNotFoundError' subclasses KeyError, which reads as a
-    # missing dictionary key rather than a configuration error.
+    # 'ZoneInfoNotFoundError' is a subclass of 'KeyError', so raise a
+    # clearer error.
     try:
         timezone = ZoneInfo(LOCAL_TIMEZONE)
     except (ZoneInfoNotFoundError, ValueError) as error:
         message = (
-            f'LOCAL_TIMEZONE is not a known time zone: '
-            f'{LOCAL_TIMEZONE!r}.  Use an IANA name such as '
-            'America/Los_Angeles.'
+            f'LOCAL_TIMEZONE is not a known time zone: {LOCAL_TIMEZONE!r}. '
+            'Use an IANA name, such as America/Los_Angeles.'
         )
         logger.error(message)
         raise ValueError(message) from error
@@ -107,26 +101,25 @@ def _window_end(
         now: datetime,
         days: int
 ) -> datetime:
-    """ Return the last instant of a summary window.
+    """ Return the end of a summary's dates.
 
-        The window's first day is day one, so 'days=1' ends at the last
-        instant of that day and 'days=2' ends at the last instant of the
-        day after it.
+        Includes the first day. 'days=1' ends at the end of that day.
 
         Args:
             now (datetime):
-                Start of the window; its calendar date is day one.
+                When the summary starts. Its date counts as one day.
 
             days (int):
-                Number of calendar days to cover, one or greater.
+                The number of days in the summary, which must be at
+                least 1.
 
         Raises:
             ValueError:
-                If 'days' is less than one.
+                If 'days' is less than 1.
 
         Returns:
             window_end (datetime):
-                The last instant of the final day in the window.
+                The end of the last day.
     """
 
     if days < 1:
@@ -148,19 +141,19 @@ def _window_start(
         now: datetime,
         start_in_days: int
 ) -> datetime:
-    """ Return the first instant of a summary window.
+    """ Return the start of a summary's dates.
 
-        A window starting today begins at 'now', so shifts already
-        under way are left out.  A window starting later begins at
-        midnight of that day, so it carries the whole day.
+        A summary that starts today starts at 'now', and does not
+        include shifts that have started. Any other summary starts at
+        midnight.
 
         Args:
             now (datetime):
-                Reference time; day zero of the offset.
+                The current time.
 
             start_in_days (int):
-                Days between 'now' and the window's first day.  Zero
-                starts today.
+                The number of days from 'now' to the first day. 0 is
+                today.
 
         Raises:
             ValueError:
@@ -168,7 +161,7 @@ def _window_start(
 
         Returns:
             window_start (datetime):
-                The first instant the window covers.
+                When the summary starts.
     """
 
     if start_in_days < 0:
@@ -193,27 +186,25 @@ def _upcoming_shifts(
         now: datetime,
         window_end: datetime
 ) -> List[Dict[str, Any]]:
-    """ Select the shifts starting inside the window, ordered by start.
+    """ Return the shifts in a summary's dates, earliest first.
 
-        A long-lived need accumulates hundreds of past shifts that a
-        sign-up summary should not repeat, and a summary is a call for
-        volunteers over the next day or few, not a full backlog.  Shifts
-        that already started are excluded, as are shifts with an
-        unparseable start.
+        Does not include shifts that have started, or that have an
+        invalid start time.
 
         Args:
             shifts (List[Dict[str, Any]]):
-                Shift objects from a need.
+                An opportunity's shifts.
 
             now (datetime):
-                Start of the window; shifts before this are past.
+                When the summary starts. Earlier shifts are not
+                included.
 
             window_end (datetime):
-                End of the window (see '_window_end').
+                When the summary ends, from '_window_end'.
 
         Returns:
             upcoming (List[Dict[str, Any]]):
-                The shifts inside the window, earliest first.
+                The shifts in the summary's dates, earliest first.
     """
 
     dated = []
@@ -230,19 +221,19 @@ def _window_title(
         now: datetime,
         window_end: datetime
 ) -> str:
-    """ Build a default summary title describing the window.
+    """ Return the default title, which has the summary's dates.
 
         Args:
             now (datetime):
-                Start of the window.
+                When the summary starts.
 
             window_end (datetime):
-                End of the window (see '_window_end').
+                When the summary ends, from '_window_end'.
 
         Returns:
             title (str):
-                A title naming the window's date, or its date range when
-                the window covers more than one day.
+                A title with the summary's date, or its first and last
+                dates.
     """
 
     start_label = _format_long_date(value=now)
@@ -257,12 +248,9 @@ def _window_title(
 def _format_long_date(
         value: datetime
 ) -> str:
-    """ Format a date the way it would be written by hand.
+    """ Format a date, such as 'Monday, August 3, 2026'.
 
-        The day is not zero padded and the year is set off by a comma,
-        so a heading reads 'Monday, August 3, 2026'.  The day is
-        inserted directly rather than through a '%-d' directive, which
-        is not supported on Windows.
+        Does not use '%-d', because Windows does not support it.
 
         Args:
             value (datetime):
@@ -279,10 +267,9 @@ def _format_long_date(
 def _format_short_date(
         value: datetime
 ) -> str:
-    """ Format a date heading within a summary, without the year.
+    """ Return a date heading for a summary, without the year.
 
-        The summary title already carries the year, so a day heading
-        reads 'Wednesday, August 5'.
+        Does not include the year, such as 'Wednesday, August 5'.
 
         Args:
             value (datetime):
@@ -299,7 +286,7 @@ def _format_short_date(
 def _format_clock(
         value: datetime
 ) -> str:
-    """ Format a time the way the sign-up posts are written by hand.
+    """ Format a time, such as '6:00 p.m.'.
 
         Args:
             value (datetime):
@@ -307,8 +294,7 @@ def _format_clock(
 
         Returns:
             clock (str):
-                A 12-hour time with no leading zero, such as
-                '6:00 p.m.'.
+                The time, such as '6:00 p.m.'.
     """
 
     hour = value.strftime('%I').lstrip('0') or '12'
@@ -321,10 +307,10 @@ def _format_time_range(
         start_dt: datetime,
         end_dt: datetime
 ) -> str:
-    """ Format a shift's start and end as a single time range.
+    """ Format a shift's start and end times as a range.
 
-        The meridiem is written once when both ends share it, matching
-        how the posts read ('6:00-7:00 p.m.').
+        Shows 'a.m.' or 'p.m.' once if both times use it, such as
+        '6:00-7:00 p.m.'.
 
         Args:
             start_dt (datetime):
@@ -335,13 +321,13 @@ def _format_time_range(
 
         Returns:
             when (str):
-                A formatted time range.
+                The time range.
     """
 
     start = _format_clock(value=start_dt)
     end = _format_clock(value=end_dt)
 
-    # Drop the repeated meridiem from the start of a same-half range
+    # Remove the first 'a.m.' or 'p.m.' if both are the same.
     if start.rsplit(' ', 1)[-1] == end.rsplit(' ', 1)[-1]:
         start = start.rsplit(' ', 1)[0]
 
@@ -351,19 +337,18 @@ def _format_time_range(
 def _format_slot_when(
         shift: Dict[str, Any]
 ) -> str:
-    """ Format the time label for one shift line.
+    """ Return the time range for a shift.
 
-        The date is not included: a day's shifts are shown under a date
-        heading, so repeating it on every line would be noise.
+        Does not include the date, which is in the heading.
 
         Args:
             shift (Dict[str, Any]):
-                Shift object with 'start' and 'end' datetime strings.
+                A shift with 'start' and 'end' dates and times.
 
         Returns:
             when (str):
-                A time range.  Falls back to the raw start value when
-                parsing fails.
+                The time range, or the original start value if it is
+                invalid.
     """
 
     start_dt = parse_amplify_datetime(shift.get('start'))
@@ -378,17 +363,16 @@ def _format_slot_when(
 def _format_day_heading(
         shift: Dict[str, Any]
 ) -> str:
-    """ Format the date heading a shift belongs under.
+    """ Return the date heading for a shift.
 
         Args:
             shift (Dict[str, Any]):
-                Shift object with a 'start' datetime string.
+                A shift with a 'start' date and time.
 
         Returns:
             day (str):
-                The shift's date.  Empty when the start cannot be
-                parsed, which keeps an unreadable shift out of a day
-                heading of its own.
+                The shift's date, or an empty string if its start time
+                is invalid.
     """
 
     start_dt = _shift_start_dt(shift=shift)

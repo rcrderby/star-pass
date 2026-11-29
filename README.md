@@ -28,9 +28,9 @@ Each run goes through four steps:
 
 1. **Collect.** Read the League Calendar events within the date range and match each title
    to a category in the data model. The categories prepare Amplify
-   opportunities, their shift times, and the volunteer count.
+   opportunities, their shift times, and volunteer slots.
 2. **Review.** Check each event. Change the Amplify opportunities `star-pass` assigned, their start and end times,
-   their volunteer count, or remove them. Each change is tracked, and you may revert to any saved revision.
+   their volunteer slots, or remove them. Each change is tracked, and you may revert to any saved revision.
 3. **Preview.** Compare the run's shifts with the volunteer shifts already in Amplify, to avoid creating duplicates.
 4. **Send.** Create the shifts in Amplify. `star-pass` sends volunteer shifts to Amplify and displays the shifts it creates.
 
@@ -49,7 +49,7 @@ volunteer shift data from Amplify and runs in scheduled GitHub Actions.
 | Category | A type of event, such as an adult game, defined in a data model |
 | Alias | A keyword that identifies a category in an event title |
 | Opportunity | An Amplify listing volunteers sign up through, such as "Adult Games - NSOs". Amplify's API calls it a "need", and its ID a "need ID" |
-| Shift | One date and time in an opportunity, with a specific volunteer count |
+| Shift | One date and time in an opportunity, with a specific number of volunteer slots |
 | Run | The events from one calendar and date range, converted to Amplify shifts |
 | Revision | A saved version of a run |
 
@@ -75,7 +75,7 @@ adult_game:
 ```
 
 An event with `axles` or `wheels` in its title is in the `adult_game` category. It
-gets a volunteer shift in opportunity 879609 with a volunteer count of 12. The shift starts 15
+gets a volunteer shift in opportunity 879609 with 12 volunteer slots. The shift starts 15
 minutes before and ends 30 minutes after the League Calendar event times. It has a maximum length of 165 minutes, from its start time.
 
 | Field | Meaning |
@@ -84,7 +84,7 @@ minutes before and ends 30 minutes after the League Calendar event times. It has
 | `need_ids[].id` | The Amplify need ID |
 | `offset_start`, `offset_end` | Minutes added to the event's start and end times. A negative number moves the time earlier |
 | `max_length` | The maximum length of a shift, in minutes |
-| `slots` | A shift's volunteer count |
+| `slots` | The number of volunteer slots in a shift |
 
 ## Requirements
 
@@ -189,9 +189,9 @@ The tests make no network calls and do not require a `.env` file.
 | `app/star_pass/` | The core: collecting, reviewing, previewing, and sending runs, and the SQLite database |
 | `app/star_pass_api/` | The API service (FastAPI) |
 | `app/star_pass_bff/` | The frontend service. Serves the web UI and forwards its requests to the API |
-| `app/star_pass_cli/` | The command line commands |
+| `app/star_pass_cli/` | The command line interface's commands |
 | `app/star_pass_client/` | The API client the CLI uses. Its operations are generated from the API specification |
-| `app/star_pass_contract/` | The data shapes the API and the command line both return |
+| `app/star_pass_contract/` | The request and response models the API and the command line interface share |
 | `web/` | The web UI |
 | `models/` | The data model and Slack role labels |
 | `deploy/caddy/` | The Caddy configuration |
@@ -208,7 +208,7 @@ Automated tests will fail if a committed file does not match what its command ge
 | File | Contents | Generated From | Command |
 | --- | --- | --- | --- |
 | `docs/api/openapi.json` | The API specification | Routes, models, scopes, and version in the API | `python scripts/generate_contract.py` |
-| `app/star_pass_client/_operations.py` | The command line's API client | `docs/api/openapi.json` | `python scripts/generate_contract.py` |
+| `app/star_pass_client/_operations.py` | The command line interface's API client | `docs/api/openapi.json` | `python scripts/generate_contract.py` |
 | `docs/architecture/*.svg` | The diagrams in `docs/architecture.md` | `scripts/generate_architecture.py` and `scripts/_drawing.py` | `python scripts/generate_architecture.py` |
 
 ### Dependencies

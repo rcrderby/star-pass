@@ -155,8 +155,7 @@ dmypy.json
 cython_debug/
 
 # star-pass database
-# The write-ahead log and shared-memory files sit beside the database
-# and are as much local state as it is.
+# SQLite creates the '-wal' and '-shm' files next to the database.
 data/*.db
 data/*.db-shm
 data/*.db-wal

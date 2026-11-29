@@ -7,17 +7,11 @@
   <title>Star Pass</title>
 
   <!--
-    Everything this page loads comes from this origin. The Content
-    Security Policy in 'deploy/caddy/Caddyfile' is "default-src 'self'"
-    with no 'unsafe-inline', so a font, an icon set or a script from
-    anywhere else is refused by the browser rather than merely
-    discouraged - and the deployment is meant to work on a tailnet with
-    no route out, where it would never arrive in the first place.
-    Inter and the Phosphor icons are under '/assets' for that reason.
+    Load files only from this origin. The Content Security Policy
+    blocks other origins, and a private network may not be able to
+    reach them. The fonts and icons are in '/assets'.
 
-    There is no build step. The stylesheets and the modules below are
-    what is committed and what is served; 'web/' is copied into the
-    image as it is.
+    There is no build step, so the image uses these files as they are.
   -->
   <link rel="stylesheet" href="/css/tokens.css">
   <link rel="stylesheet" href="/css/base.css">
@@ -35,11 +29,7 @@
 </head>
 
 <body>
-  <!--
-    Filled by 'js/main.js'. Empty here rather than holding a copy of
-    the shell, because a shell in the markup and a shell in the module
-    are two things to keep in step.
-  -->
+  <!-- 'js/main.js' adds the page's content here. -->
   <div id="app"></div>
 
   <noscript>

@@ -1,20 +1,15 @@
-/* The run's events, a day at a time.
+/* The run's events, grouped by day.
  *
- * A grid rather than a table element, because a row is two rows -- the
- * event and the shifts it creates -- and the second spans every
- * column.  The roles a table element would have carried are stated
- * outright, so what a screen reader is told matches what is drawn:
- * `table`, `rowgroup` per day, `row`, `columnheader`, `cell`.
+ * Uses a grid, because each event has two rows, and the second is as
+ * wide as the table. Set the `table`, `rowgroup`, `row`,
+ * `columnheader`, and `cell` roles for screen readers.
  *
- * Every control sends **one** operation, through 'context.onEdit',
- * and the answer to it is the whole revision -- so a row redraws from
- * what the server said rather than from what this page hoped.  While
- * one is in flight the controls are disabled: two edits in the air at
- * once would each be applied to a revision the other had already
- * changed.
+ * Each control calls 'context.onEdit', and the table is redrawn from
+ * the response. Controls are disabled during a request, because two
+ * edits at the same time could conflict.
  *
- * When `context.locked` is true, each field is text, and the select,
- * remove, and undo cells are empty.
+ * When `context.locked` is true, the fields are text, and there are no
+ * buttons to select, remove, or undo.
  */
 
 import { chooser, el, icon } from '../dom.js';
@@ -23,12 +18,11 @@ import { filled, phrase } from '../phrases.js';
 import { Popover } from '../popover.js';
 import { endFollowing, timeField } from './timepicker.js';
 
-/* How many columns the grid has. Stated for assistive technology,
- * which cannot count them from a grid the way it can from a table. */
+/* The number of columns, for screen readers. */
 const COLUMNS = 8;
 
-/* The three columns whose headers show nothing. A header with no
- * words still has to say what its column is for. */
+/* Each column's text, and a screen reader label for a column with no
+ * text. */
 const HEADERS = [
   ['', 'Select'],
   ['Calendar event', ''],
@@ -40,18 +34,15 @@ const HEADERS = [
   ['', 'Undo changes']
 ];
 
-/** Return the control showing what the calendar said about a row.
+/** Return the button that shows a calendar event's note.
  *
- * Drawn on every row of a calendar that carries notes, including the
- * rows that have none, so a reader can tell "nothing was written"
- * from "this row is different".  Which calendars carry notes is the
- * service's answer rather than a test of the calendar's name.
+ * Every row has this button if the calendar has notes, even when the
+ * event has none. The API sets which calendars have notes.
  *
- * The note is set as text, so a calendar's description cannot become
- * markup here.  It is already text when it is published.
+ * The note is shown as text, and never as HTML.
  *
  * @param {Object} event The event.
- * @returns {HTMLElement} The trigger, and the callout it opens.
+ * @returns {HTMLElement} The button and the note that it opens.
  */
 function calendarNote(event) {
   const trigger = el('button', {
@@ -84,12 +75,11 @@ function calendarNote(event) {
 }
 
 
-/** Return the note saying how a title reached its category.
+/** Return the text for how a title matched its category.
  *
  * @param {Object} event The event.
  * @param {Map} categories The calendar's categories, by key.
- * @returns {HTMLElement|null} The note, or nothing when the event
- *     matched nothing and the row says so another way.
+ * @returns {HTMLElement|null} The text, or null when there is no match.
  */
 function matchNote(event, categories) {
   if (event.match === null) {
@@ -108,11 +98,11 @@ function matchNote(event, categories) {
   });
 }
 
-/** Return the note naming an earlier row this one repeats.
+/** Return the text for an event that repeats an earlier one.
  *
  * @param {Object} event The event.
- * @param {Map} byId Every event in the revision, by identifier.
- * @returns {HTMLElement|null} The note, or nothing.
+ * @param {Map} byId The revision's events, by ID.
+ * @returns {HTMLElement|null} The text, or null.
  */
 function duplicateNote(event, byId) {
   if (event.duplicateOf === null) {
@@ -133,15 +123,14 @@ function duplicateNote(event, byId) {
   );
 }
 
-/** Return the note under a shift time, naming the offset that set it.
+/** Return the note below a shift time, which shows its offset.
  *
- * The offset belongs to the opportunity rather than to the event, so
- * it stays put when somebody edits a time: it says what the
- * opportunity asks for, not what the time currently is.
+ * Shows the role's offset, which does not change when the user edits a
+ * time.
  *
  * @param {string} which `offsetStart` or `offsetEnd`.
  * @param {number} minutes The opportunity's offset.
- * @returns {HTMLElement|null} The note, or nothing when it is zero.
+ * @returns {HTMLElement|null} The text, or null when the offset is 0.
  */
 function offsetNote(which, minutes) {
   if (!minutes) {
@@ -157,27 +146,24 @@ function offsetNote(which, minutes) {
   });
 }
 
-/* What the chooser's unassigned option carries. Not a category key,
- * so it cannot collide with one: every key the contract publishes
- * comes from the data model, and the empty string is what a select
- * gives for an option with no value of its own. */
+/* The value of the unassigned option. Categories never have an empty
+ * key. */
 const UNASSIGNED = '';
 
-/** Return the opportunity chooser for one event.
+/** Return an event's opportunity field.
  *
- * The options are the calendar's categories, because a run holds only
- * the opportunities its own events reached.
+ * Shows all of the calendar's categories, including those that are not
+ * in the run.
  *
- * **Unassigned is offered where the row may hold it**, which the
- * server says with `mayUnassign`.  A matched row that should create
- * no shift is removed from the run instead.
+ * **Use `mayUnassign` to show the unassigned option.** To prevent a
+ * matched event from creating a shift, remove it from the run.
  *
- * The question is what the **collection** matched, not what the row
- * holds now, so a row since assigned one keeps its way back.
+ * An event with no match in the **collection** can be unassigned again
+ * after its category is changed.
  *
  * @param {Object} event The event.
- * @param {Object} context What the rows are drawn against.
- * @returns {HTMLElement} The chooser.
+ * @param {Object} context The table's data and event handlers.
+ * @returns {HTMLElement} The field.
  */
 function opportunityChooser(event, context) {
   if (context.locked) {
@@ -220,12 +206,12 @@ function opportunityChooser(event, context) {
   ]));
 }
 
-/** Return one role sub-row: an opportunity this event creates under.
+/** Return the row for one of an event's opportunities.
  *
- * @param {Object} event The event it belongs to.
- * @param {Object} role One of the event's roles.
- * @param {Object} context What the rows are drawn against.
- * @returns {HTMLElement} The sub-row.
+ * @param {Object} event The opportunity's event.
+ * @param {Object} role The event's role.
+ * @param {Object} context The table's data and event handlers.
+ * @returns {HTMLElement} The row.
  */
 function roleRow(event, role, context) {
   const opportunity = context.opportunities.get(role.needId);
@@ -275,15 +261,14 @@ function roleRow(event, role, context) {
           inputMode: 'numeric',
           value: String(role.slots),
           disabled: context.busy,
-          'aria-label': `Volunteer count for ${
+          'aria-label': `Volunteer slots for ${
             opportunity ? opportunity.title : role.needId
           }`,
           onchange: (changed) => {
             const wanted = Number(changed.target.value);
 
-            /* Put back what it was rather than sending something the
-             * service would refuse: slots is a count, and a count is a
-             * whole number above nothing. */
+            /* The number of volunteer slots must be a whole number
+             * above 0. For any other value, restore the previous count. */
             if (!Number.isInteger(wanted) || wanted < 1) {
               changed.target.value = String(role.slots);
 
@@ -300,7 +285,7 @@ function roleRow(event, role, context) {
             }
           }
         }),
-      el('span', { class: 'muted micro', text: 'slots' })
+      el('span', { class: 'muted micro', text: 'volunteer slots' })
     ),
     el(
       'span',
@@ -317,7 +302,7 @@ function roleRow(event, role, context) {
               type: 'button',
               class: 'btn btn-ghost micro',
               disabled: context.busy,
-              title: 'Put this back to what the opportunity asks for',
+              title: 'Reset the volunteer slots to the defaults',
               onclick: () => context.onEdit({
                 op: 'reset_slots',
                 eventIds: [event.id]
@@ -331,10 +316,10 @@ function roleRow(event, role, context) {
   );
 }
 
-/** Return the two rows one event is drawn as.
+/** Return an event's two rows.
  *
  * @param {Object} event The event.
- * @param {Object} context What the rows are drawn against.
+ * @param {Object} context The table's data and event handlers.
  * @returns {Array<HTMLElement>} The main row and its details row.
  */
 function eventRows(event, context) {
@@ -342,10 +327,8 @@ function eventRows(event, context) {
   const capped = event.cappedAt !== null;
   const endsFirst = event.lengthMinutes <= 0;
 
-  /* Built rather than chosen, because a row can be both: a repeat
-   * that also has no opportunity to create a shift under carries the
-   * two marks, and the stylesheet decides which edge is drawn by
-   * putting the alert one last. */
+  /* An event can both repeat another event and block the send. The
+   * stylesheet uses the alert color for an event with both classes. */
   const marks = ['row-card', 'event-row'];
 
   if (event.duplicateOf !== null) {
@@ -425,12 +408,9 @@ function eventRows(event, context) {
               time
             );
 
-            /* The end moves first. The operations are applied in the
-             * order they arrive, each seeing what the one before it
-             * produced, and a shift that ends no later than it starts
-             * is refused wherever it appears -- so moving the start
-             * first would be refused on the way to a pair that is
-             * fine. */
+            /* Move the end time first. Operations are applied in order,
+             * and an operation is refused if the shift does not end
+             * after it starts. */
             context.onEdit(
               landing === null
                 ? started
@@ -502,11 +482,8 @@ function eventRows(event, context) {
     el(
       'span',
       { class: 'cell-undo', role: 'cell' },
-      /* Only where there is something to undo, which the server says:
-       * it runs the same arithmetic the operation would and answers
-       * whether it would change the row. The cell is drawn either way,
-       * because the row is a grid and a missing cell would shift every
-       * column after it. */
+      /* Show the undo button only if an undo would change the event.
+       * Keep the empty cell, so that the columns stay aligned. */
       event.edited && !context.locked
         ? el(
           'button',
@@ -514,8 +491,8 @@ function eventRows(event, context) {
             type: 'button',
             class: 'btn btn-ghost micro',
             disabled: context.busy,
-            title: 'Restore this row\'s collected opportunity, shift '
-              + 'times, and volunteer count',
+            title: 'Restore this event\'s collected opportunity, shift '
+              + 'times, and volunteer slots',
             onclick: () => context.onEdit({
               op: 'undo',
               eventIds: [event.id]
@@ -541,11 +518,11 @@ function eventRows(event, context) {
   return [main, details];
 }
 
-/** Return one day's group of events.
+/** Return a day's group of events.
  *
  * @param {string} day The day, as an ISO date.
- * @param {Array<Object>} events What falls on it.
- * @param {Object} context What the rows are drawn against.
+ * @param {Array<Object>} events The day's events.
+ * @param {Object} context The table's data and event handlers.
  * @returns {HTMLElement} The group.
  */
 function dayGroup(day, events, context) {
@@ -555,12 +532,9 @@ function dayGroup(day, events, context) {
   );
   const collapsed = context.collapsed.has(day);
 
-  /* Said only while the group is folded shut. Open, the ticks are on
-   * screen and counting them again would be noise; shut, a selection
-   * reaches in and nothing else on the page says so -- the toolbar's
-   * own "N not shown" counts what a filter or a search is hiding, and
-   * a folded group is neither. Select-all reaches in here too, so
-   * this can be arrived at without ticking anything a person saw. */
+  /* Show the number of selected events in a closed group, because its
+   * rows are hidden. The toolbar's count does not include them, and
+   * 'Select all' can select them. */
   const chosen = collapsed
     ? events.filter((event) => context.selection.has(event.id)).length
     : 0;
@@ -601,16 +575,15 @@ function dayGroup(day, events, context) {
     body
   );
 
-  /* The collapse animates 'grid-template-rows' from one fraction to
-   * none, which is what lets a group of unknown height slide rather
-   * than jump. Set through the CSSOM, which the Content Security
-   * Policy permits where a style attribute is refused. */
+  /* Animate 'grid-template-rows', because the group's height is
+   * unknown. The Content-Security-Policy does not allow style
+   * attributes, so set the style in JavaScript. */
   body.style.setProperty('grid-template-rows', collapsed ? '0fr' : '1fr');
 
   return group;
 }
 
-/** Return the table's own header row.
+/** Return the table's header row.
  *
  * @returns {HTMLElement} The row.
  */
@@ -629,8 +602,8 @@ function headerRow() {
 
 /** Return the run's events, grouped by day.
  *
- * @param {Array<Object>} events The events to show, already filtered.
- * @param {Object} context What the rows are drawn against.
+ * @param {Array<Object>} events The events to show, after filtering.
+ * @param {Object} context The table's data and event handlers.
  * @returns {HTMLElement} The table.
  */
 export function reviewTable(events, context) {
@@ -650,7 +623,7 @@ export function reviewTable(events, context) {
       class: 'review-table',
       role: 'table',
       'aria-colcount': String(COLUMNS),
-      'aria-label': 'Shifts this run would create'
+      'aria-label': 'Shifts to create'
     },
     headerRow(),
     [...days.entries()].map(

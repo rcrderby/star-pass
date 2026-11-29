@@ -1,20 +1,18 @@
-/* The only way this page talks to anything.
+/* Requests to the API.
  *
- * It reaches `/api` on its own origin and nothing else.  The frontend
- * attaches the credential on the way past; this page holds none.
+ * Requests use `/api` on the same origin. The frontend service adds the
+ * API token. Never add it here.
  *
- * Three things are this module's alone, so no screen remembers them:
- * a write carries the `star_pass_csrf` cookie's value in the
- * `X-Star-Pass-CSRF` header; four operations require an
- * `Idempotency-Key` naming one thing somebody did; and a failure
- * arrives as a problem document (RFC 9457), carrying a reason below
- * 500 and, at 500 and above, only a reference to the service's log.
+ * Writes include the `star_pass_csrf` cookie's value in the
+ * `X-Star-Pass-CSRF` header. Some also require an `Idempotency-Key`.
+ * Errors are problem documents (RFC 9457). An error with a status of
+ * 500 or above has a reference and no reason.
  *
- * Only `accept`, `content-type` and `idempotency-key` reach the API.
+ * The frontend service forwards only the `accept`, `content-type`, and
+ * `idempotency-key` headers.
  */
 
-/* Where the API is, from this page.  Same origin, which is why there
- * is no CORS configuration anywhere in the system. */
+/* The API's path, on the same origin. */
 const BASE = '/api/v1';
 
 const CSRF_COOKIE = 'star_pass_csrf';
@@ -24,21 +22,15 @@ const IDEMPOTENCY_HEADER = 'Idempotency-Key';
 const JSON_MEDIA_TYPE = 'application/json';
 const PROBLEM_MEDIA_TYPE = 'application/problem+json';
 
-/* At and above this, a problem document carries no reason on purpose. */
+/* Errors with this status or above do not include a reason. */
 const OPAQUE_FROM = 500;
 
-/* Asked for too often. Worth telling apart from every other refusal
- * because it is the one whose answer carries a `Retry-After`: what a
- * caller can do about it is wait, and how long is a value rather than
- * a sentence. */
+/* The status code for a rate limit. The response has a `Retry-After`
+ * header. */
 const TOO_OFTEN = 429;
 
-/* What a job's stream can send.  Server-sent events are delivered by
- * name and there is no way to listen for all of them, so a client
- * that wants a frame has to say which -- these are the reporting
- * methods the core describes its work through, which is what the
- * command line's own reader lists for the same reason. A kind absent
- * here is a kind no screen would see. */
+/* The events in a job's stream. Browsers can only listen for events by
+ * name, so list every event here. */
 const STREAM_EVENTS = [
   'step_started',
   'step_finished',
@@ -47,44 +39,34 @@ const STREAM_EVENTS = [
   'opportunity_sent'
 ];
 
-/* The frame that ends a stream. Named unlike any of the job's own
- * events, and the only one that is not something the job reported:
- * it says how the job ended. */
+/* The last event in a stream, with the job's result. */
 const JOB_FINISHED = 'job_finished';
 
-/* What to say when the service could not be reached at all, which is a
- * different thing from the service refusing: nothing answered, so
- * there is no reference to quote and nothing to look up. */
+/* The message when there is no response from the service. */
 const UNREACHABLE = (
-  'The star-pass page could not reach the service. It may be '
-  + 'restarting; try again in a moment.'
+  'The web UI could not reach the service. It may be restarting. Try '
+  + 'again in a moment.'
 );
 
-/* What to say when something answered but not with a problem document.
- * Worth its own sentence rather than showing the raw body: what comes
- * back in that case is a proxy error page, not something to read. */
-const UNREADABLE = 'The service answered in a way this page could not read.';
+/* The message when an error is not a problem document, such as a
+ * proxy's error page. */
+const UNREADABLE = 'The web UI could not read the response.';
 
 /**
- * A request the service refused, or could not answer.
+ * A request that failed or was refused.
  *
- * Carries what the problem document held, so a screen can show the
- * detail where there is one and the reference either way. The
- * reference is the whole point of the class: at 500 and above it is
- * the only thing connecting what somebody saw to what was logged.
+ * Has the problem document's values. The reference identifies the
+ * error in the service's log.
  */
 export class ApiError extends Error {
   /**
-   * @param {Object} fields What the document held.
-   * @param {number} fields.status HTTP status, or 0 when nothing
-   *     answered.
-   * @param {string} fields.detail What to show. Already safe to
-   *     display: the service replaces the reason with a fixed sentence
-   *     on the statuses where the reason is not the caller's to see.
-   * @param {string} [fields.title] Short summary of the problem type.
-   * @param {string} [fields.reference] What to quote when reporting it.
-   * @param {number} [fields.retryAfter] Seconds to wait, when the
-   *     service said.
+   * @param {Object} fields The problem document's values.
+   * @param {number} fields.status The status code, or 0 when there is
+   *     no response.
+   * @param {string} fields.detail The message, which is safe to show.
+   * @param {string} [fields.title] A short summary of the problem type.
+   * @param {string} [fields.reference] The error's reference.
+   * @param {number} [fields.retryAfter] The number of seconds to wait.
    */
   constructor({ status, detail, title = '', reference = '', retryAfter = 0 }) {
     super(detail);
@@ -96,36 +78,32 @@ export class ApiError extends Error {
     this.retryAfter = retryAfter;
   }
 
-  /** Whether the reason was withheld, and only the reference is real.
+  /** Whether the error has a reference and no reason.
    *
-   * @returns {boolean} Whether this is one of those.
+   * @returns {boolean} Whether it has no reason.
    */
   get isOpaque() {
     return this.status >= OPAQUE_FROM;
   }
 
-  /** Whether this caller has asked for something too often.
+  /** Whether the caller exceeded a rate limit.
    *
-   * The one refusal a screen is expected to word itself rather than
-   * repeat: `retryAfter` says when to come back, and a sentence built
-   * from it is more use than the reason, which can only name the
-   * limit and the header carrying the answer.
+   * Use `retryAfter` to show how long to wait.
    *
-   * @returns {boolean} Whether it was refused for being asked too
-   *     often.
+   * @returns {boolean} Whether the caller exceeded a rate limit.
    */
   get isTooOften() {
     return this.status === TOO_OFTEN;
   }
 }
 
-/** Return the value of one cookie this page can read.
+/** Return a cookie's value.
  *
- * The session cookie is httpOnly and is deliberately not reachable
- * here; the token derived from it is the readable one.
+ * Scripts cannot read the session cookie, which is HttpOnly. They can
+ * read the CSRF cookie.
  *
- * @param {string} name Cookie to read.
- * @returns {string} Its value, or an empty string when there is none.
+ * @param {string} name The cookie's name.
+ * @returns {string} The cookie's value, or an empty string.
  */
 function cookie(name) {
   const wanted = `${name}=`;
@@ -141,21 +119,20 @@ function cookie(name) {
   return '';
 }
 
-/** Return a key naming one thing somebody did.
+/** Return a new idempotency key.
  *
- * Minted per action rather than per request, so that the retry of a
- * send is the same action and a second send is not.
+ * Use one key for each action, and reuse it only to retry that action.
  *
- * @returns {string} A fresh key.
+ * @returns {string} A new key.
  */
 export function idempotencyKey() {
   return crypto.randomUUID();
 }
 
-/** Return what a failed response meant.
+/** Convert a failed response to an error.
  *
- * @param {Response} response What came back.
- * @returns {Promise<ApiError>} The failure, shaped for a screen.
+ * @param {Response} response The response.
+ * @returns {Promise<ApiError>} The error.
  */
 async function failure(response) {
   const retryAfter = Number(response.headers.get('retry-after')) || 0;
@@ -190,19 +167,20 @@ async function failure(response) {
   });
 }
 
-/** Ask the API for something, and return what it said.
+/** Send a request to the API, and return the response.
  *
- * @param {string} path Below `/api/v1`, starting with a slash.
- * @param {Object} [options] How to ask.
- * @param {string} [options.method] Defaults to a read.
- * @param {Object} [options.body] Sent as JSON when there is one.
- * @param {string} [options.key] The `Idempotency-Key` for the four
- *     operations that require one. Nothing else should pass it.
- * @param {AbortSignal} [options.signal] For abandoning the request.
- * @throws {ApiError} When the service refused, could not answer, or
- *     could not be reached.
- * @returns {Promise<Object|null>} The answer, or null when it carried
- *     no body.
+ * @param {string} path The path after `/api/v1`, which starts with a
+ *     slash.
+ * @param {Object} [options] The request's options.
+ * @param {string} [options.method] The HTTP method. Defaults to GET.
+ * @param {Object} [options.body] The request body, which is sent as
+ *     JSON.
+ * @param {string} [options.key] The `Idempotency-Key`, only for
+ *     operations that require one.
+ * @param {AbortSignal} [options.signal] Cancels the request.
+ * @throws {ApiError} When the request fails or is refused.
+ * @returns {Promise<Object|null>} The response, or null when it has no
+ *     body.
  */
 export async function ask(path, options = {}) {
   const { method = 'GET', body = null, key = '', signal = null } = options;
@@ -228,9 +206,7 @@ export async function ask(path, options = {}) {
       headers,
       signal,
       body: body === null ? null : JSON.stringify(body),
-      /* The session cookie rides on this. Same origin, so it would be
-       * sent anyway; said out loud because it is the one thing that
-       * makes the request identifiable. */
+      /* Send the session cookie. */
       credentials: 'same-origin'
     });
   } catch (error) {
@@ -252,53 +228,47 @@ export async function ask(path, options = {}) {
   return response.json();
 }
 
-/** Return every run the service holds.
+/** Return all runs.
  *
- * @param {Object} [options] Passed through to the request.
- * @returns {Promise<Array<Object>>} The runs, as the contract lists
- *     them.
+ * @param {Object} [options] The request's options.
+ * @returns {Promise<Array<Object>>} The runs.
  */
 export function listRuns(options = {}) {
   return ask('/runs', options);
 }
 
-/** Return one run, with its events, opportunities and change log.
+/** Return a run, with its events, opportunities, and change log.
  *
- * One request rather than several: the review screen is a reading of
- * this answer, and a screen assembled from three would show a run
- * whose parts were read at three different moments.
+ * Returns all of the run's details in one response.
  *
- * @param {string} runId Which run.
- * @param {Object} [options] Passed through to the request.
- * @returns {Promise<Object>} The run in full.
+ * @param {string} runId The run's ID.
+ * @param {Object} [options] The request's options.
+ * @returns {Promise<Object>} The run and its details.
  */
 export function getRun(runId, options = {}) {
   return ask(`/runs/${encodeURIComponent(runId)}`, options);
 }
 
-/** Return the run's revisions, newest last.
+/** Return a run's revisions, oldest to newest.
  *
- * @param {string} runId Which run.
- * @param {Object} [options] Passed through to the request.
+ * @param {string} runId The run's ID.
+ * @param {Object} [options] The request's options.
  * @returns {Promise<Array<Object>>} The revisions.
  */
 export function listRevisions(runId, options = {}) {
   return ask(`/runs/${encodeURIComponent(runId)}/revisions`, options);
 }
 
-/** Fix what a run holds now as a numbered revision.
+/** Save a run's current revision.
  *
- * Nothing is deleted: the revision that was current keeps its rows
- * and stays readable at its own number, and the work moves to a new
- * one holding a copy.
+ * Adds a copy of the revision to edit. Does not delete any revisions.
  *
- * The key names this seal.  Sealing twice is two revisions, so a
- * retry after a lost answer is given the first answer.
+ * Reuse the key only to retry the same save.
  *
- * @param {string} runId Which run.
- * @param {string} key The `Idempotency-Key` naming this seal.
- * @param {Object} [options] Passed through to the request.
- * @returns {Promise<Object>} The revision now being worked in.
+ * @param {string} runId The run's ID.
+ * @param {string} key The `Idempotency-Key` for this save.
+ * @param {Object} [options] The request's options.
+ * @returns {Promise<Object>} The new current revision.
  */
 export function sealRevision(runId, key, options = {}) {
   return ask(`/runs/${encodeURIComponent(runId)}/revisions`, {
@@ -308,20 +278,18 @@ export function sealRevision(runId, key, options = {}) {
   });
 }
 
-/** Put a run back to what one of its earlier revisions holds.
+/** Revert a run to an earlier revision.
  *
- * **One revision per revert**, and nothing between the two is
- * touched, so a revert can itself be reverted. Answers with the run
- * in full, because every row on the screen that asked has changed.
+ * **Adds one revision**, and does not change the others. Returns the
+ * full run.
  *
- * The key remembers which revision was asked for: sent again naming a
- * different one it is refused rather than answered from the first.
+ * A key used for a different revision is refused.
  *
- * @param {string} runId Which run.
- * @param {number} number Revision to go back to the contents of.
- * @param {string} key The `Idempotency-Key` naming this revert.
- * @param {Object} [options] Passed through to the request.
- * @returns {Promise<Object>} The run as it now is.
+ * @param {string} runId The run's ID.
+ * @param {number} number The number of the revision to copy.
+ * @param {string} key The `Idempotency-Key` for this revert.
+ * @param {Object} [options] The request's options.
+ * @returns {Promise<Object>} The updated run.
  */
 export function revertRevision(runId, number, key, options = {}) {
   const run = encodeURIComponent(runId);
@@ -332,84 +300,75 @@ export function revertRevision(runId, number, key, options = {}) {
   );
 }
 
-/** Return what this deployment was configured with.
+/** Return the service's settings.
  *
- * Read for the categories each calendar offers, which is what an
- * event may be put under and is not derivable from a run: a run holds
- * the opportunities its own events reached, and the event that needs
- * the list is the one that matched nothing.
+ * Includes the categories for each calendar, which are not part of a
+ * run.
  *
- * @param {Object} [options] Passed through to the request.
- * @returns {Promise<Object>} The configuration.
+ * @param {Object} [options] The request's options.
+ * @returns {Promise<Object>} The settings.
  */
 export function getConfig(options = {}) {
   return ask('/config', options);
 }
 
-/** Return the release this service is running.
+/** Return the service's version.
  *
- * Behind authentication, unlike the health check: a version number
- * answers an operator's question, and telling an unauthenticated
- * caller which release is running hands them the list of which
- * published faults apply to it.
+ * Requires authentication, so that unauthenticated callers cannot see
+ * which version is running.
  *
- * @param {Object} [options] Passed through to the request.
+ * @param {Object} [options] The request's options.
  * @returns {Promise<Object>} The version.
  */
 export function getVersion(options = {}) {
   return ask('/version', options);
 }
 
-/** Ask Amplify whether the service's credential still works.
+/** Test the Amplify credential.
  *
- * **The only thing published about that credential.**  No endpoint
- * replaces one: rotation is changing the secret and restarting.
+ * **Do not add a request that changes a credential.**
  *
- * The answer is whether one small authenticated read was accepted,
- * and the last four characters.  A credential Amplify refuses is an
- * answer rather than a failure.
+ * Returns the result and the credential's last four characters. A
+ * refused credential is a result, and not an error.
  *
- * A `POST`, rate-limited per caller, storing nothing and taking no
- * `Idempotency-Key`.
+ * Each caller has a rate limit. Does not need an `Idempotency-Key`.
  *
- * @param {Object} [options] Passed through to the request.
- * @returns {Promise<Object>} Whether it works, and its last four
+ * @param {Object} [options] The request's options.
+ * @returns {Promise<Object>} The result, and the credential's last four
  *     characters.
  */
 export function testCredential(options = {}) {
   return ask('/credentials/test', { ...options, method: 'POST' });
 }
 
-/** Ask each configured calendar whether the League Calendar key works.
+/** Test the League Calendar key with each calendar.
  *
- * Rate-limited separately from the Amplify test, and shaped like it,
- * with what each calendar answered under `calendars`.
+ * Has a separate rate limit from the Amplify test. `calendars` has the
+ * result for each calendar.
  *
- * @param {Object} [options] Passed through to the request.
- * @returns {Promise<Object>} Whether every calendar accepts it, its
- *     last four characters, and each calendar's answer.
+ * @param {Object} [options] The request's options.
+ * @returns {Promise<Object>} The overall result, the key's last four
+ *     characters, and each calendar's result.
  */
 export function testCalendarCredential(options = {}) {
   return ask('/credentials/calendar/test', { ...options, method: 'POST' });
 }
 
-/** Apply one thing somebody did to a run's current revision.
+/** Edit a run's current revision.
  *
- * **One call per user action, not per event.**  A nudge over thirty
- * selected rows is one operation naming thirty, applied whole or not
- * at all and recorded as one log entry.
+ * **Send one request for each action, and not for each event.** The
+ * service applies all of a request or none of it.
  *
- * The key names the action: the same key with the same request is
- * answered from the first, with a *different* request is refused, and
- * before the first has finished is a conflict.  A key is minted per
- * action and never reused - two nudges must move the shift twice.
+ * Use a new key for each action, because an edit can be repeated. Reuse
+ * a key only to retry the same request. A different request with the
+ * key is refused.
  *
- * @param {string} runId Which run.
- * @param {Array<Object>} operations What to do, in order.
- * @param {string} key The `Idempotency-Key` naming this action.
- * @param {Object} [options] Passed through to the request.
- * @returns {Promise<Object>} The revision as it now is, and the
- *     entries the edit added to the change log.
+ * @param {string} runId The run's ID.
+ * @param {Array<Object>} operations The operations, in order.
+ * @param {string} key The `Idempotency-Key` for this edit.
+ * @param {Object} [options] The request's options.
+ * @returns {Promise<Object>} The revision and its new change log
+ *     entries.
  */
 export function editEvents(runId, operations, key, options = {}) {
   return ask(`/runs/${encodeURIComponent(runId)}/events`, {
@@ -420,50 +379,44 @@ export function editEvents(runId, operations, key, options = {}) {
   });
 }
 
-/** Return what a run's window held and the run did not collect.
+/** Return the events in a run's date range that the run did not collect.
  *
- * Grouped by the reason each was left out, and a reason nothing was
- * left out for is not among them. Answered from what the collection
- * stored rather than from a calendar read, so it describes the window
- * as the collection found it.
+ * Grouped by reason. Includes only reasons with events. Uses the stored
+ * results of the collection.
  *
- * @param {string} runId Which run.
- * @param {Object} [options] Passed through to the request.
- * @returns {Promise<Array<Object>>} One group per reason.
+ * @param {string} runId The run's ID.
+ * @param {Object} [options] The request's options.
+ * @returns {Promise<Array<Object>>} A group for each reason.
  */
 export function listUncollected(runId, options = {}) {
   return ask(`/runs/${encodeURIComponent(runId)}/uncollected`, options);
 }
 
-/** Return what a run created in Amplify.
+/** Return the shifts a run created in Amplify.
  *
- * Grouped by opportunity, from the run's sent record. Empty for a run
- * that has sent nothing.
+ * The sent shifts are grouped by opportunity. The list is empty if the
+ * run has not created any shifts.
  *
- * @param {string} runId Which run.
- * @param {Object} [options] Passed through to the request.
- * @returns {Promise<Array<Object>>} One group per opportunity.
+ * @param {string} runId The run's ID.
+ * @param {Object} [options] The request's options.
+ * @returns {Promise<Array<Object>>} A group for each opportunity.
  */
 export function listSentShifts(runId, options = {}) {
   return ask(`/runs/${encodeURIComponent(runId)}/sent`, options);
 }
 
-/** Pull one event the search missed into a run's current revision.
+/** Add an uncollected event to a run's current revision.
  *
- * **No `Idempotency-Key`, and none is needed**: naming an event the
- * revision already holds is refused, so a second arrival of the same
- * request is a refusal rather than a second row.
+ * **Does not need an `Idempotency-Key`**, because an event that is
+ * already in the revision is refused.
  *
- * Only an event the uncollected list marks `addable` may be named.
- * That is the server's answer and not a client's reading of the
- * reason, so a button and the endpoint behind it cannot disagree.
+ * Use only events with `addable` set. Do not use the reason to decide
+ * this.
  *
- * @param {string} runId Which run.
- * @param {string} uncollectedId The identifier its uncollected entry
- *     carries, which is the calendar's own.
- * @param {Object} [options] Passed through to the request.
- * @returns {Promise<Object>} The revision as it now is, and what the
- *     pull-in added to the change log.
+ * @param {string} runId The run's ID.
+ * @param {string} uncollectedId The event's calendar ID.
+ * @param {Object} [options] The request's options.
+ * @returns {Promise<Object>} The revision and its new change log entry.
  */
 export function addEvent(runId, uncollectedId, options = {}) {
   return ask(`/runs/${encodeURIComponent(runId)}/events`, {
@@ -473,35 +426,31 @@ export function addEvent(runId, uncollectedId, options = {}) {
   });
 }
 
-/** Return every title the data model has not matched.
+/** Return the titles that the data model has not matched.
  *
- * Belongs to no run: a run is a window that is eventually superseded,
- * and what the model is missing outlives it. So this is read beside a
- * run rather than out of one.
+ * These titles are not part of a run.
  *
- * @param {Object} [options] Passed through to the request.
- * @returns {Promise<Array<Object>>} One entry per title in a calendar,
- *     newest sighting first.
+ * @param {Object} [options] The request's options.
+ * @returns {Promise<Array<Object>>} An entry for each title and
+ *     calendar, newest first.
  */
 export function listUnmatchedTitles(options = {}) {
   return ask('/unmatched-titles', options);
 }
 
-/** Record one sighting of a title the data model did not match.
+/** Record a sighting of an unmatched title.
  *
- * The calendar is part of what a title *is* rather than a note beside
- * it: the categories a title is matched against belong to a calendar,
- * so the same title can be matched in one and unmatched in another.
- * The run is provenance, and the log outlives it.
+ * Requires the calendar, because each calendar has its own categories.
+ * The run is optional.
  *
- * No key here either. A run is held to one sighting of a title by the
- * repository, so asking twice from the same run adds nothing.
+ * Does not need a key, because a run records each title once.
  *
- * @param {string} calendar Which configured calendar it was seen in.
- * @param {string} title The title, as the calendar gave it.
- * @param {string} runId The run it was noticed in.
- * @param {Object} [options] Passed through to the request.
- * @returns {Promise<Object>} The entry as the log now holds it.
+ * @param {string} calendar The calendar's key.
+ * @param {string} title The title, exactly as it is in the League
+ *     Calendar.
+ * @param {string} runId The ID of the run with the title.
+ * @param {Object} [options] The request's options.
+ * @returns {Promise<Object>} The updated entry.
  */
 export function recordUnmatchedTitle(calendar, title, runId, options = {}) {
   return ask('/unmatched-titles', {
@@ -511,23 +460,22 @@ export function recordUnmatchedTitle(calendar, title, runId, options = {}) {
   });
 }
 
-/** Ask for a calendar window to be collected into a new run.
+/** Collect a date range's events into a new run.
  *
- * Answers with a job as soon as the run exists rather than when it
- * has been filled, so the run is in the list from that moment.
+ * Returns a job before the collection finishes.
  *
- * **No `Idempotency-Key`, deliberately**: two arrivals would be two
- * runs, and the screen prevents that by refusing to have two of these
- * in the air at once.
+ * **Does not use an `Idempotency-Key`.** A repeated request creates
+ * another run, so do not send a second one while the first is active.
  *
- * The window's `end` is the day **after** the last day to cover.
+ * The date range's `end` is the day **after** its last day.
  *
- * @param {string} calendar Which configured calendar to read.
- * @param {Object} window The days to cover.
- * @param {string} window.start First day, as an ISO date.
- * @param {string} window.end Day after the last, as an ISO date.
- * @param {Object} [options] Passed through to the request.
- * @returns {Promise<Object>} The job doing the collection.
+ * @param {string} calendar The key of the calendar to collect.
+ * @param {Object} window The date range.
+ * @param {string} window.start The first day, as an ISO date.
+ * @param {string} window.end The day after the last day, as an ISO
+ *     date.
+ * @param {Object} [options] The request's options.
+ * @returns {Promise<Object>} The collection job.
  */
 export function collectRun(calendar, window, options = {}) {
   return ask('/runs', {
@@ -537,20 +485,18 @@ export function collectRun(calendar, window, options = {}) {
   });
 }
 
-/** Ask for a run to be collected again, replacing what it holds.
+/** Collect a run again, and replace its events.
  *
- * `expectedChangeCount` is how many changes the operator was told
- * would be discarded. The service refuses when that is no longer the
- * number the run holds, which closes the case of a tab left open
- * while the run was edited somewhere else.
+ * `expectedChangeCount` is the number of changes the user confirmed.
+ * The request is refused if the count is different.
  *
- * Takes no `Idempotency-Key` either, for the same reason and with the
- * same answer.
+ * Does not use an `Idempotency-Key`.
  *
- * @param {string} runId Which run to replace.
- * @param {number} expectedChangeCount What the operator was shown.
- * @param {Object} [options] Passed through to the request.
- * @returns {Promise<Object>} The job doing the collection.
+ * @param {string} runId The ID of the run to collect again.
+ * @param {number} expectedChangeCount The number of changes the user
+ *     saw.
+ * @param {Object} [options] The request's options.
+ * @returns {Promise<Object>} The collection job.
  */
 export function recollectRun(runId, expectedChangeCount, options = {}) {
   return ask(`/runs/${encodeURIComponent(runId)}/recollect`, {
@@ -560,20 +506,16 @@ export function recollectRun(runId, expectedChangeCount, options = {}) {
   });
 }
 
-/** Delete a run and everything it holds.
+/** Delete a run and its records.
  *
- * Refused when the run has sent, and separately while something is
- * working on it. Whether it may go at all is the run's own
- * `mayDelete`, so a caller draws its control from the answer rather
- * than working the rule out; asking anyway is answered by the
- * refusal, which carries its own reason.
+ * Use `mayDelete` to check whether a run can be deleted. A run that
+ * sent shifts, or has an active job, is refused.
  *
- * Answers with nothing: a deletion has nothing to report beyond
- * having happened.
+ * The response has no body.
  *
- * @param {string} runId Which run.
- * @param {Object} [options] Passed through to the request.
- * @returns {Promise<null>} When it is gone.
+ * @param {string} runId The run's ID.
+ * @param {Object} [options] The request's options.
+ * @returns {Promise<null>} Resolves after the run is deleted.
  */
 export function deleteRun(runId, options = {}) {
   return ask(`/runs/${encodeURIComponent(runId)}`, {
@@ -582,39 +524,31 @@ export function deleteRun(runId, options = {}) {
   });
 }
 
-/** Return what sending this run's current revision would create.
+/** Return a preview of sending the run's current revision.
  *
- * **This request is the duplicate check.** Every opportunity the
- * revision touches is read from Amplify while it is answered, so the
- * totals are net of what Amplify already holds and `skipped` names
- * every row that will not arrive. Nothing here works that out; the
- * design's separate "checking Amplify" step is this call.
+ * **This checks Amplify for existing shifts.** The totals do not
+ * include them, and `skipped` lists them.
  *
- * @param {string} runId Which run.
- * @param {Object} [options] Passed through to the request.
+ * @param {string} runId The run's ID.
+ * @param {Object} [options] The request's options.
  * @returns {Promise<Object>} The preview.
  */
 export function getPreview(runId, options = {}) {
   return ask(`/runs/${encodeURIComponent(runId)}/preview`, options);
 }
 
-/** Ask for this run's shifts to be created in Amplify.
+/** Send a run's shifts to Amplify.
  *
- * Answers with a job as soon as one exists, rather than when the
- * shifts have been created: a send is minutes of upstream requests
- * and the browser is not what holds it open.
+ * Returns a job before the send finishes.
  *
- * `expectedShiftCount` is the preview's `totals.willCreate` -- the
- * number the confirmation restated. The service refuses when it
- * no longer matches what a send would create, which is what closes
- * the case of a tab left open while the run was edited or Amplify
- * gained a shift.
+ * `expectedShiftCount` is the preview's `totals.willCreate`, which the
+ * user confirmed. The request is refused if the count is different.
  *
- * @param {string} runId Which run.
- * @param {number} expectedShiftCount What the operator was shown.
- * @param {string} key The `Idempotency-Key` naming this attempt.
- * @param {Object} [options] Passed through to the request.
- * @returns {Promise<Object>} The job doing it.
+ * @param {string} runId The run's ID.
+ * @param {number} expectedShiftCount The number of shifts the user saw.
+ * @param {string} key The `Idempotency-Key` for this send.
+ * @param {Object} [options] The request's options.
+ * @returns {Promise<Object>} The send job.
  */
 export function sendRun(runId, expectedShiftCount, key, options = {}) {
   return ask(`/runs/${encodeURIComponent(runId)}/send`, {
@@ -625,35 +559,31 @@ export function sendRun(runId, expectedShiftCount, key, options = {}) {
   });
 }
 
-/** Return where a job has got to.
+/** Return a job's progress.
  *
- * Read when a screen picks up a job it did not start -- a reload
- * during a send, or a run whose `activeJobId` says something is still
- * working on it.
+ * Use this for a job that started before the page loaded.
  *
- * @param {string} jobId Which job.
- * @param {Object} [options] Passed through to the request.
+ * @param {string} jobId The job's ID.
+ * @param {Object} [options] The request's options.
  * @returns {Promise<Object>} The job.
  */
 export function getJob(jobId, options = {}) {
   return ask(`/jobs/${encodeURIComponent(jobId)}`, options);
 }
 
-/** Ask for an interrupted job to be run again.
+/** Resume an interrupted job.
  *
- * A job left queued or running when the service stopped is marked
- * interrupted at startup and never resumed on its own.  A resumed
- * send reads every opportunity immediately before writing to it and
- * creates exactly the rows the interrupted attempt did not.  The job
- * keeps its identifier and its event log, which is why a stream can
- * carry two `sending_started` frames.
+ * Never resume a job automatically. A resumed send reads each
+ * opportunity and creates only its missing shifts. The job keeps its ID
+ * and events, so its stream can have more than one `sending_started`
+ * event.
  *
- * **No `Idempotency-Key`**: a job may only be resumed while it is
- * interrupted.
+ * **Does not use an `Idempotency-Key`**, because only an interrupted
+ * job can be resumed.
  *
- * @param {string} jobId Which job to run again.
- * @param {Object} [options] Passed through to the request.
- * @returns {Promise<Object>} The job, queued again.
+ * @param {string} jobId The ID of the job to resume.
+ * @param {Object} [options] The request's options.
+ * @returns {Promise<Object>} The job, which is queued again.
  */
 export function resumeJob(jobId, options = {}) {
   return ask(`/jobs/${encodeURIComponent(jobId)}/resume`, {
@@ -662,28 +592,26 @@ export function resumeJob(jobId, options = {}) {
   });
 }
 
-/** Follow what a job reports, until it is over.
+/** Follow a job's events until it ends.
  *
- * An `EventSource` rather than polling: the service holds the
- * connection open and the frontend passes it through unbuffered.
+ * Uses an `EventSource`.
  *
- * **Reattachable.**  A browser opening this stream with no history
- * is sent the job's whole event log; one that *is* resuming sends
- * `Last-Event-ID` itself.
+ * **The page can reconnect to a stream.** A new stream starts with the
+ * job's first event. To continue a stream, the browser sends
+ * `Last-Event-ID`.
  *
- * The stream is closed when the job's last frame arrives, or the
- * browser would reconnect to a job with nothing more to say.
+ * Close the stream after its last event. Otherwise, the browser
+ * reconnects to it.
  *
- * @param {string} jobId Which job.
- * @param {Object} handlers What to do with what arrives.
- * @param {Function} handlers.onEvent Called with the name of each
- *     frame and what it carried.
- * @param {Function} handlers.onFinished Called with the job's last
- *     frame: its identifier, status and detail.
- * @param {Function} handlers.onLost Called when the connection
- *     dropped and the browser is retrying, so a screen can say so.
- * @returns {EventSource} The stream, for a caller that wants to stop
- *     following before it ends.
+ * @param {string} jobId The job's ID.
+ * @param {Object} handlers The event handlers.
+ * @param {Function} handlers.onEvent Called with each event's name and
+ *     data.
+ * @param {Function} handlers.onFinished Called with the job's ID,
+ *     status, and detail from the last event.
+ * @param {Function} handlers.onLost Called when the connection is lost
+ *     and the browser is reconnecting.
+ * @returns {EventSource} The stream, which the caller can close.
  */
 export function followJob(jobId, handlers) {
   const source = new EventSource(
@@ -702,10 +630,8 @@ export function followJob(jobId, handlers) {
   });
 
   source.addEventListener('error', () => {
-    /* Not necessarily a failure: the browser reconnects on its own
-     * and says nothing while it does. Reported so a screen can stop
-     * looking live, and never treated as the end of the job -- what
-     * ends a job is the job saying so. */
+    /* The browser reconnects automatically. Do not treat a lost
+     * connection as the end of the job. */
     if (source.readyState !== EventSource.CLOSED) {
       handlers.onLost();
     }

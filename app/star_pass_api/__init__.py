@@ -1,17 +1,13 @@
 #!/usr/bin/env python3
-""" The remote surface over the star-pass core.
+""" The API service for star-pass.
 
-    A separate package from 'star_pass', not a module inside it.  The
-    core holds the domain logic and knows nothing about HTTP; this
-    package knows about HTTP and holds no domain logic.  Putting the
-    two together is the thing the design is arranged to prevent, and
-    the boundary is only real while they are separate imports.
+    The API service. The domain logic is in 'star_pass', which must not
+    import this package.
 
-    The command line client calls the core directly and needs no server
-    running, so nothing here may become the only way to reach
-    something the core can do.
+    The command line client's local mode uses the core without this
+    service.
 
-    Run it with:
+    To run it:
 
         uvicorn --factory star_pass_api:create_app
 """

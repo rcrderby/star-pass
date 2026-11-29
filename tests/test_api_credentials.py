@@ -1,11 +1,8 @@
 #!/usr/bin/env python3
-""" Asking the service whether its Amplify credential still works.
+""" Tests for the API's Amplify credential test.
 
-    What the check itself does is pinned in 'test_credentials.py'.
-    These tests ask what the endpoint adds: that it publishes four
-    characters and no more, that asking too often is refused before
-    anything reaches Amplify, and that the refusal says when to come
-    back.
+    'test_credentials.py' tests the check. These tests check the last
+    four characters, the rate limit, and the time to wait.
 """
 
 # pylint: disable=missing-function-docstring,missing-class-docstring
@@ -26,23 +23,19 @@ from star_pass_api._problems import PROBLEM_MEDIA_TYPE, RETRY_AFTER_HEADER
 # Constants
 CREDENTIALS_PATH = f'{_defaults.API_VERSION_PREFIX}/credentials/test'
 
-# What the suite configures, and the four characters of it a caller
-# may see.
+# The test credential.
 CONFIGURED = 'test-amplify-token'
 
-# Written out rather than sliced from the value above: how much of a
-# credential may be shown is a decision, and a test that took the
-# length from the code would agree with whatever the code did.
+# Do not calculate this value. It tests the number of characters that
+# can be shown.
 SHOWN = 'oken'
 
 
 @pytest.fixture(name='counted_afresh', autouse=True)
 def fixture_counted_afresh() -> Iterator[None]:
-    """ Give each test its own count of recent attempts.
+    """ Use a new rate limit for each test.
 
-        The count lives as long as the process, which is right for a
-        service and wrong for a suite: one test using up the allowance
-        would refuse the next test's first request.
+        The process stores the count, so it must be reset for each test.
     """
     kept = _credentials.TESTS
     _credentials.TESTS = RateLimit(
@@ -59,10 +52,10 @@ def fixture_counted_afresh() -> Iterator[None]:
 def fixture_test_credential(
     authenticated_client: TestClient
 ) -> Callable[[], Any]:
-    """ Return a way to ask for the credential to be tested. """
+    """ Return a function that tests the credential. """
 
     def ask() -> Any:
-        """ Ask, and return what the service answered. """
+        """ Send a request, and return the response. """
         return authenticated_client.post(CREDENTIALS_PATH)
 
     return ask
@@ -95,8 +88,6 @@ class TestWhatItAnswers:
         credential_accepted: List[Dict[str, Any]],
         test_credential: Callable[[], Any]
     ) -> None:
-        # No endpoint publishes it and none replaces it: rotation is
-        # changing the secret and restarting.
         del credential_accepted
 
         assert CONFIGURED not in test_credential().text
@@ -106,8 +97,7 @@ class TestWhatItAnswers:
         monkeypatch: pytest.MonkeyPatch,
         test_credential: Callable[[], Any]
     ) -> None:
-        # Whether it works is the question that was asked, so the
-        # answer is 200 saying no rather than a problem document.
+        # A failed credential test is still a successful request.
         monkeypatch.delenv(CREDENTIAL_VARIABLE, raising=False)
 
         answer = test_credential()
@@ -122,7 +112,7 @@ def fixture_asked_too_often(
     credential_accepted: List[Dict[str, Any]],
     test_credential: Callable[[], Any]
 ) -> Any:
-    """ Use the allowance up, and return what the next attempt got. """
+    """ Use all of the allowed attempts, and return the next response. """
     del credential_accepted
 
     for _attempt in range(_defaults.CREDENTIAL_TEST_ATTEMPTS):
@@ -162,8 +152,8 @@ class TestAskingTooOften:
         asked_too_often: Any
     ) -> None:
         assert asked_too_often.json()['detail'] == (
-            'Maximum test attempts exceeded '
-            f'({_defaults.CREDENTIAL_TEST_ATTEMPTS} per minute).'
+            f'You have used all {_defaults.CREDENTIAL_TEST_ATTEMPTS} '
+            'tests allowed every minute. Try again later.'
         )
 
     @pytest.mark.parametrize(
@@ -187,8 +177,6 @@ class TestAskingTooOften:
         credential_accepted: List[Dict[str, Any]],
         test_credential: Callable[[], Any]
     ) -> None:
-        # Which is what the limit is for: an endpoint that spends
-        # somebody else's service on every call is one to ask rarely.
         for _attempt in range(_defaults.CREDENTIAL_TEST_ATTEMPTS + 3):
             test_credential()
 
@@ -199,9 +187,8 @@ class TestAskingTooOften:
         monkeypatch: pytest.MonkeyPatch,
         test_credential: Callable[[], Any]
     ) -> None:
-        # Rounded up rather than truncated. A Retry-After of zero
-        # tells a client to try again immediately, which is refused
-        # again, which is the loop the header exists to prevent.
+        # Round up, because clients would retry immediately if
+        # 'Retry-After' were 0.
         monkeypatch.setattr(
             _credentials.TESTS,
             'claim',
@@ -225,8 +212,6 @@ class TestWhoMayTestIt:
         self,
         client: TestClient
     ) -> None:
-        # A read of what the deployment is running on, which is the
-        # scope the settings screen already holds.
         published = client.get(
             _defaults.API_OPENAPI_PATH
         ).json()['paths'][CREDENTIALS_PATH]['post']

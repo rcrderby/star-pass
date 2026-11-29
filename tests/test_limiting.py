@@ -1,11 +1,8 @@
 #!/usr/bin/env python3
-""" How often one caller may ask for something.
+""" Tests for rate limits.
 
-    A window that slides, so what these pin is mostly what a fixed
-    one would get wrong: that the allowance is counted over the last
-    however-many seconds rather than reset on a boundary, that a
-    refused attempt does not itself count, and that one caller's
-    asking says nothing about another's.
+    The limit uses a sliding window. Refused attempts do not count, and
+    each caller has its own limit.
 """
 
 # pylint: disable=missing-function-docstring,missing-class-docstring
@@ -20,12 +17,11 @@ import pytest
 from star_pass_api._limiting import RateLimit
 
 # Constants
-# A small allowance over a window long enough that nothing in these
-# tests reaches the end of it by running.
+# The window is longer than any of these tests.
 ALLOWED = 3
 WINDOW = 60.0
 
-# Who is asking.
+# The caller's ID.
 CALLER = 'static-token'
 ANOTHER = 'somebody-else'
 
@@ -34,10 +30,9 @@ ANOTHER = 'somebody-else'
 def fixture_clock(
     monkeypatch: pytest.MonkeyPatch
 ) -> Callable[[float], None]:
-    """ Return a way to move the clock the window is measured on.
+    """ Return a function that moves the rate limit's clock.
 
-        Moved rather than waited out: a test that slept for its window
-        would be a slow test whose failure mode is a busy machine.
+        Changes the time without waiting.
     """
     reading = [1000.0]
     monkeypatch.setattr(
@@ -46,7 +41,7 @@ def fixture_clock(
     )
 
     def advance(seconds: float) -> None:
-        """ Move it forward. """
+        """ Move the clock forward. """
         reading[0] += seconds
 
     return advance
@@ -56,14 +51,14 @@ def fixture_clock(
 def fixture_limit(
     clock: Callable[[float], None]
 ) -> RateLimit:
-    """ Return a limit of three attempts a minute, on a held clock. """
+    """ Return a limit of three attempts each minute, with a test clock. """
     del clock
 
     return RateLimit(allowed=ALLOWED, window_seconds=WINDOW)
 
 
 def claim_all(limit: RateLimit, caller: str = CALLER) -> None:
-    """ Use up one caller's whole allowance. """
+    """ Use all of a caller's allowed attempts. """
     for _attempt in range(ALLOWED):
         assert limit.claim(caller=caller) is None
 
@@ -88,8 +83,7 @@ class TestWhatIsAllowed:
         clock: Callable[[float], None],
         limit: RateLimit
     ) -> None:
-        # Measured from the oldest attempt still inside the window,
-        # which is the one whose leaving makes room.
+        # The wait ends when the oldest attempt leaves the window.
         claim_all(limit=limit)
         clock(WINDOW / 4)
 
@@ -112,9 +106,8 @@ class TestHowTheWindowMoves:
         clock: Callable[[float], None],
         limit: RateLimit
     ) -> None:
-        # What a fixed window gets wrong: at its boundary it gives the
-        # whole allowance back at once, which is twice the allowance
-        # across the edge.  Here the attempts leave one at a time.
+        # Each attempt leaves the window separately. A fixed window
+        # would allow twice the limit across its boundary.
         limit.claim(caller=CALLER)
         clock(WINDOW / 2)
         limit.claim(caller=CALLER)
@@ -129,9 +122,6 @@ class TestHowTheWindowMoves:
         clock: Callable[[float], None],
         limit: RateLimit
     ) -> None:
-        # Counting it would mean a caller who kept asking never came
-        # back inside the window, which is a lockout rather than a
-        # limit.
         claim_all(limit=limit)
         clock(WINDOW / 2)
 
@@ -157,8 +147,7 @@ class TestWhoIsCounted:
         clock: Callable[[float], None],
         limit: RateLimit
     ) -> None:
-        # Otherwise the count grows by one entry per caller for as
-        # long as the process runs.
+        # Remove inactive callers, so that they do not use memory.
         claim_all(limit=limit)
         clock(WINDOW)
 

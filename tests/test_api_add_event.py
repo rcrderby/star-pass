@@ -1,11 +1,9 @@
 #!/usr/bin/env python3
-""" Asking the service to pull an event the search missed into a run.
+""" Tests for adding an uncollected event with the API.
 
-    What pulling one in does is pinned in 'test_adding.py'.  These
-    tests ask a narrower question: that the endpoint answers with the
-    revision the event joined, refuses what may not be pulled in
-    rather than raising, and that the list it was pulled from stops
-    offering it.
+    'test_adding.py' tests the changes to the run. These tests check
+    the response, the refusals, and that the event can no longer be
+    added.
 """
 
 # pylint: disable=missing-function-docstring,missing-class-docstring
@@ -36,23 +34,22 @@ from star_pass_api._problems import PROBLEM_MEDIA_TYPE
 # Constants
 RUNS_PATH = f'{_defaults.API_VERSION_PREFIX}/runs'
 
-# The event nobody searched for, and a title the "practices" calendar's
-# model matches, so the event that arrives is one with roles on it.
+# The event's calendar ID, and a title that matches the "practices"
+# calendar's data model.
 MISSED_ID = 'gcal-missed'
 MISSED_TITLE = 'Adult Scrimmages'
 
-# A title the stand-in model matches by keyword, for the test that
-# replaces the model to say what an event's shift times should be.
+# A title that matches a keyword in the test data model.
 MATCHED_TITLE = 'Wheels of Justice vs Rose City'
 
 
 def events_path(run_id: str) -> str:
-    """ Return the address a run's events are added to. """
+    """ Return the URL for adding events to a run. """
     return f'{RUNS_PATH}/{run_id}/events'
 
 
 def uncollected_path(run_id: str) -> str:
-    """ Return the address of what one run's window left out. """
+    """ Return the URL for a run's uncollected events. """
     return f'{RUNS_PATH}/{run_id}/uncollected'
 
 
@@ -60,10 +57,12 @@ def uncollected_path(run_id: str) -> str:
 def fixture_missed(
     uncollected: UncollectedRepository
 ) -> Callable[..., str]:
-    """ Return a way to record one thing a run's window left out. """
+    """ Return a function that adds an uncollected event to a run's
+        list.
+    """
 
     def record(run_id: str, **overrides: Any) -> str:
-        """ Store the row, replacing any overridden field. """
+        """ Store an uncollected event with the fields in 'overrides'. """
         fields: dict = {
             'id': MISSED_ID,
             'reason': UNCOLLECTED_SEARCH,
@@ -89,16 +88,15 @@ def fixture_add(
     amplify_holds: Callable[..., list],
     service_database: Path
 ) -> Callable[..., Any]:
-    """ Return a way to ask for one event to be pulled in.
+    """ Return a function that adds an event to a run.
 
-        Amplify answers every opportunity read, because a pulled-in
-        event may name one the run has never read.
+        Amplify returns a title for every opportunity.
     """
     del service_database
     amplify_holds()
 
     def send(run_id: str, uncollected_id: str = MISSED_ID) -> Any:
-        """ Ask, and return what the service answered. """
+        """ Send a request, and return the response. """
         return authenticated_client.post(
             events_path(run_id=run_id),
             json={'uncollectedId': uncollected_id}
@@ -111,10 +109,10 @@ def fixture_add(
 def fixture_groups(
     authenticated_client: TestClient
 ) -> Callable[[str], List[Dict[str, Any]]]:
-    """ Return a way to read what a run's window left out. """
+    """ Return a function that reads a run's uncollected events. """
 
     def read(run_id: str) -> List[Dict[str, Any]]:
-        """ Read the groups, failing the test if they were refused. """
+        """ Read the groups, and fail the test if there is an error. """
         response = authenticated_client.get(uncollected_path(run_id=run_id))
 
         assert response.status_code == 200
@@ -143,9 +141,7 @@ class TestWhatPullingOneInAnswers:
         collected: str,
         missed: Callable[..., str]
     ) -> None:
-        # The whole revision, because the screen that asked is redrawn
-        # from it and the figures beside a row are answers about the
-        # revision as a whole.
+        # The response includes every event in the revision.
         missed(run_id=collected)
 
         events = add(run_id=collected).json()['events']
@@ -171,10 +167,7 @@ class TestWhatPullingOneInAnswers:
         missed: Callable[..., str],
         moved_event: str
     ) -> None:
-        # Read under this run's own calendar, which is the only thing
-        # that says what its shift times should have been.  The event
-        # that has just arrived was built by those same rules a moment
-        # ago, so there is nothing to undo on it.
+        # The moved event was edited, but the added event was not.
         missed(run_id=moved_event, title=MATCHED_TITLE)
 
         returned = add(run_id=moved_event).json()['events']
@@ -201,8 +194,7 @@ class TestWhatPullingOneInAnswers:
         collected: str,
         missed: Callable[..., str]
     ) -> None:
-        # Every write records the principal, even while there is one
-        # of them and it is a static token.
+        # Each write records the user who made it.
         missed(run_id=collected)
 
         log = add(run_id=collected).json()['log']
@@ -216,10 +208,8 @@ class TestWhatPullingOneInAnswers:
         missed: Callable[..., str],
         revisions: RevisionRepository
     ) -> None:
-        # Not the first revision. A run that has been revised is
-        # working in the latest one, and an answer built from an
-        # earlier one would show the reviewer a screen without the row
-        # they just added.
+        # The response must be from the current revision, and not the
+        # first one.
         revisions.create(run_id=collected)
         missed(run_id=collected)
 
@@ -241,7 +231,7 @@ class TestTheListItWasPulledFrom:
         groups: Callable[[str], List[Dict[str, Any]]],
         missed: Callable[..., str]
     ) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
-        """ Return the list as it stood before the pull-in and after. """
+        """ Return the list from before and after the event is added. """
         missed(run_id=collected)
         before = groups(collected)[0]['events']
         add(run_id=collected)
@@ -252,10 +242,7 @@ class TestTheListItWasPulledFrom:
         self,
         around: Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]
     ) -> None:
-        # Which is what takes it off the Not collected tab without
-        # anything being deleted. Read on both sides of the pull-in,
-        # because an answer that never offered it would pass a test
-        # that only looked afterwards.
+        # Check the list before and after adding the event.
         before, after = around
 
         assert [before[0]['addable'], after[0]['addable']] == [True, False]
@@ -264,8 +251,6 @@ class TestTheListItWasPulledFrom:
         self,
         around: Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]
     ) -> None:
-        # The entry is what reverting to the first revision gives
-        # back, so pulling one in does not delete it.
         _, after = around
 
         assert [event['id'] for event in after] == [MISSED_ID]
@@ -278,7 +263,6 @@ class TestWhatIsRefused:
         collected: str,
         missed: Callable[..., str]
     ) -> None:
-        # Refused by the endpoint rather than by a disabled button.
         missed(run_id=collected, reason=UNCOLLECTED_EXCLUDED)
 
         answer = add(run_id=collected)
@@ -305,8 +289,8 @@ class TestWhatIsRefused:
         collected: str,
         missed: Callable[..., str]
     ) -> None:
-        # What makes a second arrival of one request a refusal rather
-        # than a second row, and why no idempotency key is needed.
+        # The request does not need an idempotency key, because
+        # repeating it is refused.
         missed(run_id=collected)
         add(run_id=collected)
 
@@ -375,9 +359,8 @@ class TestWhoMayPullOneIn:
         self,
         client: TestClient
     ) -> None:
-        # The revision holding the event is the guard, and it is
-        # stronger than a key: a second arrival finds the run holding
-        # what it asked for and says so.
+        # The request does not need an idempotency key, because
+        # repeating it is refused.
         published = client.get(
             _defaults.API_OPENAPI_PATH
         ).json()['paths'][f'{RUNS_PATH}/{{run_id}}/events']['post']

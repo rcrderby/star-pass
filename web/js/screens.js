@@ -1,15 +1,12 @@
-/* The two screens that are not a reading of one run.
+/* The screens for when there are no runs, and for a failed request.
  *
- * The empty state, which is a specified screen, and what a page that
- * could not reach the service says instead of it -- a frontend that
- * reached nothing and drew the empty state would be telling somebody
- * they have no runs when what happened is that nobody could be asked.
+ * The messages for when there are no runs, and for when the runs cannot
+ * be read. Do not show the first message if the request failed.
  */
 
 import { el, icon } from './dom.js';
 
-/* The three things collecting does, in the order somebody does them.
- * Copy from the design handoff, which is the specification for it. */
+/* The steps to create a run. */
 const STEPS = [
   [
     'number-circle-one',
@@ -17,28 +14,25 @@ const STEPS = [
   ],
   [
     'number-circle-two',
-    'The application reads event data and prepares shifts.'
+    'star-pass collects the events and prepares their shifts.'
   ],
   [
     'number-circle-three',
-    'Review the shifts, make edits, and send them to Amplify.'
+    'Review and edit the shifts, and send them to Amplify.'
   ]
 ];
 
-/* What the page says when the read it starts with did not answer.
- * The default, because listing the runs is what every visit begins
- * with. */
-const NO_RUNS = 'This page could not load your runs';
+/* The default heading for a failed request. */
+const NO_RUNS = 'The runs could not be read';
 
 const LEDE = (
-  'A run is data collected from events in the League Calendar '
-  + 'converted to volunteer shifts that you can review and send to '
-  + 'Amplify.'
+  'A run contains events from the League Calendar, converted to '
+  + 'volunteer shifts that you may review and send to Amplify.'
 );
 
-/** Return the screen shown when no run has been collected yet.
+/** Return the screen for when there are no runs.
  *
- * @param {Function} onCollect What the button does.
+ * @param {Function} onCollect Opens the drawer for a new run.
  * @returns {HTMLElement} The screen.
  */
 export function emptyState(onCollect) {
@@ -49,7 +43,7 @@ export function emptyState(onCollect) {
       'div',
       { class: 'empty-inner' },
       icon('calendar-plus'),
-      el('h1', { text: 'No Runs Yet' }),
+      el('h1', { text: 'There Are No Runs' }),
       el('p', { class: 'empty-lede muted meta', text: LEDE }),
       el(
         'div',
@@ -75,21 +69,18 @@ export function emptyState(onCollect) {
   );
 }
 
-/** Return what a page that could not read what it is made of says.
+/** Return the message for a failed request.
  *
- * The reference is shown whenever there is one, and is the only thing
- * worth showing at 500 and above: the reason is in the service's log
- * under it, deliberately not in the answer.
+ * Shows the reference if there is one. An error with a status of 500 or
+ * above has no reason.
  *
- * The heading is the caller's, because what could not be read is.
+ * The caller supplies the heading.
  *
- * A caller that can ask again passes what asking again does and gets
- * a control for it.  Without one, a reload is the only way on.
+ * Shows a retry button if the caller supplies 'onRetry'.
  *
- * @param {ApiError} error What went wrong.
- * @param {string} [heading] What could not be read.
- * @param {Function} [onRetry] What asking again does, when the caller
- *     can ask again.
+ * @param {ApiError} error The error.
+ * @param {string} [heading] The heading.
+ * @param {Function} [onRetry] Sends the request again.
  * @returns {HTMLElement} The screen.
  */
 export function failureState(error, heading = NO_RUNS, onRetry = null) {

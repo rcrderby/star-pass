@@ -1,11 +1,9 @@
 #!/usr/bin/env python3
-""" Putting a revision's shifts into Amplify.
+""" Send a revision's shifts to Amplify.
 
-    The only thing star-pass does that cannot be undone, so these tests
-    are as much about what is *not* sent as about what is.  Amplify is
-    reached through 'Helpers.send_api_request', which the 'amplify_holds'
-    fixture replaces: no test here makes a live request, and the list it
-    returns is what the send asked for.
+    A send cannot be undone, so these tests also check what is not sent.
+    'amplify_holds' replaces 'Helpers.send_api_request', so there are no
+    live requests. It returns a list of the requests.
 """
 
 # pylint: disable=missing-function-docstring,missing-class-docstring
@@ -39,25 +37,22 @@ from star_pass._send import (
 )
 
 # Constants
-# The opportunity the default event sends to, the row it would create
-# there, and a second opportunity for the tests about batching.
+# The default event's opportunity and shift, and a second opportunity.
 NEED_ID = '905196'
 OTHER_NEED_ID = '905197'
 IDENTITY = (NEED_ID, '2026-09-03', '19:15', '21:30')
 
-# Who a send is recorded as, and what one attempt to send is named.
-# Named rather than called a key: a constant whose name reads as a
-# credential is one the secret scanner stops on.
+# The user who sends, and the idempotency key. Gitleaks flags names
+# that look like credentials.
 PRINCIPAL_ID = 'test-principal'
 SEND_ATTEMPT = 'send-attempt-one'
 
-# What a create request is addressed to, so a test can tell one from a
-# read of the opportunity itself.
+# The end of a create request's URL.
 CREATE_SUFFIX = '/shifts'
 
 
 def creates(sent: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
-    """ Return only the create requests a send made. """
+    """ Return only the create requests. """
     return [
         request for request in sent
         if request['url'].endswith(CREATE_SUFFIX)
@@ -69,11 +64,8 @@ def fixture_already_there(
     amplify_holds: Callable[..., list],
     make_amplify_shift: Callable[..., dict]
 ) -> list:
-    """ Answer as an Amplify that already holds the default shift.
-
-        One fixture rather than two on every test that needs it: the
-        arrangement is a single fact, and spelling it out per test made
-        a test carry more fixtures than the thing it was asking about.
+    """ Return the requests to an Amplify that already has the default
+        shift.
     """
     return amplify_holds({NEED_ID: [make_amplify_shift()]})
 
@@ -85,11 +77,10 @@ def fixture_half_sent(
     collected: str,
     add_second_event: Callable[..., None]
 ) -> str:
-    """ Return a run whose second batch Amplify refused.
+    """ Return a run with a second batch that Amplify refused.
 
-        The arrangement is one fact and three tests ask different
-        things about it, so it is made once: two opportunities, the
-        first created and the second refused.
+        There are two opportunities. The first is created, and the
+        second fails.
     """
     add_second_event(
         date='2026-09-10',
@@ -107,14 +98,14 @@ def fixture_half_sent(
 def fixture_sending(
     connection: sqlite3.Connection
 ) -> Callable[..., Any]:
-    """ Return a way to send one run against the test's database. """
+    """ Return a function that sends a run with the test database. """
 
     def run(
         run_id: str,
         key: str = SEND_ATTEMPT,
         reporter: Reporter = None
     ) -> Any:
-        """ Send the run, reporting nowhere unless asked. """
+        """ Send the run. """
         return send(
             connection=connection,
             run_id=run_id,
@@ -127,29 +118,27 @@ def fixture_sending(
 
 
 class Recording(Reporter):
-    """ A reporter that keeps what it was told, in order.
+    """ A reporter that records each event.
 
-        What a send reports is read by a screen that draws a row per
-        opportunity and counts them against a total, so these tests
-        ask what was said rather than only what was sent.
+        The sending screen uses these events to show its progress.
     """
 
     def __init__(self) -> None:
-        """ Start with nothing recorded. """
+        """ Start with no events. """
         self.started: List[int] = []
         self.steps: List[tuple] = []
         self.opportunities: List[ShiftBatch] = []
 
     def sending_started(self, opportunities: int) -> None:
-        """ Keep how many opportunities the send announced. """
+        """ Record the number of opportunities. """
         self.started.append(opportunities)
 
     def step_started(self, step: str, subject: str = '') -> None:
-        """ Keep which step began, and what it is working on. """
+        """ Record a step and its subject. """
         self.steps.append((step, subject))
 
     def opportunity_sent(self, batch: ShiftBatch) -> None:
-        """ Keep one opportunity's turn. """
+        """ Record an opportunity's result. """
         self.opportunities.append(batch)
 
 
@@ -157,13 +146,7 @@ class Recording(Reporter):
 def fixture_recording(
     amplify_holds: Callable[..., list]
 ) -> Recording:
-    """ Return a recorder, with Amplify holding nothing of its own.
-
-        The arrangement every test about what a send reports shares,
-        except the one asking what it says about an opportunity
-        Amplify already holds -- which builds its own recorder beside
-        'already_there'.
-    """
+    """ Return a recorder, with no shifts in Amplify. """
     amplify_holds()
 
     return Recording()
@@ -177,8 +160,7 @@ class TestWhatReachesAmplify:
         collected: str,
         add_second_event: Callable[..., None]
     ) -> None:
-        # Amplify's create endpoint takes an array, so a second shift
-        # under one opportunity is a longer body, not a second request.
+        # One request can create many shifts.
         add_second_event(date='2026-09-10')
         sent = amplify_holds()
 
@@ -211,7 +193,7 @@ class TestWhatReachesAmplify:
         sending: Callable[..., Any],
         collected: str
     ) -> None:
-        # Amplify takes a start and a length, never a start and an end.
+        # Amplify uses a start and a length, with no end.
         sent = amplify_holds()
 
         sending(collected)
@@ -232,8 +214,7 @@ class TestWhatReachesAmplify:
         sending: Callable[..., Any],
         collected: str
     ) -> None:
-        # The read is what says which rows are missing, so a create
-        # made before it would be a create made without knowing.
+        # Read first, to find the missing shifts.
         sent = amplify_holds()
 
         sending(collected)
@@ -266,8 +247,7 @@ class TestWhatReachesAmplify:
         sending: Callable[..., Any],
         collected: str
     ) -> None:
-        # An empty create request would be a write to a live volunteer
-        # system asking for nothing.
+        # Do not send an empty create request.
         sent = already_there
 
         sending(collected)
@@ -297,10 +277,8 @@ class TestWhatASendReports:
         add_second_event: Callable[..., None],
         recording: Recording
     ) -> None:
-        # The total a screen counts progress against, and the only
-        # place it can come from once a send is under way: reading the
-        # preview for it would ask Amplify about a run being written
-        # to.
+        # The sending screen needs this total, because it does not read
+        # a preview during a send.
         add_second_event(
             date='2026-09-10',
             roles=(EventRole(need_id=OTHER_NEED_ID, slots=2),)
@@ -317,10 +295,7 @@ class TestWhatASendReports:
         add_second_event: Callable[..., None],
         recording: Recording
     ) -> None:
-        # The other half of the figure, and what says it counts
-        # opportunities rather than events: the send makes one request
-        # per opportunity, so two events sharing one is one thing to
-        # work through.
+        # Count the opportunities, and not the events.
         add_second_event(date='2026-09-10')
 
         sending(collected, reporter=recording)
@@ -333,8 +308,8 @@ class TestWhatASendReports:
         collected: str,
         recording: Recording
     ) -> None:
-        # As a value beside the step rather than words inside it: a
-        # screen addressing a row cannot read English.
+        # The opportunity's ID is a separate value, so the screen can
+        # find its row.
         sending(collected, reporter=recording)
 
         assert recording.steps == [(STEP_READ_OPPORTUNITY, NEED_ID)]
@@ -357,10 +332,8 @@ class TestWhatASendReports:
         sending: Callable[..., Any],
         collected: str
     ) -> None:
-        # Nothing is created for it, and it is still an opportunity
-        # the send finished with. Reported only when rows were
-        # created, its row on a screen could never leave "sending" and
-        # the count of what is done would stop short of the total.
+        # Report each opportunity, even if it has no new shifts.
+        # Otherwise, its row would not finish.
         del already_there
         watching = Recording()
 
@@ -420,7 +393,7 @@ class TestWhatIsWrittenDown:
         sent: SentShiftRepository,
         collected: str
     ) -> None:
-        # The record says what this run created, not what Amplify has.
+        # Record only the shifts this run creates.
         del already_there
 
         sending(collected)
@@ -435,9 +408,7 @@ class TestWhatIsWrittenDown:
         collected: str,
         add_second_event: Callable[..., None]
     ) -> None:
-        # The batch that reached Amplify held one of the two rows the
-        # revision asks for; recording both would claim this run
-        # created a shift it deliberately did not send.
+        # Only one of the two shifts is new.
         del already_there
         add_second_event(date='2026-09-10')
 
@@ -454,8 +425,7 @@ class TestWhatIsWrittenDown:
         runs: RunRepository,
         collected: str
     ) -> None:
-        # One fact rather than two: a run becoming sent and the time it
-        # was sent are what the repository writes in one statement.
+        # The status and the time are saved together.
         amplify_holds()
 
         sending(collected)
@@ -471,7 +441,7 @@ class TestWhatIsWrittenDown:
         runs: RunRepository,
         collected: str
     ) -> None:
-        # Nothing is left for it to do, which is what the status says.
+        # There is nothing left to send.
         del already_there
 
         sending(collected)
@@ -486,8 +456,8 @@ class TestWhatIsWrittenDown:
         run_id: str,
         revision: int
     ) -> None:
-        # Saying it had sent would make a recollection refuse to
-        # replace a run that has put nothing into Amplify.
+        # A run that did not send any shifts can still be collected
+        # again.
         del revision
         amplify_holds()
         runs.set_status(run_id=run_id, status=RUN_STATUS_UNSENT)
@@ -509,8 +479,7 @@ class TestWhatIsWrittenDown:
         half_sent: str,
         sent: SentShiftRepository
     ) -> None:
-        # What raised is unfinished, not undone: those rows are in
-        # Amplify and cannot be taken back.
+        # These shifts are already in Amplify.
         assert sent.already_sent(run_id=half_sent) == {IDENTITY}
 
     def test_nothing_is_recorded_for_a_request_that_failed(
@@ -518,7 +487,7 @@ class TestWhatIsWrittenDown:
         half_sent: str,
         sent: SentShiftRepository
     ) -> None:
-        # What that request did is exactly what is unknown.
+        # It is not known whether this request created any shifts.
         assert not [
             shift for shift in sent.list_for_run(run_id=half_sent)
             if shift.need_id == OTHER_NEED_ID
@@ -526,11 +495,11 @@ class TestWhatIsWrittenDown:
 
 
 def _refusing_the_second_create() -> Callable[[dict], dict]:
-    """ Return a script whose second create request fails. """
+    """ Return responses that fail the second create request. """
     created: List[str] = []
 
     def body_for(request: Dict[str, Any]) -> dict:
-        """ Answer a read, and refuse the second create. """
+        """ Answer a read, and reject the second create request. """
         url = request['url']
 
         if not url.endswith(CREATE_SUFFIX):
@@ -554,8 +523,8 @@ class TestWhatStopsASend:
         collected: str,
         add_second_event: Callable[..., None]
     ) -> None:
-        # A missing shift is invisible until volunteers cannot sign up,
-        # so the run stops rather than sending the rest.
+        # One blocked event stops the whole send, so that no shifts are
+        # missed.
         add_second_event(category=None, roles=())
         sent = amplify_holds()
 
@@ -595,7 +564,7 @@ class TestWhatStopsASend:
         sending: Callable[..., Any],
         collected: str
     ) -> None:
-        # Refused before reading Amplify.
+        # The run is refused before the service reads Amplify.
         sent = amplify_holds()
         runs.mark_sent(run_id=collected, status=RUN_STATUS_SENT)
 

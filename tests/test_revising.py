@@ -1,14 +1,10 @@
 #!/usr/bin/env python3
-""" Sealing the revision a run is working in, and going back to one.
+""" Tests for saving a revision and reverting to one.
 
-    An edit changes a revision in place, so what a reviewer has at any
-    moment is only recoverable if something fixed it first.  Sealing
-    is what fixes it; reverting is what going back to it means.
+    Saving adds a revision, and reverting adds a copy of an earlier one.
 
-    Two things these pin that nothing else can: that a revert adds one
-    revision rather than sealing and then reverting, and that going
-    back to the revision a collection filled drops the events somebody
-    pulled in by hand.
+    A revert must add only one revision. Reverting to revision 1 must
+    remove the events a user added.
 """
 
 # pylint: disable=missing-function-docstring,missing-class-docstring
@@ -36,10 +32,10 @@ from star_pass._revising import revert, seal
 def fixture_sealing(
     connection: sqlite3.Connection
 ) -> Callable[..., Any]:
-    """ Return a way to seal one run's current revision. """
+    """ Return a function that saves a run's current revision. """
 
     def apply(run_id: str) -> Any:
-        """ Seal it and return the revision that was opened. """
+        """ Save the current revision, and return the new one. """
         return seal(connection=connection, run_id=run_id)
 
     return apply
@@ -49,10 +45,10 @@ def fixture_sealing(
 def fixture_reverting(
     connection: sqlite3.Connection
 ) -> Callable[..., Any]:
-    """ Return a way to take one run back to an earlier revision. """
+    """ Return a function that reverts a run. """
 
     def apply(run_id: str, number: int) -> Any:
-        """ Go back to it and return the revision that was opened. """
+        """ Revert to a revision, and return the new one. """
         return revert(
             connection=connection,
             run_id=run_id,
@@ -67,17 +63,14 @@ def fixture_pulled_in(
     events: EventRepository,
     make_event: Callable[..., Event]
 ) -> Callable[..., None]:
-    """ Return a way to put a hand-added event into a revision.
+    """ Return a function that adds a manually added event to a
+        revision.
 
-        Written straight into the revision rather than through the
-        operation that pulls one in: what these tests ask about is
-        what happens to such an event afterwards, and arranging it the
-        long way would make the calendar and the search part of the
-        arrangement.
+        Adds the event directly, without using the calendar.
     """
 
     def add(run_id: str, revision: int) -> None:
-        """ Add one event, marked as somebody having pulled it in. """
+        """ Add an event, and mark it as added by a user. """
         events.add(
             run_id=run_id,
             revision=revision,
@@ -91,10 +84,10 @@ def fixture_pulled_in(
 def fixture_numbers(
     revisions: RevisionRepository
 ) -> Callable[[str], Any]:
-    """ Return a way to read the revisions a run has been through. """
+    """ Return a function that lists a run's revisions. """
 
     def listed(run_id: str) -> Any:
-        """ Return their numbers, oldest first. """
+        """ Return the revisions' numbers, oldest to newest. """
         return [
             revision.number
             for revision in revisions.list_all(run_id=run_id)
@@ -121,9 +114,7 @@ class TestWhatSealingOpens:
         events: EventRepository,
         sealing: Callable[..., Any]
     ) -> None:
-        # Sealing marks where the work has got to. The work carries
-        # on in the revision it opened, so that revision starts as
-        # what the reviewer was looking at.
+        # The new revision starts as a copy of the saved one.
         opened = sealing(collected)
 
         assert [
@@ -153,8 +144,6 @@ class TestWhatSealingLeavesAlone:
         make_event: Callable[..., Event],
         sealing: Callable[..., Any]
     ) -> None:
-        # Which is the whole point: what a revision held is still
-        # there to go back to after the work has moved on.
         sealing(collected)
         events.add(
             run_id=collected,
@@ -173,10 +162,9 @@ class TestWhatSealingLeavesAlone:
         collected: str,
         sealing: Callable[..., Any]
     ) -> None:
-        # The change count on a revision is what was done while it was
-        # current, so an entry written as one opens would have every
-        # sealed revision starting at a change nobody made. Who sealed
-        # it is recorded against the key instead.
+        # A change log entry would count as a change in the new
+        # revision. The idempotency key's record includes who saved the
+        # revision.
         sealing(collected)
 
         assert change_log.list_all(run_id=collected) == []
@@ -202,8 +190,7 @@ class TestWhatCannotBeSealed:
         run_id: str,
         sealing: Callable[..., Any]
     ) -> None:
-        # The first revision belongs to the collection, which labels
-        # it for what filled it.
+        # Only a collection can add the first revision.
         with pytest.raises(ValidationError) as error:
             sealing(run_id)
 
@@ -224,8 +211,6 @@ class TestWhatCannotBeSealed:
         self,
         sealing: Callable[..., Any]
     ) -> None:
-        # A run that is not there is the caller's to report, because
-        # what it means depends on how it was asked for.
         assert sealing('no-such-run') is None
 
 
@@ -260,15 +245,10 @@ class TestWhatTheCollectionsRevisionHolds:
         events: EventRepository,
         reverting: Callable[..., Any]
     ) -> None:
-        # A revision's kind is fixed when it is opened, and an edit
-        # changes the current revision in place, so revision 1 holds
-        # the collection plus whatever was edited before the first
-        # seal.  Its name says how it came to exist, not what it
-        # holds, and the wording in 'web/phrases.json' says the same.
+        # Revision 1 includes edits made before the first save.
+        # 'web/phrases.json' also explains this.
         #
-        # Reverting here therefore gives the edit back.  A revert that
-        # returned the run as the calendar gave it would be a
-        # different operation, and this is what would have to change.
+        # Reverting to revision 1 keeps those edits.
         row = events.list_all(run_id=collected, revision=1)[0]
         role = row.roles[0]
 
@@ -310,8 +290,7 @@ class TestWhatRevertingOpens:
         reverting: Callable[..., Any],
         sealing: Callable[..., Any]
     ) -> None:
-        # Revision 2 is where the second event was added, so going
-        # back to revision 1 is asking for the run without it.
+        # The second event was added in revision 2.
         sealing(collected)
         pulled_in(collected, 2)
 
@@ -362,10 +341,8 @@ class TestHowManyRevisionsARevertAdds:
         reverting: Callable[..., Any],
         sealing: Callable[..., Any]
     ) -> None:
-        # The decision this pins: nothing a revert does is
-        # destructive, so the revision it leaves is already safe at
-        # its own number and sealing it first would add a second
-        # revision holding an identical copy of it.
+        # A revert must not also save the current revision, because that
+        # would add another copy.
         sealing(collected)
 
         reverting(collected, 1)
@@ -379,9 +356,6 @@ class TestHowManyRevisionsARevertAdds:
         pulled_in: Callable[..., None],
         reverting: Callable[..., Any]
     ) -> None:
-        # Which is what makes a revert something that can itself be
-        # reverted: what was on the screen is still readable at the
-        # number it was under.
         pulled_in(collected, 1)
 
         reverting(collected, 1)
@@ -397,9 +371,8 @@ class TestHowManyRevisionsARevertAdds:
         collected: str,
         reverting: Callable[..., Any]
     ) -> None:
-        # For the reason sealing writes none: the count on a revision
-        # is what was done while it was current, and who reverted is
-        # recorded against the key instead.
+        # A change log entry would count as a change in the new
+        # revision.
         reverting(collected, 1)
 
         assert change_log.list_all(run_id=collected) == []
@@ -413,10 +386,9 @@ class TestTheEventsSomebodyPulledIn:
         pulled_in: Callable[..., None],
         reverting: Callable[..., Any]
     ) -> None:
-        # Revision 1 is the run as the calendar gave it, so an event
-        # somebody pulled in is not part of what it holds -- and the
-        # row saying the collection left it out was never deleted, so
-        # dropping it here is what offers it again.
+        # Reverting to revision 1 removes the events a user added. They
+        # are still in the list of uncollected events, so they can be
+        # added again.
         pulled_in(collected, 1)
 
         opened = reverting(collected, 1)
@@ -437,8 +409,7 @@ class TestTheEventsSomebodyPulledIn:
         reverting: Callable[..., Any],
         sealing: Callable[..., Any]
     ) -> None:
-        # A later revision holds whatever it held, hand-added or not:
-        # what is being asked for is that revision, not the calendar.
+        # Reverting to a later revision keeps the events a user added.
         sealing(collected)
         pulled_in(collected, 2)
         sealing(collected)
@@ -460,8 +431,7 @@ class TestTheEventsSomebodyPulledIn:
         pulled_in: Callable[..., None],
         reverting: Callable[..., Any]
     ) -> None:
-        # A role left behind would be a row pointing at an event the
-        # revision no longer holds.
+        # Removing an event must also remove its roles.
         pulled_in(collected, 1)
 
         opened = reverting(collected, 1)
@@ -512,8 +482,6 @@ class TestWhatCannotBeRevertedTo:
         self,
         reverting: Callable[..., Any]
     ) -> None:
-        # For the reason sealing reports one that way: what a missing
-        # run means depends on how it was asked for.
         assert reverting('no-such-run', 1) is None
 
 

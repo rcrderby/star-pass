@@ -1,13 +1,11 @@
 #!/usr/bin/env python3
-""" What carries a database that already exists forward.
+""" Updates the schema of an existing database.
 
-    Separate from the schema statements beside it: a
-    'CREATE TABLE IF NOT EXISTS' does nothing to a table that already
-    exists, so a column added to one arrives here or not at all.
+    'CREATE TABLE IF NOT EXISTS' does not change an existing table, so a
+    new column needs a migration.
 
-    A version's steps are fixed once a release has run them.  A
-    database carried past a step never runs it again, so a correction
-    is a further step.
+    Do not change a version's steps after it is released, because an
+    updated database does not run them again. Add a new version.
 """
 
 # Imports - Python Standard Library
@@ -16,29 +14,26 @@ from dataclasses import dataclass
 
 @dataclass(frozen=True)
 class Step:
-    """ One statement that carries a database forward.
+    """ A migration step.
 
-        A step adds a column, declared exactly as the create above
-        declares it, fills one that arrived empty, or removes one.
+        A step adds a column, sets its values, or removes it. A new
+        column's definition must match the schema.
 
         Attributes:
             table (str):
-                Table the step is about.
+                The table the step changes.
 
             column (str):
-                The column that says whether the step still has
-                something to do.  Every step of a version is asked
-                this before any of them runs, which lets a fill be
-                gated on the column it fills.
+                The column that shows whether the step needs to run. All
+                of a version's steps are checked before any of them run.
 
             removes (bool):
-                Which way the question reads.  A step that adds or
-                fills has something to do while its column is
-                **absent**; a step that removes one has something to
-                do while it is still **there**.
+                Whether the step removes the column. If True, the step
+                runs when the column **exists**. Otherwise, it runs
+                when the column **does not exist**.
 
             statement (str):
-                What to run.
+                The statements to run.
     """
 
     table: str
@@ -47,22 +42,15 @@ class Step:
     removes: bool = False
 
 
-# What carries a database that already exists forward, by the version
-# each step raises it to.  A step runs on a database below its version
-# whose table still lacks the column, so a database that predates the
-# table itself is given the current table by the statements above and
-# leaves the step nothing to add.
+# The migration steps for each schema version. They run only if the
+# database has an earlier version. A new table already has the current
+# columns, so its steps do not run.
 #
-# A version's steps are fixed once a release has run them.
+# Do not change the steps in a released version.
 MIGRATIONS = {
     4: (
-        # Which process is holding a job, so a sweep of what a stopped
-        # process left behind leaves alone what it never held.  The
-        # service and the command line share a database, and a sweep
-        # that took everything unfinished would mark a live send
-        # interrupted.  The default is a literal because a schema
-        # statement takes one; it is the value of
-        # '_records.JOB_HOLDER_SERVICE'.
+        # The process that runs the job. The default must be the value
+        # of '_records.JOB_HOLDER_SERVICE'.
         Step(
             table='jobs',
             column='held_by',
@@ -73,11 +61,9 @@ MIGRATIONS = {
         ),
     ),
     7: (
-        # How a revision came to exist, and the revision it was made
-        # from, so that each client words them itself.  The empty
-        # default is what SQLite requires of a NOT NULL column added
-        # to a table that has rows; the four statements below correct
-        # it in the same transaction.
+        # The kind of revision, and its source revision. SQLite
+        # requires a default for a new NOT NULL column. The next four
+        # steps set the values.
         Step(
             table='revisions',
             column='kind',
@@ -91,14 +77,11 @@ MIGRATIONS = {
             column='source',
             statement='ALTER TABLE revisions ADD COLUMN source INTEGER'
         ),
-        # Each sentence the old 'label' column holds, read back into
-        # what it says.  These four strings are the English that
-        # pre-version-7 code wrote into the database, so they match
-        # stored data and are not labels: the wording a client shows
-        # changes without them.
+        # Convert each 'label' to a kind. Do not change these strings,
+        # because they must match the values in the database.
         #
-        # Gated on 'kind', which every step of a version is asked
-        # about before any of them runs and so is still absent here.
+        # These steps check for 'kind' before any step runs, so it does
+        # not exist yet.
         Step(
             table='revisions',
             column='kind',
@@ -137,11 +120,10 @@ MIGRATIONS = {
                 "WHERE label LIKE 'Reverted to revision %'"
             )
         ),
-        # And the sentence goes: an insert names 'kind' and 'source'
-        # and not 'label', so a NOT NULL 'label' would refuse every
-        # revision.  A column and not the table -- 'events' points at
-        # 'revisions' with a cascade, so rebuilding the table the
-        # portable way would delete every event in the database.
+        # Remove 'label', because it is NOT NULL and new revisions do
+        # not have a value for it. Do not rebuild the 'revisions'
+        # table. The foreign key from 'events' cascades, so that would
+        # delete every event.
         Step(
             table='revisions',
             column='kind',
@@ -149,13 +131,10 @@ MIGRATIONS = {
         )
     ),
     8: (
-        # What a shift asks of its event, on the event's role rather
-        # than the run's opportunity.  One Amplify listing can be
-        # named by categories that time it differently -- need 905196
-        # by three -- and a table keyed '(run_id, need_id)' holds only
-        # one of them.  The defaults are what SQLite requires of a NOT
-        # NULL column added to a table that has rows; the fill below
-        # replaces them.
+        # Each role's timing and default volunteer slots. Categories can
+        # use the same opportunity with different timing. SQLite
+        # requires a default for a new NOT NULL column. The next step
+        # sets the values.
         Step(
             table='event_roles',
             column='offset_start',
@@ -187,10 +166,8 @@ MIGRATIONS = {
                 'ADD COLUMN default_slots INTEGER NOT NULL DEFAULT 0'
             )
         ),
-        # Every role takes the timing of the opportunity it names,
-        # which is what that role was collected with.  'default_slots'
-        # falls back to what the role holds, the nearest true thing
-        # for a role whose opportunity is missing.
+        # Copy the timing from each role's opportunity. If there is no
+        # opportunity, 'default_slots' uses the role's volunteer slots.
         Step(
             table='event_roles',
             column='offset_start',
@@ -218,11 +195,8 @@ MIGRATIONS = {
                 '), event_roles.slots)'
             )
         ),
-        # And the opportunity keeps what Amplify says about the
-        # listing and nothing else.  These are gated the other way
-        # round -- something to do while the column is still there --
-        # because each replacing column is on another table and offers
-        # no companion gate to borrow.
+        # Remove the opportunity columns that are now part of each role.
+        # These steps run only if the columns exist.
         Step(
             table='opportunities',
             column='max_length',
@@ -257,10 +231,8 @@ MIGRATIONS = {
         )
     ),
     9: (
-        # The category the collection matched, which is what an undo
-        # puts the event back under and what 'was_edited' compares
-        # against.  Nullable, because a collection matches nothing for
-        # some titles.
+        # The category from the collection, used by an undo and by
+        # 'was_edited'. It is null when there was no match.
         Step(
             table='events',
             column='collected_category',
@@ -268,10 +240,8 @@ MIGRATIONS = {
                 'ALTER TABLE events ADD COLUMN collected_category TEXT'
             )
         ),
-        # Every event takes the category it is under, the nearest true
-        # thing about a row that predates the column: an unedited
-        # event is under what it was collected under, and an edited
-        # one holds nothing else that says what that was.
+        # Use each event's current category, because its collected
+        # category was not stored.
         Step(
             table='events',
             column='collected_category',
@@ -279,13 +249,9 @@ MIGRATIONS = {
         )
     ),
     10: (
-        # What an edit did, as the operation it was and the values it
-        # carried, so that each client words it itself.  The defaults
-        # are what SQLite requires of a NOT NULL column added to a
-        # table that has rows, and nothing fills them: recovering an
-        # operation from prose would be a migration written against
-        # English.  An entry that predates this version says only when
-        # it was made, by whom, and in which revision.
+        # The edit's action and values. SQLite requires a default for a
+        # new NOT NULL column. Existing entries do not have these
+        # values.
         Step(
             table='change_log',
             column='action',
@@ -332,10 +298,8 @@ MIGRATIONS = {
             column='need_id',
             statement='ALTER TABLE change_log ADD COLUMN need_id TEXT'
         ),
-        # And the sentence goes: an insert names 'action' and not
-        # 'entry', so a NOT NULL 'entry' would refuse every entry.  A
-        # column and not the table -- 'change_log' points at 'runs'
-        # with a cascade.
+        # Remove 'entry', because it is NOT NULL and new entries do not
+        # have a value for it.
         Step(
             table='change_log',
             column='entry',
@@ -344,11 +308,8 @@ MIGRATIONS = {
         )
     ),
     11: (
-        # What the calendar's description says, on the event and on
-        # the row an event may be added from.  Nullable and filled
-        # with nothing: a note comes only from reading the calendar,
-        # so a row that predates the column reads as having no note
-        # until its run is collected again.
+        # The calendar event's note. It is null until the run is
+        # collected again.
         Step(
             table='events',
             column='calendar_note',
@@ -366,7 +327,7 @@ MIGRATIONS = {
         )
     ),
     12: (
-        # The volunteer count sent with each shift.
+        # The number of volunteer slots sent with each shift.
         Step(
             table='sent_shifts',
             column='slots',

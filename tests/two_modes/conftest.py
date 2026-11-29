@@ -1,16 +1,11 @@
 #!/usr/bin/env python3
-""" Asking both modes the same thing, and comparing the two answers.
+""" Fixtures that compare the local and remote clients.
 
-    The command line works with no server running, which only holds
-    while both modes answer the same question the same way.  So every
-    operation is asked of both and the answers are compared -- not
-    described and checked separately, which would compare two
-    descriptions rather than two answers.
+    Both modes must return the same results, so these tests run each
+    operation in both modes and compare the results.
 
-    A directory with a conftest of its own rather than a module, so the
-    two halves of the comparison -- the reads and the writes -- can be
-    two files sharing this harness.  Everything the rest of the suite
-    uses is inherited from the conftest above.
+    The tests for reads and writes both use these fixtures. The
+    fixtures in 'tests/conftest.py' are also available.
 """
 
 # pylint: disable=missing-function-docstring,missing-class-docstring
@@ -31,37 +26,34 @@ from star_pass_client import ApiProblem, Client, LocalClient
 from two_modes._asked import A_COLLECTION
 
 # Constants
-# Where the in-process application answers.  A name rather than a host:
-# nothing resolves it, because nothing sends to it.
+# The application's URL. Requests are not sent over a network.
 SERVICE_URL = 'http://star-pass.test'
 
 
 class InProcessAdapter(BaseAdapter):
-    """ Hands a request to an application instead of to a socket.
+    """ Send requests to an application in this process.
 
-        Counts what it was asked for, which lets a test prove the
-        remote half was really used.
+        Records each request, so a test can check that the remote client
+        was used.
 
-        Waits for what the request started.  A write the service
-        answers leaves a job running on a thread and answers before
-        that job is done; the local half has no such gap.  Without the
-        wait, a comparison would pass or fail depending on which
-        thread got there first.
+        The service returns before a job finishes, but the local client
+        does not. Wait for each job, so that the results can be
+        compared.
     """
 
     def __init__(
         self,
         served_by: TestClient
     ) -> None:
-        """ Answer through the given application. """
+        """ Save the application's client. """
         super().__init__()
         self._served_by = served_by
         self.requests: List[str] = []
 
-    # Stands in for a transport adapter and never reaches a socket.
+    # This adapter does not use a network connection.
     # pylint: disable=arguments-differ
     def send(self, request, **kwargs) -> Response:
-        """ Return what the application answered. """
+        """ Return the application's response. """
         del kwargs
 
         self.requests.append(request.url)
@@ -86,7 +78,9 @@ class InProcessAdapter(BaseAdapter):
         return response
 
     def close(self) -> None:
-        """ Release nothing: the application is not this test's. """
+        """ Keep the application open, because the test did not create
+            it.
+        """
         return None
 
 
@@ -94,11 +88,9 @@ class InProcessAdapter(BaseAdapter):
 def fixture_adapter(
     started_client: TestClient
 ) -> InProcessAdapter:
-    """ Return the adapter the remote client answers through.
+    """ Return the remote client's adapter.
 
-        A service whose jobs can be waited for, because the adapter
-        waits for them: what these tests compare is what each mode has
-        finished doing.
+        The adapter waits for the service's jobs.
     """
     return InProcessAdapter(served_by=started_client)
 
@@ -108,7 +100,7 @@ def fixture_remote_client(
     adapter: InProcessAdapter,
     api_credential: str
 ) -> Client:
-    """ Return the real remote client, answered in process. """
+    """ Return a remote client for the application in this process. """
     session = Session()
     session.mount(SERVICE_URL, adapter)
 
@@ -123,7 +115,7 @@ def fixture_remote_client(
 def fixture_local_client(
     connect_to_database: Callable[[], sqlite3.Connection]
 ) -> LocalClient:
-    """ Return a local client on the same database. """
+    """ Return a local client for the same database. """
     return LocalClient(connect_to=connect_to_database)
 
 
@@ -131,12 +123,10 @@ def fixture_local_client(
 def fixture_collecting_service(
     monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """ Replace the collecting itself in both modes.
+    """ Replace the collection in both modes.
 
-        What a collection does is pinned in 'test_collect.py'.  What
-        these tests ask is whether the two modes create the same
-        things and refuse the same requests, which the reading of a
-        calendar would only slow down.
+        'test_collect.py' tests collections. These tests compare what
+        the two modes create and refuse.
     """
 
     def nothing(
@@ -145,7 +135,7 @@ def fixture_collecting_service(
         reporter: Any,
         principal_id: str
     ) -> None:
-        """ Stand in for the collection. """
+        """ Replace the collection. """
         del connection, run_id, reporter, principal_id
 
     monkeypatch.setattr('star_pass_api._runs.collect', nothing)
@@ -158,11 +148,9 @@ def fixture_collecting_service(
 def fixture_collected_in_both(
     both: Callable[..., Tuple[Any, Any]]
 ) -> Tuple[str, str]:
-    """ Return a run each mode collected, for asking about again.
+    """ Return a run that was collected in each mode.
 
-        Two runs rather than one: each mode mints its own identifier,
-        and a recollection is about a run rather than about a shape,
-        so the pair is what a comparison needs.
+        Each mode creates its own run ID.
     """
     local, remote = both('collect_run', body=A_COLLECTION)
 
@@ -175,16 +163,14 @@ def fixture_both(
     local_client: LocalClient,
     remote_client: Client
 ) -> Callable[..., Tuple[Any, Any]]:
-    """ Return a way to ask both clients the same thing.
+    """ Return a function that runs an operation in both modes.
 
-        The count of requests the adapter saw is checked around the
-        pair, because comparing two answers proves nothing unless they
-        came from different places: a harness that asked one client
-        twice would compare an answer with itself and pass.
+        It checks that the service gets one request, so that the local
+        client's result is not compared with itself.
     """
 
     def ask(operation: str, **parameters: Any) -> Tuple[Any, Any]:
-        """ Return what each client answered, local first. """
+        """ Return the local result, and then the remote result. """
         return asked(
             operation=operation,
             local=parameters,
@@ -196,12 +182,9 @@ def fixture_both(
         local: dict,
         remote: dict
     ) -> Tuple[Any, Any]:
-        """ Ask each client with parameters of its own.
+        """ Run an operation with different parameters in each mode.
 
-            A run is minted by whichever mode collected it, so an
-            operation addressing one is asked with a different
-            identifier in each mode.  What is compared is still one
-            answer from each.
+            Each mode has its own run ID.
         """
         before = len(adapter.requests)
         answers = (
@@ -223,14 +206,14 @@ def fixture_both(
 
 @pytest.fixture(name='problem_from')
 def fixture_problem_from() -> Callable[..., ApiProblem]:
-    """ Return a way to read the failure an operation raised. """
+    """ Return a function that returns an operation's error. """
 
     def raised(
         client: Any,
         operation: str,
         **parameters: Any
     ) -> ApiProblem:
-        """ Return the failure, failing the test if there was none. """
+        """ Return the error. Fail the test if there is no error. """
         with pytest.raises(ApiProblem) as error:
             getattr(client, operation)(**parameters)
 
@@ -245,11 +228,11 @@ def fixture_both_refuse(
     remote_client: Client,
     problem_from: Callable[..., ApiProblem]
 ) -> Callable[..., int]:
-    """ Return a way to check both modes refuse one thing the same way.
+    """ Return a function that checks that both modes refuse a request
+        in the same way.
 
-        The run identifiers differ, because each mode minted its own,
-        so they are taken out of the messages before those are
-        compared.  What is left is the wording, which must not differ.
+        Each mode has its own run ID, so remove the IDs before comparing
+        the messages.
     """
 
     def refused(
@@ -257,7 +240,7 @@ def fixture_both_refuse(
         operation: str = 'recollect_run',
         **parameters: Any
     ) -> int:
-        """ Return the status both modes refused with. """
+        """ Return the status code from both modes. """
         local_run, remote_run = collected
         local = problem_from(
             local_client,

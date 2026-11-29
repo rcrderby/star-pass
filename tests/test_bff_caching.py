@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-""" The 'Cache-Control' header on the front end's responses.
+""" Tests for the 'Cache-Control' header in the frontend's responses.
 
-    The web UI's files have 'no-cache'.  Proxied API responses keep
+    The web UI's files have 'no-cache'. Proxied API responses keep
     the API's own header.
 """
 

@@ -1,8 +1,7 @@
-""" Unit tests for star_pass.amplify_responses.
+""" Tests for star_pass.amplify_responses.
 
-    No network calls are made: helpers.send_api_request is monkeypatched
-    (for the reader methods) or the network methods are replaced directly
-    (for the summary-composition tests).
+    Tests replace 'helpers.send_api_request' or the methods that use it,
+    so there are no live requests.
 """
 # pylint: disable=missing-function-docstring,missing-class-docstring
 # pylint: disable=protected-access,redefined-outer-name
@@ -40,8 +39,8 @@ from star_pass import amplify_responses, _summary_window
 # Constants
 PER_PAGE = _defaults.AMPLIFY_RESPONSES_PER_PAGE
 
-# Two active responses on shift S1, one inactive on S1, one active on S2.
-# Shared by the count and summary tests.
+# S1 has two active responses and one inactive one, and S2 has one
+# active response.
 SAMPLE_RESPONSES = [
     {'response_status': 'active', 'shift': {'id': 'S1'}},
     {'response_status': 'active', 'shift': {'id': 'S1'}},
@@ -49,24 +48,23 @@ SAMPLE_RESPONSES = [
     {'response_status': 'active', 'shift': {'id': 'S2'}},
 ]
 
-# A fixed 'now' keeps the upcoming-shift filter deterministic.
+# Use a fixed time, so that the same shifts are always in the summary's
+# dates.
 NOW = datetime(2026, 7, 14, 9, 0, 0)
-# A window wide enough to reach every sample shift, used by the tests
-# that exercise composition, ordering, and counting rather than the day
-# window itself.  NOW is day one, so this reaches 2026-07-22.
+# A window that includes every sample shift, up to 2026-07-22.
 WIDE_DAYS = 9
 WIDE_WINDOW_END = datetime(2026, 7, 22, 23, 59, 59, 999999)
 
 
 def _mock_response(payload: dict) -> Mock:
-    # Stand-in for a requests.Response whose .json() returns the payload.
+    # A response with a JSON body.
     response = Mock()
     response.json.return_value = payload
     return response
 
 
 def _shift(shift_id: str, start: str, end: str, slots: str = '8') -> dict:
-    # Minimal shift object in the shape GET /needs/{id} returns.
+    # Return a shift in the format of GET /needs/{id}.
     return {'id': shift_id, 'start': start, 'end': end, 'slots': slots}
 
 
@@ -83,8 +81,8 @@ class TestCountSignupsByShift:
         assert not count_signups_by_shift(responses)
 
     def test_numeric_shift_ids_key_on_strings(self):
-        # The API returns numeric IDs in some payloads; counts must key
-        # on strings so the summary's lookups match.
+        # The API can return numeric IDs, but the counts must use
+        # strings.
         responses = [
             {'response_status': 'active', 'shift': {'id': 13345369}},
         ]
@@ -93,7 +91,7 @@ class TestCountSignupsByShift:
 
 class TestFormatTimeRange:
     def test_writes_the_meridiem_once_for_a_same_half_range(self):
-        # How the posts are written by hand: "6:00-7:00 p.m.".
+        # The format is "6:00-7:00 p.m.".
         when = _format_time_range(
             datetime(2025, 12, 17, 18, 0),
             datetime(2025, 12, 17, 19, 0)
@@ -120,7 +118,7 @@ class TestFormatTimeRange:
 
 class TestFormatSlotWhen:
     def test_formats_the_time_range_only(self):
-        # The date lives in the day heading, not on every line.
+        # The date is in the heading, and not on each line.
         when = _format_slot_when(
             _shift('S1', '2025-12-17 18:00:00', '2025-12-17 19:00:00')
         )
@@ -136,8 +134,6 @@ class TestFormatSlotWhen:
 
 class TestDateFormatting:
     def test_long_date_has_no_padded_day_and_a_comma(self):
-        # Written the way a person would: "August 3, 2026", not
-        # "August 03 2026".
         assert _format_long_date(datetime(2026, 8, 3)) == (
             'Monday, August 3, 2026'
         )
@@ -148,7 +144,6 @@ class TestDateFormatting:
         )
 
     def test_short_date_omits_the_year(self):
-        # The summary title already carries the year.
         assert _format_short_date(datetime(2026, 8, 5)) == (
             'Wednesday, August 5'
         )
@@ -162,7 +157,7 @@ class TestFormatDayHeading:
         assert heading == 'Wednesday, December 17'
 
     def test_empty_when_the_start_cannot_be_parsed(self):
-        # An unreadable shift must not create a day heading of its own.
+        # A shift with an invalid time must not add a date heading.
         assert _format_day_heading(
             _shift('S1', 'not-a-date', 'not-a-date')
         ) == ''
@@ -170,8 +165,8 @@ class TestFormatDayHeading:
 
 class TestLocalNow:
     def test_returns_a_naive_datetime(self, monkeypatch):
-        # Amplify reports naive local datetimes, so the reference time
-        # must be naive to stay comparable.
+        # Amplify's times have no time zone, so the current time must
+        # not have one either.
         monkeypatch.setattr(
             _summary_window, 'LOCAL_TIMEZONE', 'America/Los_Angeles'
         )
@@ -181,9 +176,7 @@ class TestLocalNow:
     def test_reads_the_configured_zone_not_the_host_clock(
             self, monkeypatch
     ):
-        # A container or CI runner in UTC is already on tomorrow's
-        # date during a Portland evening, which would move a same-day
-        # summary onto the wrong day.
+        # In UTC, it can already be the next day.
         monkeypatch.setattr(_summary_window, 'LOCAL_TIMEZONE', 'UTC')
         as_utc = local_now()
         monkeypatch.setattr(
@@ -192,7 +185,8 @@ class TestLocalNow:
         as_pacific = local_now()
 
         offset = abs((as_utc - as_pacific).total_seconds())
-        # Pacific is 7 or 8 hours behind UTC, depending on the season.
+        # Pacific time is 7 or 8 hours behind UTC, depending on the
+        # season.
         assert 7 * 3600 - 60 < offset < 8 * 3600 + 60
 
     def test_matches_the_zone_it_is_given(self, monkeypatch):
@@ -246,7 +240,8 @@ class TestHelperFunctions:
         assert len(_upcoming_shifts(shifts, NOW, WIDE_WINDOW_END)) == 1
 
     def test_upcoming_shifts_excludes_a_shift_past_the_window(self):
-        # The window's last instant is inclusive; the next one is not.
+        # Include the end of the last day, but not the start of the next
+        # day.
         shifts = [
             _shift('IN', '2026-07-22 23:59:59', '2026-07-23 01:00:00'),
             _shift('OUT', '2026-07-23 00:00:00', '2026-07-23 01:00:00'),
@@ -257,7 +252,8 @@ class TestHelperFunctions:
         assert [shift['id'] for shift in result] == ['IN']
 
     def test_window_end_covers_the_rest_of_today(self):
-        # Day one is today, so the window ends at today's last instant.
+        # The first day is today, so the summary ends at the end of
+        # today.
         assert _window_end(NOW, 1) == datetime(
             2026, 7, 14, 23, 59, 59, 999999
         )
@@ -285,11 +281,9 @@ class TestHelperFunctions:
         )
 
     def test_window_start_is_now_when_it_starts_today(self):
-        # Shifts already under way are left out of a same-day summary.
         assert _window_start(NOW, 0) == NOW
 
     def test_window_start_is_midnight_when_it_starts_later(self):
-        # A later day is carried whole, from its first instant.
         assert _window_start(NOW, 1) == datetime(2026, 7, 15, 0, 0, 0)
 
     def test_window_start_rejects_a_past_start(self):
@@ -297,8 +291,7 @@ class TestHelperFunctions:
             _window_start(NOW, -1)
 
     def test_an_offset_window_leaves_out_the_day_it_is_built(self):
-        # The Friday notice covering the weekend: Saturday and Sunday
-        # only, with Friday's own shifts excluded.
+        # On Friday, the summary includes only Saturday and Sunday.
         friday = datetime(2026, 8, 7, 12, 0, 0)
         start = _window_start(friday, 1)
         end = _window_end(start, 2)
@@ -326,7 +319,8 @@ class TestHelperFunctions:
 
 class TestGetRecentResponses:
     def _reader_with_pages(self, monkeypatch, pages):
-        # Serve successive payloads, recording each request's params.
+        # Return each response in order, and record each request's
+        # parameters.
         reader = AmplifyResponses()
         calls = []
         remaining = list(pages)
@@ -351,12 +345,11 @@ class TestGetRecentResponses:
         assert params['since_created'] == '2026-04-15 09:00'
         assert params['show_inactive'] == 'No'
         assert params['per_page'] == PER_PAGE
-        # The first request has no cursor.
+        # The first request does not have an ID to start after.
         assert 'since_id' not in params
 
     def test_filters_to_the_requested_need(self, monkeypatch):
-        # The endpoint has no server-side need filter, so a page mixes
-        # needs and the reader must keep only the target need's rows.
+        # A page can include responses for other opportunities.
         page = {
             'data': [
                 {'id': '1', 'need': {'id': '607934'}},
@@ -372,7 +365,8 @@ class TestGetRecentResponses:
             need_ids=['607934']
         )
 
-        # Numeric and string need IDs both match; unrelated rows do not.
+        # Match need IDs that are numbers or text, but not other need
+        # IDs.
         assert [row['id'] for row in result] == ['1', '3']
 
     def test_keeps_every_row_without_a_need_filter(self, monkeypatch):
@@ -391,8 +385,8 @@ class TestGetRecentResponses:
         assert len(result) == 2
 
     def test_pages_with_the_since_id_cursor(self, monkeypatch):
-        # A full page must trigger another request carrying a since_id
-        # cursor set to the page's largest ID; the short page ends it.
+        # The next request must use the page's highest ID. A page that
+        # is not full is the last one.
         full_page = {
             'data': [
                 {'id': str(index), 'need': {'id': '1'}}
@@ -415,8 +409,8 @@ class TestGetRecentResponses:
         assert len(result) == PER_PAGE + 1
 
     def test_stops_when_the_cursor_cannot_advance(self, monkeypatch):
-        # A full page whose IDs are all non-numeric leaves the cursor
-        # stuck; the reader must stop instead of looping forever.
+        # Stop if none of the IDs on a full page are numbers, because
+        # the next request would return the same page.
         stuck_page = {
             'data': [
                 {'id': 'abc', 'need': {'id': '1'}}
@@ -474,7 +468,7 @@ class TestBuildSummary:
         return reader
 
     def _reader_for_needs(self, monkeypatch, needs, responses):
-        # 'needs' maps need ID to the need object that ID returns.
+        # 'needs' has the opportunity to return for each need ID.
         reader = AmplifyResponses(since_days=90)
         monkeypatch.setattr(
             reader, 'get_need', lambda need_id: needs[str(need_id)]
@@ -487,8 +481,8 @@ class TestBuildSummary:
         return reader
 
     def _wide_summary(self, monkeypatch, need):
-        # These tests cover composition, ordering, and counting; the day
-        # window has its own tests, so it is opened wide here.
+        # Include all of the sample shifts. Other tests check the
+        # window.
         reader = self._reader_with(monkeypatch, need, [])
         return reader.build_summary(
             need_ids=['1'], now=NOW, days=WIDE_DAYS
@@ -513,14 +507,14 @@ class TestBuildSummary:
         need_entry = summary['needs'][0]
         shifts = need_entry['shifts']
 
-        # The default title names the window, not the need: a summary
-        # can cover several needs at once.
+        # A summary can include several opportunities, so the title uses
+        # the window.
         assert summary['title'].startswith('Shift sign-ups for')
         assert 'as_of' in summary
         assert need_entry['title'] == 'Adult Scrimmage Officials'
         assert need_entry['signup_url'].endswith('?need_id=628861')
         assert len(shifts) == 2
-        # The inactive response is not counted.
+        # Do not count the inactive response.
         assert shifts[0]['filled'] == 2
         assert shifts[1]['filled'] == 1
         assert shifts[0]['when'] == '6:00-8:45 p.m.'
@@ -566,8 +560,7 @@ class TestBuildSummary:
         assert self._shifts_of(summary, 1)[0]['filled'] == 2
 
     def test_reads_responses_once_for_every_need(self, monkeypatch):
-        # The responses endpoint has no server-side need filter, so it
-        # pages the whole domain: one read must serve every need.
+        # Read the responses once for all of the opportunities.
         needs = {
             str(index): {
                 'need_title': f'Need {index}',
@@ -601,8 +594,6 @@ class TestBuildSummary:
         assert calls[0] == ['1', '2', '3', '4', '5']
 
     def test_omits_a_need_with_nothing_in_the_window(self, monkeypatch):
-        # An opportunity with no shifts today contributes no lines and
-        # no sign-up button.
         needs = {
             '1': {
                 'need_title': 'Running Today',
@@ -636,13 +627,12 @@ class TestBuildSummary:
     @pytest.mark.parametrize(
         ('titled', 'expected'),
         [
-            # Amplify titles are typed by hand; a stray trailing space
-            # would split a group in two and ride into the button text.
+            # Titles in Amplify can have extra spaces.
             (
                 {'need_title': 'Adult Scrimmages: Non-Skating Officials '},
                 'Adult Scrimmages: Non-Skating Officials'
             ),
-            # An opportunity with no title is named by its identifier.
+            # Use the need ID for an opportunity with no title.
             ({}, 'Opportunity 1')
         ],
         ids=['strips-whitespace', 'untitled']
@@ -661,8 +651,7 @@ class TestBuildSummary:
         assert summary['needs'][0]['title'] == expected
 
     def test_defaults_now_to_the_local_zone(self, monkeypatch):
-        # Without this the day window follows the host clock, which is
-        # UTC in a container and lands on the wrong calendar day.
+        # The computer's time zone may be UTC.
         need = {'need_title': 'Anything', 'shifts': []}
         reader = self._reader_with(monkeypatch, need, [])
         called = []
@@ -699,8 +688,6 @@ class TestBuildSummary:
             need_ids=['1'], now=NOW, days=2
         )
 
-        # The window spans days, so the message groups them under
-        # headings; each shift carries the day it belongs under.
         assert summary['multi_day'] is True
         assert [shift['day'] for shift in self._shifts_of(summary)] == [
             'Tuesday, July 14',
@@ -708,7 +695,6 @@ class TestBuildSummary:
         ]
 
     def test_single_day_window_needs_no_day_headings(self, monkeypatch):
-        # The title already names the day a heading would repeat.
         need = {
             'need_title': 'One Day',
             'shifts': [
@@ -722,8 +708,6 @@ class TestBuildSummary:
         assert summary['multi_day'] is False
 
     def test_excludes_past_shifts(self, monkeypatch):
-        # A long-lived need carries hundreds of past shifts; only the
-        # upcoming ones belong in a sign-up summary.
         need = {
             'need_title': 'Long-Lived Need',
             'shifts': [
@@ -784,8 +768,6 @@ class TestBuildSummary:
         assert summary['title'] == 'Custom'
 
     def test_defaults_to_today_only(self, monkeypatch):
-        # The default window replaces the same-day post an admin used to
-        # write by hand, so tomorrow's shift must not appear.
         need = {
             'need_title': 'Scrimmages',
             'shifts': [
@@ -828,8 +810,6 @@ class TestBuildSummary:
         assert keys[1].startswith('2026-07-15')
 
     def test_empty_window_yields_no_needs(self, monkeypatch):
-        # A day with nothing scheduled is routine, not an error; the
-        # caller decides not to post.
         need = {
             'need_title': 'Quiet Day',
             'shifts': [
@@ -852,7 +832,7 @@ class TestBuildSummary:
             )
 
     def test_passes_the_since_created_window(self, monkeypatch):
-        # The window must be derived from 'now' and 'since_days'.
+        # Calculate the earliest response from 'now' and 'since_days'.
         reader = AmplifyResponses(since_days=90)
         monkeypatch.setattr(
             reader, 'get_need', lambda need_id: {'shifts': []}
@@ -900,8 +880,8 @@ class TestWindowMarginLogging:
         return reader
 
     def test_warns_when_margin_is_thin(self, monkeypatch, caplog):
-        # Cutoff is NOW - 90 days (2026-04-15); a sign-up created one day
-        # later leaves almost no margin.
+        # The sign-up is one day after the start of the responses
+        # (2026-04-15).
         reader = self._summary_with_response_created(
             monkeypatch, '2026-04-16 09:00:00'
         )
@@ -914,8 +894,7 @@ class TestWindowMarginLogging:
         assert 'AMPLIFY_RESPONSES_SINCE_DAYS' in caplog.text
 
     def test_reports_healthy_margin(self, monkeypatch, caplog):
-        # A sign-up created the day before 'now' sits far inside the
-        # window, so no warning is emitted.
+        # The sign-up is one day before 'now'.
         reader = self._summary_with_response_created(
             monkeypatch, '2026-07-13 13:11:11'
         )

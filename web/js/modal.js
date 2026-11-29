@@ -1,25 +1,18 @@
-/* What a dialog and a drawer both are: a panel over a scrim that
- * holds focus while it is open.
+/* Shows a dialog or drawer, and keeps the focus in it.
  *
- * Below both of them, because the part they share is the part that is
- * easy to get subtly wrong and impossible to see in a diff.  Focus has
- * to move in when it opens, stay inside while Tab is pressed, and go
- * back to whatever opened it when it closes; Escape has to close it
- * and stop there rather than reaching the screen behind.  Written
- * twice, one of the two would eventually be the one with the bug.
+ * Move the focus into the panel when it opens, and keep it there when
+ * the user presses Tab. Return it to the previous element when the
+ * panel closes. Escape closes only the panel.
  *
- * What each of them supplies is what actually differs: the panel, and
- * where the scrim puts it.  The confirmation is a card in the middle
- * of the screen; the drawer is 452px against the right edge.
+ * The caller supplies the panel. The backdrop's class sets its
+ * position.
  */
 
-/* What can be focused inside a panel, for the trap.  Queried each
- * time, because a panel is rebuilt when it is drawn.
+/* Selects the elements that can have focus. Use it each time, because
+ * the panel can change.
  *
- * **`a[href]`, never a bare `[href]`.** Every icon is an `<svg>`
- * holding a `<use href="...">`, so a bare attribute selector matches
- * the first icon, which comes before the buttons and cannot take
- * focus - leaving the panel open with focus still behind it.
+ * **Use `a[href]`, and not `[href]`.** The `<use>` elements in icons
+ * also have an `href`, but cannot have focus.
  */
 const FOCUSABLE = [
   'button:not(:disabled)',
@@ -31,38 +24,30 @@ const FOCUSABLE = [
 ].join(', ');
 
 /**
- * A panel over a scrim, and the focus it takes and gives back.
+ * A dialog or drawer with a backdrop.
  */
 export class Modal {
-  /** Build one over whatever opened it.
+  /** Create the backdrop.
    *
-   * @param {Node} panel The card or drawer this puts on screen. It
-   *     carries its own `role` and label: what it is is the caller's
-   *     to say, and a dialog and a drawer are not the same thing to
-   *     something that cannot see them.
-   * @param {Object} options How it behaves.
-   * @param {string} options.scrimClass Class on the backdrop, which
-   *     is what decides where the panel sits.
+   * @param {Node} panel The dialog or drawer, with its own `role` and
+   *     label.
+   * @param {Object} options The modal's options.
+   * @param {string} options.scrimClass The backdrop's class, which sets
+   *     the panel's position.
    * @param {Function} options.onClose Called when Escape or a click
-   *     outside dismisses it. Not called when the caller takes the
-   *     panel away itself, because going ahead and changing your mind
-   *     both remove it and only one of them is a cancellation.
+   *     outside closes the panel. Not called when the caller closes it.
    */
   constructor(panel, { scrimClass, onClose }) {
     this.panel = panel;
     this.onClose = onClose;
 
-    /* Where focus came from, so it can be given back. A panel that
-     * dropped focus on the body would leave somebody working by
-     * keyboard at the top of the page. */
+    /* The element to return the focus to. */
     this.opener = document.activeElement;
 
     this.element = document.createElement('div');
     this.element.className = scrimClass;
 
-    /* A click on the scrim is a click outside the panel, and only
-     * that: a click that started inside and ended here as the pointer
-     * moved is not somebody dismissing it. */
+    /* Close the panel only if the click started on the backdrop. */
     this.element.onmousedown = (event) => {
       if (event.target === this.element) {
         this.close();
@@ -75,9 +60,9 @@ export class Modal {
     document.addEventListener('keydown', this.onKey);
   }
 
-  /** Put it on screen and take focus into it.
+  /** Open the panel, and move the focus into it.
    *
-   * @param {Node} parent Where it goes.
+   * @param {Node} parent The parent element.
    * @returns {void}
    */
   open(parent) {
@@ -90,19 +75,15 @@ export class Modal {
     }
   }
 
-  /** Keep Tab inside the panel, and let Escape close it.
+  /** Keep the focus in the panel, and close it with Escape.
    *
-   * A modal that let Tab walk out of it would put focus on the screen
-   * behind, which is the screen it exists to interrupt.
-   *
-   * @param {KeyboardEvent} event What was pressed.
+   * @param {KeyboardEvent} event The key press.
    * @returns {void}
    */
   key(event) {
     if (event.key === 'Escape') {
-      /* Stopped here rather than let through: the review screen
-       * clears its selection on Escape, and closing this is what the
-       * key meant while it was open. */
+      /* Stop Escape from also clearing the selection on the review
+       * screen. */
       event.stopPropagation();
       this.close();
 
@@ -131,7 +112,7 @@ export class Modal {
     }
   }
 
-  /** Take it away and give focus back to what opened it.
+  /** Close the panel, and return the focus to the previous element.
    *
    * @returns {void}
    */
@@ -144,7 +125,7 @@ export class Modal {
     }
   }
 
-  /** Close it the way changing your mind closes it.
+  /** Close the modal in the same way as its cancel button.
    *
    * @returns {void}
    */

@@ -1,10 +1,8 @@
 #!/usr/bin/env python3
-""" The reading commands, and which mode they run in.
+""" Tests for the commands that read data, in local and remote mode.
 
-    What a command shows is pinned here.  Whether the two modes agree
-    on what to show it is pinned in 'test_local_client.py', which
-    compares the clients directly; a command renders one document and
-    does not know which mode produced it.
+    These tests check the output of each command. The tests in
+    'tests/two_modes' compare the local and remote clients.
 """
 
 # pylint: disable=missing-function-docstring,missing-class-docstring
@@ -32,19 +30,16 @@ from star_pass_client import Client, LocalClient
 from star_pass_contract import EventView
 
 # Constants
-# The opportunity every fixture's events send to, and so the row a
-# preview's tables are found by.
+# The opportunity for every event, which is used to find rows in the
+# output.
 NEED_ID = '905196'
 
-# What a run calls the job a stopped service left behind, which is
-# the line a resume's identifier is read off, and what it calls the
-# count of what its window held and it left out.
+# The labels for an interrupted job and the number of uncollected
+# events.
 INTERRUPTED_LABEL = 'Interrupted job'
 UNCOLLECTED_LABEL = 'Not collected'
 
-# A value for each flag a command takes, so a test about whether a
-# command is reachable can supply what it insists on without also
-# describing it.
+# A value for each command's required options.
 EXAMPLE_VALUES = {
     'calendar': 'events',
     'start': '2026-09-01',
@@ -58,16 +53,15 @@ def fixture_previewed(
     capsys: pytest.CaptureFixture,
     cli: Callable[..., int]
 ) -> Callable[[str], Tuple[str, list]]:
-    """ Return a way to preview a run and read the rows about an
-        opportunity.
+    """ Return a function that previews a run, and returns an
+        opportunity's rows.
 
-        The rows are the displayed lines split into their columns, in
-        the order the preview shows them: the opportunity's own row
-        first, then any shift Amplify already has.
+        Splits each line into columns. The opportunity's row is first,
+        followed by any existing shifts.
     """
 
     def read(run_id: str) -> Tuple[str, list]:
-        """ Preview the run and return the output and those rows. """
+        """ Preview the run, and return the output and its rows. """
         cli('runs', 'preview', run_id)
         shown = capsys.readouterr().out
 
@@ -84,10 +78,9 @@ def fixture_previewed(
 def fixture_holding_nothing(
     amplify_holds: Callable[..., None]
 ) -> None:
-    """ Answer every opportunity read with an opportunity holding none.
+    """ Return opportunities that have no shifts.
 
-        A preview reads them live, so a test about how a preview is
-        displayed still has to say what Amplify holds.
+        There are no live requests.
     """
     amplify_holds()
 
@@ -99,8 +92,7 @@ class TestChoosingAMode:
         self,
         monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        # Local by default, so the command line client never needs a
-        # server to be running.
+        # Local mode is the default, and does not need the API service.
         monkeypatch.delenv(_mode.API_URL_VARIABLE, raising=False)
 
         assert isinstance(_mode.client_for(), LocalClient)
@@ -133,8 +125,7 @@ class TestChoosingAMode:
         self,
         monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        # A flag is what somebody types for one command; the
-        # environment is what a shell carries for a session.
+        # The command line option overrides the environment variable.
         monkeypatch.setenv(_mode.API_URL_VARIABLE, 'https://from-env.test')
 
         assert _mode.service_url(
@@ -145,8 +136,7 @@ class TestChoosingAMode:
         self,
         monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        # Refused before the request, so the failure names what is
-        # missing rather than arriving as a 401.
+        # The client must refuse this before it sends a request.
         monkeypatch.delenv(_mode.API_TOKEN_VARIABLE, raising=False)
 
         with pytest.raises(ConfigurationError) as error:
@@ -187,7 +177,7 @@ class TestListingRuns:
         status = cli('runs', 'list')
 
         assert status == 0
-        assert capsys.readouterr().out.strip() == 'No runs yet.'
+        assert capsys.readouterr().out.strip() == 'There are no runs.'
 
     def test_a_command_word_without_a_subcommand_fails(
         self,
@@ -204,16 +194,11 @@ def labelled_value(
         shown: str,
         label: str
 ) -> str:
-    """ Return what one labelled line says.
+    """ Return the value for a label.
 
-        The line rather than the whole output, because a run
-        identifier and a job identifier are both random and a test
-        looking for one anywhere would pass on the wrong line as
-        readily as the right one.  Split on whitespace rather than
-        matched with the padding written in, because the names are
-        aligned on the longest of them -- a test carrying the padding
-        fails when a longer name is added beside it, which says
-        nothing about what it was checking.
+        Checks only the label's line, because other lines can have
+        similar IDs. Ignores spaces, because the space between columns
+        can change.
     """
     for row in shown.splitlines():
         if row.startswith(label):
@@ -252,8 +237,6 @@ class TestShowingARun:
         cli: Callable[..., int],
         populated: str
     ) -> None:
-        # All three arrive in one answer because a reader looking at
-        # one is looking at all three, so all three are shown.
         cli('runs', 'show', populated)
         shown = capsys.readouterr().out
 
@@ -269,9 +252,8 @@ class TestShowingARun:
         job_principal: str,
         populated: str
     ) -> None:
-        # This is where the identifier 'jobs resume' takes is read.
-        # Resuming is a deliberate act, so nothing hands it over
-        # unasked, and an interrupted job is never the active one.
+        # 'jobs resume' needs this ID. An interrupted job is not the
+        # active job.
         job = jobs.create(
             run_id=populated,
             kind=JOB_KIND_SEND,
@@ -334,8 +316,6 @@ class TestPreviewingARun:
         holding_nothing: None,
         populated: str
     ) -> None:
-        # The identifier the contract publishes is written for a
-        # program to branch on; a person is told what it means.
         del holding_nothing
 
         cli('runs', 'preview', populated)
@@ -351,8 +331,6 @@ class TestPreviewingARun:
         holding_nothing: None,
         populated: str
     ) -> None:
-        # A reader skimming the totals should not think the blocked
-        # events below cost them only those shifts.
         del holding_nothing
 
         cli('runs', 'preview', populated)
@@ -366,15 +344,13 @@ class TestPreviewingARun:
         make_amplify_shift: Callable[..., dict],
         populated: str
     ) -> None:
-        # Named per shift rather than only counted, so a reader can
-        # check that the right rows are being left out.
         amplify_holds({NEED_ID: [make_amplify_shift()]})
 
         shown, (opportunity, skipped) = previewed(populated)
 
         assert 'Already in Amplify' in shown
-        # The last five columns are what would be created, what is
-        # already there, the volunteers wanted, and the days.
+        # The last five columns are the new shifts, existing shifts,
+        # volunteer slots, first date, and last date.
         assert opportunity[-5:] == [
             '1',
             '1',
@@ -405,8 +381,7 @@ class TestPreviewingARun:
         make_amplify_shift: Callable[..., dict],
         collected: str
     ) -> None:
-        # The dates are the days about to arrive in Amplify, and none
-        # are; a blank column would read as a rendering fault.
+        # There are no new shifts, so there are no dates.
         amplify_holds({NEED_ID: [make_amplify_shift()]})
 
         _shown, (row, _skipped) = previewed(collected)
@@ -441,11 +416,8 @@ class TestShowingAJob:
 
 class TestWhatACommandShows:
     def test_the_window_is_shown_by_the_last_day_it_covers(self) -> None:
-        # The contract carries an exclusive end because that is what
-        # the server stores, and the last day beside it because every
-        # client showing a window means that one.  What is pinned here
-        # is that the published day is what reaches a reader; that it
-        # is the right day is pinned where it is worked out.
+        # The output must use the last day. Other tests check that the
+        # date is correct.
         assert _render.window_text(
             window={
                 'start': '2026-09-01',
@@ -455,9 +427,7 @@ class TestWhatACommandShows:
         ) == '2026-09-01 to 2026-09-30'
 
     def test_the_exclusive_end_is_never_what_is_shown(self) -> None:
-        # The failure this catches is a client falling back to 'end'
-        # when 'lastDay' is what it means, which reads as a run
-        # covering a day it does not.
+        # Do not use 'end', which is the day after the last day.
         assert _render.window_text(
             window={
                 'start': '2026-09-01',
@@ -480,8 +450,6 @@ class TestWhatACommandShows:
         self,
         make_run_document: Callable[..., Any]
     ) -> None:
-        # A zero in that column reads as a count worth checking; the
-        # column exists to draw the eye to runs that need attention.
         row = _render.run_row(run=make_run_document(unmatched=0))
 
         assert row[_render.RUN_HEADERS.index('UNMATCHED')] == '-'
@@ -498,7 +466,7 @@ class TestWhatACommandShows:
         assert _render.shown(value=None) == _render.NOTHING
 
     def test_a_value_an_answer_carried_shows_itself(self) -> None:
-        # Including zero, which is a value and not an absence.
+        # Include 0, because it is a value.
         assert _render.shown(value=0) == '0'
 
     def test_named_values_are_aligned_on_their_names(self) -> None:
@@ -509,8 +477,6 @@ class TestWhatACommandShows:
         assert first.index('j-1') == second.index('queued')
 
     def test_a_section_with_no_rows_says_so(self) -> None:
-        # A heading over nothing but column names reads as an answer
-        # that failed rather than as one that is empty.
         rendered = _render.section(
             heading='EVENTS',
             headers=('ID',),
@@ -538,9 +504,7 @@ class TestWhatAnEventShows:
         self,
         make_event_document: Callable[..., Any]
     ) -> None:
-        # The tests below set one field of a written document rather
-        # than arranging a database to produce it, which is only safe
-        # while the document is the shape a client really answers with.
+        # The sample event must have the same fields as a real response.
         assert set(make_event_document()) == set(
             EventView.model_json_schema(by_alias=True)['properties']
         )
@@ -549,7 +513,6 @@ class TestWhatAnEventShows:
         self,
         make_event_document: Callable[..., Any]
     ) -> None:
-        # A note on every row would bury the rows worth reading twice.
         assert _render.event_notes(
             event=make_event_document()
         ) == _render.NOTHING
@@ -582,7 +545,7 @@ class TestWhatAnEventShows:
         self,
         make_event_document: Callable[..., Any]
     ) -> None:
-        assert 'scored 71' in _render.event_notes(
+        assert 'a score of 71' in _render.event_notes(
             event=make_event_document(
                 match={'kind': 'fuzzy', 'keyword': None, 'score': 71}
             )
@@ -606,7 +569,7 @@ class TestWhatAnEventShows:
         self,
         make_event_document: Callable[..., Any]
     ) -> None:
-        assert 'added by hand' in _render.event_notes(
+        assert 'manually added' in _render.event_notes(
             event=make_event_document(addedByHand=True)
         )
 
@@ -622,9 +585,8 @@ class TestWhatAnEventShows:
         self,
         make_event_document: Callable[..., Any]
     ) -> None:
-        # The timing is the role's, so it is shown with the role: two
-        # events in one run can send to one listing on different
-        # offsets, and there is nowhere else to see that.
+        # Two events can use the same opportunity with different
+        # offsets.
         assert _render.roles_text(
             event=make_event_document()
         ) == '905196 (4) +15/+30'
@@ -635,8 +597,6 @@ class TestWhatAnEventShowsAboutItsTiming:
         self,
         make_event_document: Callable[..., Any]
     ) -> None:
-        # A bare number leaves a reader guessing which way the shift
-        # moved from the event.
         event = make_event_document()
         event['roles'][0]['offsetEnd'] = -30
 
@@ -646,8 +606,8 @@ class TestWhatAnEventShowsAboutItsTiming:
         self,
         make_event_document: Callable[..., Any]
     ) -> None:
-        # One Amplify listing named by two categories, which is what a
-        # reader sees here.
+        # The categories use the same opportunity with different
+        # offsets.
         event = make_event_document()
         first = event['roles'][0]
         event['roles'] = [
@@ -664,10 +624,8 @@ class TestWhatAnOpportunityShows:
     def test_an_opportunity_shows_what_amplify_says_and_no_timing(
         self
     ) -> None:
-        # How a shift is timed under a listing is the role's, so an
-        # opportunity that named offsets would be claiming one set for
-        # a listing that can be timed several ways.
-        assert _render.OPPORTUNITY_HEADERS == ('NEED', 'TITLE')
+        # Each role has its own timing, so it is not shown here.
+        assert _render.OPPORTUNITY_HEADERS == ('NEED ID', 'TITLE')
         assert _render.opportunity_row(
             opportunity={
                 'needId': '905196',
@@ -685,11 +643,7 @@ class TestShowingWhatARunLeftOut:
         not_collected: Callable[[str], list],
         populated: str
     ) -> str:
-        """ Return what the command shows for a run that left things out.
-
-            One arrangement, because every question below is a
-            different reading of the same displayed answer.
-        """
+        """ Return the output for a run with uncollected events. """
         not_collected(populated)
 
         assert cli('runs', 'uncollected', populated) == 0
@@ -701,7 +655,7 @@ class TestShowingWhatARunLeftOut:
         self,
         listed: str
     ) -> List[List[str]]:
-        """ Return the displayed event rows, split into their columns. """
+        """ Return the values in each event row of the output. """
         return [
             line.split()
             for line in listed.splitlines()
@@ -727,7 +681,7 @@ class TestShowingWhatARunLeftOut:
         self,
         rows: List[List[str]]
     ) -> None:
-        when = _render.UNCOLLECTED_HEADERS.index('WHEN')
+        when = _render.UNCOLLECTED_HEADERS.index('TIME')
 
         assert [row[when] for row in rows] == [
             '18:00-20:00',
@@ -753,16 +707,12 @@ class TestShowingWhatARunLeftOut:
         cli: Callable[..., int],
         populated: str
     ) -> None:
-        # A heading over a table of nothing but column names reads as
-        # an answer that failed rather than as one that is empty.
         status = cli('runs', 'uncollected', populated)
 
         assert status == 0
         assert 'collected all events' in capsys.readouterr().out
 
     def test_every_reason_the_core_publishes_is_worded(self) -> None:
-        # A reason with no wording heads its group as its identifier,
-        # which is written for a program to branch on.
         assert set(_render.UNCOLLECTED_PHRASES) == set(UNCOLLECTED_REASONS)
 
     def test_a_run_showing_one_counts_what_it_left_out(
@@ -791,10 +741,10 @@ class TestShowingWhatARunSent:
         sent: Any,
         populated: str
     ) -> Callable[..., Tuple[str, List[str]]]:
-        """ Return a way to show one sent shift. """
+        """ Return a function that shows a sent shift. """
 
         def show(**recorded: Any) -> Tuple[str, List[str]]:
-            """ Return the command's output, and the shift's columns. """
+            """ Return the command's output and the shift's values. """
             sent.record(
                 run_id=populated,
                 identities=[('905196', '2026-09-03', '19:15', '21:30')],
@@ -845,8 +795,6 @@ class TestShowingWhatARunSent:
 
 class TestWhyAnEventCannotBeSent:
     def test_every_reason_the_core_publishes_is_worded(self) -> None:
-        # A reason with no wording shows as its identifier, which is
-        # written for a program to branch on rather than to be read.
         assert set(_sending.BLOCKER_PHRASES) == set(BLOCKER_REASONS)
 
     def test_a_reason_with_no_wording_shows_as_itself(self) -> None:
@@ -860,11 +808,9 @@ class TestWhyAnEventCannotBeSent:
 
 
 def words_for(command: Any) -> List[str]:
-    """ Return the shortest command line that selects one command.
+    """ Return the shortest arguments for a command.
 
-        Every value it insists on, and nothing else: a test about
-        whether a command is reachable should not also be a test of
-        what each of them takes.
+        Includes only the required options.
     """
     words = [command.group, command.word]
 
@@ -881,9 +827,7 @@ class TestTheCommandsOnOffer:
     def test_every_command_asks_an_operation_both_clients_offer(
         self
     ) -> None:
-        # Both clients inherit the generated surface, so a command
-        # naming an operation neither has is a typo the parser would
-        # not catch.
+        # The generated client must have each command's operation.
         for command in COMMANDS:
             assert callable(getattr(LocalClient, command.operation))
             assert callable(getattr(Client, command.operation))
@@ -905,8 +849,6 @@ class TestTheCommandsOnOffer:
         self,
         build_parser: Callable[[], Any]
     ) -> None:
-        # Held on a parent parser, so a command added later cannot be
-        # the one that forgets to offer the remote mode.
         for command in COMMANDS:
             args = build_parser().parse_args(
                 words_for(command=command)
@@ -919,8 +861,8 @@ class TestTheCommandsOnOffer:
         self,
         build_parser: Callable[[], Any]
     ) -> None:
-        # The name argparse stores it under is the name the operation
-        # takes, which is what lets one dispatcher pass it on.
+        # The argument must have the same name as the operation's path
+        # parameter.
         for command in COMMANDS:
             if command.argument is None:
                 continue
@@ -937,9 +879,7 @@ class TestSelectingACommand:
         self,
         build_parser: Callable[[], Any]
     ) -> None:
-        # The Slack summary is the one run mode left, and it is the one
-        # the API deliberately does not publish, so a command must not
-        # be read out of its arguments.
+        # The Slack summary is a run mode, and not a command.
         args = build_parser().parse_args(['-s', '-N', '5'])
 
         assert selected(args=args) is None
@@ -957,9 +897,8 @@ class TestWhatEveryCommandDeclares:
     def test_every_flag_a_command_takes_has_an_example_value(
         self
     ) -> None:
-        # The list above is what lets a test supply what a command
-        # insists on; a flag added without one would leave the tests
-        # of reachability silently describing fewer commands.
+        # EXAMPLE_VALUES must include every required option, so that the
+        # other tests check every command.
         assert {
             option.name
             for command in COMMANDS
@@ -967,7 +906,7 @@ class TestWhatEveryCommandDeclares:
         } <= set(EXAMPLE_VALUES)
 
     def test_a_command_that_is_sent_something_says_what(self) -> None:
-        # A body with no flags to build it from, or flags with nothing
-        # to build, would be a command that could not be carried out.
+        # A command with options must have a function to create its
+        # request, and a command with that function must have options.
         for command in COMMANDS:
             assert bool(command.options) == bool(command.body)

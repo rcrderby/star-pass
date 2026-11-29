@@ -1,12 +1,10 @@
 #!/usr/bin/env python3
-""" Logging configuration for the star_pass package.
+""" The logging configuration for the star_pass package.
 
-    One idempotently-configured package logger, at 'LOG_LEVEL' and
-    defaulting to 'INFO'.
+    Configures the package loggers. 'LOG_LEVEL' sets their level, and
+    defaults to 'INFO'.
 
-    Diagnostic output goes here.  What a person asked for goes to the
-    caller's 'Reporter'; the core does not decide how anything is
-    displayed.
+    Use a logger for diagnostics. Use a 'Reporter' for progress.
 """
 
 # Imports - Python Standard Library
@@ -23,10 +21,8 @@ from ._exceptions import ConfigurationError
 PACKAGE_LOGGER_NAME = 'star_pass'
 LOG_LEVEL = _defaults.LOG_LEVEL
 
-# Every package this application ships.  The list decides what talks
-# at 'LOG_LEVEL' rather than what is formatted -- formatting is the
-# root's job -- so a package added here later is quieter until it is
-# named, not unformatted.
+# The packages that use 'LOG_LEVEL'. Add new packages to this list. The
+# root logger formats the records from every package.
 APPLICATION_LOGGERS = (
     'star_pass',
     'star_pass_api',
@@ -36,11 +32,7 @@ APPLICATION_LOGGERS = (
     'star_pass_contract'
 )
 
-# The levels a deployment may ask for, by name.  A mapping rather than
-# a lookup on the 'logging' module: that module holds attributes in
-# capitals which are not levels -- 'BASIC_FORMAT' is a format string --
-# and a name it holds none of would fall back to a default with
-# nothing said about the typo.
+# The valid log levels, by name.
 LEVELS = {
     'CRITICAL': logging.CRITICAL,
     'ERROR': logging.ERROR,
@@ -49,8 +41,7 @@ LEVELS = {
     'DEBUG': logging.DEBUG
 }
 
-# The server's own, which arrive with handlers of their own and with
-# 'propagate' off.
+# Uvicorn's loggers, which have their own handlers and do not propagate.
 SERVER_LOGGERS = (
     'uvicorn',
     'uvicorn.access',
@@ -59,39 +50,33 @@ SERVER_LOGGERS = (
 
 
 class JSONFormatter(logging.Formatter):
-    """ Render a record as one line of JSON.
+    """ Format a log record as one line of JSON.
 
-        One line of JSON, so the reference id that ties a screen's
-        refusal to the line that produced it is a field rather than
-        something to match with a regular expression.
+        Each record is one line of JSON.
 
-        **What is serialized is what the record already carries** -
-        no 'extra', no arguments, no attributes a caller might attach,
-        because each is a way to write a value no redaction saw.
+        **Do not include extra attributes or arguments**, because they
+        are not redacted.
 
-        The application redacts its own messages at the call site.  A
-        record adopted from the server is formatted as uvicorn
-        produced it, and passes through no redaction here.
+        Redact each message before logging it. This class does not
+        redact messages, including those from Uvicorn.
 
-        The exception text is the one addition, so a traceback is not
-        dropped silently.
+        Includes exception text.
     """
 
     def format(
             self,
             record: logging.LogRecord
     ) -> str:
-        """ Return the record as a JSON object on one line.
+        """ Return a log record as one line of JSON.
 
             Args:
                 record (logging.LogRecord):
-                    The record to render.
+                    The log record.
 
             Returns:
                 line (str):
-                    The record as JSON.  Newlines inside the message
-                    are escaped by the encoder, so a record is always
-                    exactly one line.
+                    The record as one line of JSON. The encoder escapes
+                    newlines.
         """
 
         written = {
@@ -113,60 +98,53 @@ class JSONFormatter(logging.Formatter):
 def _resolve_level(
         level_name: str
 ) -> int:
-    """ Convert a level name to a 'logging' level value.
+    """ Convert a log level's name to its value.
 
-        Configuration arrives from the environment, so it is untrusted
-        input, and 'LOG_LEVEL=INF' is a typo somebody makes once.  A
-        service that answered it by logging at INFO would be quieter
-        than asked for a month, which is the interval this tool runs
-        on, with nothing said about why.
+        Raises an error for an invalid level.
 
         Args:
             level_name (str):
-                Case-insensitive level name (for example, 'INFO').
+                The log level's name, such as 'INFO', in upper or lower
+                case.
 
         Raises:
             ConfigurationError:
-                When the name is not a level.
+                When the name is not a log level.
 
         Returns:
             int:
-                The matching 'logging' level.
+                The log level's value.
     """
 
     level = LEVELS.get(level_name.strip().upper())
 
     if level is None:
         raise ConfigurationError(
-            f'LOG_LEVEL must be one of {", ".join(LEVELS)}, and is '
-            f'{level_name!r}. It is read from the environment or the '
-            '.env file at the repository root (see .env.example).'
+            f"LOG_LEVEL must be one of {', '.join(LEVELS)}, not "
+            f'{level_name!r}. Correct it and restart star-pass. See '
+            '.env.example.'
         )
 
     return level
 
 
 def configure_logging() -> logging.Logger:
-    """ Put every log line on one stream in one format.
+    """ Configure logging to use one stream and one format.
 
-        **The handler goes on the root logger**, so a package nobody
-        thought to name is still formatted.  One per package would
-        leave an unconfigured package falling to 'logging.lastResort',
-        which prints the bare message at WARNING.
+        **The root logger's handler** formats records from every
+        package.
 
-        **Levels are set per package, and the root keeps its own.**
-        The application talks at 'LOG_LEVEL'; everything it imports
-        stays at the root's WARNING.  A package left out of the list
-        below is still formatted, only quieter than intended.
+        **Each package in 'APPLICATION_LOGGERS' uses 'LOG_LEVEL'.**
+        Other packages use the root logger's WARNING level.
 
-        Idempotent: repeated calls do not attach a second handler.
+        Adds only one handler, even if it is called more than once.
 
         Args:
             None.
 
         Returns:
             logging.Logger:
-                The 'star_pass' package logger.
+                The 'star_pass' logger.
     """
 
     root = logging.getLogger()
@@ -175,12 +153,8 @@ def configure_logging() -> logging.Logger:
         isinstance(handler.formatter, JSONFormatter)
         for handler in root.handlers
     ):
-        # Standard error, not standard output.  One logger serves
-        # the services and the command line, and
-        # 'star_pass_cli/_output.py' writes what a person asked for to
-        # standard output: log lines there would interleave with the
-        # answer to 'runs list'.  Docker captures both streams, so
-        # 'docker compose logs' reads the same either way.
+        # Use standard error, because the command line writes its
+        # results to standard output.
         handler = logging.StreamHandler(stream=sys.stderr)
         handler.setFormatter(JSONFormatter())
         root.addHandler(handler)
@@ -192,20 +166,15 @@ def configure_logging() -> logging.Logger:
 
 
 def send_server_logs_the_same_way() -> None:
-    """ Put the server's own lines through the same handler.
+    """ Use the same handler for the server's logs.
 
-        Uvicorn configures 'uvicorn' and 'uvicorn.access' with a
-        handler each and 'propagate' off, so without this a
-        container's output is JSON from the application and plain text
-        from the server carrying it.
+        Uvicorn adds its own handlers and turns off propagation.
 
-        Their handlers are taken away rather than re-dressed, so there
-        is one handler in the process and one place the format is
-        decided.
+        Removes those handlers, so that the root logger's handler
+        formats every record.
 
-        **Called after the server has started**, from each service's
-        lifespan: uvicorn applies its logging configuration as it
-        boots, after this module is imported.
+        **Call this at startup**, because Uvicorn configures its loggers
+        after this module is imported.
 
         Args:
             None.
@@ -225,18 +194,16 @@ def send_server_logs_the_same_way() -> None:
 def get_logger(
         name: str = PACKAGE_LOGGER_NAME
 ) -> logging.Logger:
-    """ Return a configured logger.
+    """ Return a logger.
 
         Args:
             name (str, optional):
-                Logger name.  Defaults to the package logger name.  Pass
-                a dotted child name (for example, '__name__' from a
-                module inside the package) to tag records with their
-                source while still routing through the package handler.
+                The logger's name. Defaults to the package logger's
+                name. Use '__name__' to identify the module.
 
         Returns:
             logging.Logger:
-                A configured logger for 'name'.
+                The logger for 'name'.
     """
 
     configure_logging()

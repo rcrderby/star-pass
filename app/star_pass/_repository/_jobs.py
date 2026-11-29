@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-""" Long operations, and what they reported while they ran. """
+""" Store jobs and their events. """
 
 # Imports - Python Standard Library
 import json
@@ -49,7 +49,7 @@ logger = get_logger(__name__)
 def _to_job(
         row: sqlite3.Row
 ) -> Job:
-    """ Build a job record from a row.
+    """ Create a job from a row.
 
         Args:
             row (sqlite3.Row):
@@ -57,7 +57,7 @@ def _to_job(
 
         Returns:
             job (Job):
-                The job the row describes.
+                The job.
     """
 
     return Job(
@@ -77,7 +77,7 @@ def _to_job(
 def _to_job_event(
         row: sqlite3.Row
 ) -> JobEvent:
-    """ Build a job event record from a row.
+    """ Create a job event from a row.
 
         Args:
             row (sqlite3.Row):
@@ -85,7 +85,7 @@ def _to_job_event(
 
         Returns:
             event (JobEvent):
-                The event the row describes.
+                The row's event.
     """
 
     return JobEvent(
@@ -98,12 +98,10 @@ def _to_job_event(
 
 
 class JobRepository(Repository):
-    """ Jobs, and the events each one recorded.
+    """ Stores jobs and their events.
 
-        A status change is a conditional update rather than a read
-        followed by a write: two requests arriving together would both
-        read 'queued' and both start the same job, and the condition is
-        what makes the second one fail instead.
+        Each status change checks the current status in the same
+        statement, so that two processes cannot start the same job.
     """
 
     def create(
@@ -113,35 +111,33 @@ class JobRepository(Repository):
             principal_id: str,
             held_by: str = JOB_HOLDER_SERVICE
     ) -> Job:
-        """ Record a job that has been asked for but not begun.
+        """ Create a queued job.
 
             Args:
                 run_id (str):
-                    Run the job works on.
+                    The ID of the job's run.
 
                 kind (str):
                     One of 'JOB_KINDS'.
 
                 principal_id (str):
-                    Who asked for it.
+                    Who made the request.
 
                 held_by (str, optional):
-                    Which of 'JOB_HOLDERS' will run it.  Defaults to
-                    the service, which is what wrote every job before
-                    the column existed, so a caller that does not say
-                    is recorded as what it would have been.
+                    Which of 'JOB_HOLDERS' runs the job. Defaults to
+                    the service.
 
             Raises:
                 ValidationError:
-                    If the kind or the holder is not one a job can
-                    have, or there is no such run.
+                    If the kind or the holder is invalid, or there is no
+                    such run.
 
                 UpstreamError:
                     If the job cannot be written.
 
             Returns:
                 job (Job):
-                    The job as stored, queued and not yet started.
+                    The new job, which is queued.
         """
 
         require_one_of(
@@ -152,7 +148,7 @@ class JobRepository(Repository):
         require_one_of(
             value=held_by,
             allowed=JOB_HOLDERS,
-            description='something that can hold a job'
+            description='a process that runs jobs'
         )
 
         job_id = uuid4().hex
@@ -175,7 +171,7 @@ class JobRepository(Repository):
             )
         )
 
-        message = f'Queued {kind} job {job_id} for run {run_id}'
+        message = f'Queued {kind} job ID {job_id} for run ID {run_id}'
         logger.debug(message)
 
         return Job(
@@ -192,11 +188,11 @@ class JobRepository(Repository):
             self,
             job_id: str
     ) -> Optional[Job]:
-        """ Return one job.
+        """ Return a job.
 
             Args:
                 job_id (str):
-                    Identifier of the job to read.
+                    The job's ID.
 
             Raises:
                 UpstreamError:
@@ -204,7 +200,7 @@ class JobRepository(Repository):
 
             Returns:
                 job (Job | None):
-                    The job, or None when there is no such job.
+                    The job, or None if it does not exist.
         """
 
         row = query_one(
@@ -219,19 +215,19 @@ class JobRepository(Repository):
             self,
             run_id: str
     ) -> List[Job]:
-        """ Return a run's jobs, most recently asked for first.
+        """ Return a run's jobs, newest first.
 
             Args:
                 run_id (str):
-                    Run to read the jobs of.
+                    The run's ID.
 
             Raises:
                 UpstreamError:
-                    If they cannot be read.
+                    If the jobs cannot be read.
 
             Returns:
                 jobs (List[Job]):
-                    Every job for the run, newest first.
+                    The run's jobs, newest to oldest.
         """
 
         rows = query(
@@ -249,20 +245,18 @@ class JobRepository(Repository):
             self,
             job_id: str
     ) -> None:
-        """ Record that a queued job has begun.
+        """ Record that a queued job started.
 
-            Only a queued job starts.  A job already running has
-            somebody running it, and a finished one is over; either way
-            starting it again would produce a second worker writing the
-            same events.
+            Starts only a queued job, so that a job cannot run twice at
+            the same time.
 
             Args:
                 job_id (str):
-                    Identifier of the job to start.
+                    The job's ID.
 
             Raises:
                 ValidationError:
-                    If there is no such job, or it is not queued.
+                    If the job does not exist or is not queued.
 
                 UpstreamError:
                     If the job cannot be updated.
@@ -288,8 +282,8 @@ class JobRepository(Repository):
         require_row(
             cursor=cursor,
             message=(
-                f'Job "{job_id}" cannot be started: there is no such '
-                'job, or it is not queued.'
+                f'Job ID {job_id} cannot be started. It does not exist or '
+                'is not queued.'
             )
         )
 
@@ -301,25 +295,24 @@ class JobRepository(Repository):
             status: str,
             detail: Optional[str] = None
     ) -> None:
-        """ Record that a running job is over.
+        """ Record that a running job ended.
 
             Args:
                 job_id (str):
-                    Identifier of the job that finished.
+                    The job's ID.
 
                 status (str):
-                    How it ended: one of 'JOB_STATUSES_FINISHED'.
+                    The final status, from 'JOB_STATUSES_FINISHED'.
 
                 detail (str, optional):
-                    Why it failed, as a summary safe to show a caller.
-                    Defaults to None.  An upstream body or a traceback
-                    belongs in the log, not here: this is read back
-                    over the API.
+                    The reason for a failure. Defaults to None. The
+                    API returns this text, so do not include upstream
+                    responses or tracebacks.
 
             Raises:
                 ValidationError:
-                    If the status is not one a job finishes in, or the
-                    job is not running.
+                    If the status is not a finished status, or the job
+                    is not running.
 
                 UpstreamError:
                     If the job cannot be updated.
@@ -331,7 +324,7 @@ class JobRepository(Repository):
         require_one_of(
             value=status,
             allowed=JOB_STATUSES_FINISHED,
-            description='a status a job finishes in'
+            description='a final job status'
         )
 
         cursor = execute(
@@ -352,8 +345,8 @@ class JobRepository(Repository):
         require_row(
             cursor=cursor,
             message=(
-                f'Job "{job_id}" cannot be finished: there is no such '
-                'job, or it is not running.'
+                f'Job ID {job_id} cannot be finished. It does not exist or '
+                'is not running.'
             )
         )
 
@@ -363,25 +356,19 @@ class JobRepository(Repository):
             self,
             held_by: str = JOB_HOLDER_SERVICE
     ) -> int:
-        """ End every unfinished job one holder was left with.
+        """ Mark the unfinished jobs of one process as interrupted.
 
-            Called while a process starts.  A job left queued or
-            running belongs to a process that no longer exists, and a
-            caller watching it would wait for something nothing is
-            doing.
+            Call this when a process starts, to end jobs from an earlier
+            process.
 
-            Scoped to one holder.  The service and the command line
-            write into one database, so a sweep that took everything
-            unfinished would let a command line run mark a live send
-            interrupted.
+            Ends only one holder's jobs, because the other holder may
+            have an active send.
 
-            Marked interrupted rather than failed, because nothing
-            observed a failure, and not resumed, because resuming is a
-            human action.
+            Marks the jobs as interrupted, and does not resume them.
 
             Args:
                 held_by (str, optional):
-                    Which of 'JOB_HOLDERS' to sweep after.  Defaults to
+                    Which of 'JOB_HOLDERS' to end jobs for. Defaults to
                     the service.
 
             Raises:
@@ -393,26 +380,23 @@ class JobRepository(Repository):
 
             Returns:
                 count (int):
-                    How many jobs were ended.
+                    The number of jobs that were marked as interrupted.
         """
 
         require_one_of(
             value=held_by,
             allowed=JOB_HOLDERS,
-            description='something that can hold a job'
+            description='a process that runs jobs'
         )
 
-        # An 'IN' list has one placeholder per value and SQLite has no
-        # way to bind a whole list, so the placeholders are counted out
-        # here.  What is interpolated is question marks and commas; the
-        # statuses themselves bind like every other value.
+        # SQLite needs a placeholder for each value in an 'IN' list.
+        # Add only placeholders to the SQL.
         placeholders = ', '.join('?' * len(JOB_STATUSES_UNFINISHED))
 
         cursor = execute(
             connection=self._connection,
             statement=(
-                # What is interpolated is the placeholders counted out
-                # above; every value below binds.
+                # Adds only placeholders to the SQL.
                 'UPDATE jobs SET status = ?, finished_at = ? '  # nosec B608
                 f'WHERE held_by = ? AND status IN ({placeholders})'
             ),
@@ -439,30 +423,25 @@ class JobRepository(Repository):
             job_id: str,
             held_by: str = JOB_HOLDER_SERVICE
     ) -> None:
-        """ Put an interrupted job back in the queue.
+        """ Add an interrupted job to the queue again.
 
-            Only an interrupted job.  A failed one was observed to
-            fail and a succeeded one is over; queueing either again
-            would be starting new work under the identifier of work
-            that already ended, and the job's own record of when it
-            began and how it went would then describe two runs of it.
+            Requeues only an interrupted job.
 
-            The holder is written again, because the process resuming
-            the job is not the one that was holding it, and it is the
-            new holder that a later sweep has to recognize.
+            Updates the holder, which may be different from the previous
+            one.
 
             Args:
                 job_id (str):
-                    Identifier of the job to queue again.
+                    The job's ID.
 
                 held_by (str, optional):
-                    Which of 'JOB_HOLDERS' will run it now.  Defaults
-                    to the service.
+                    Which of 'JOB_HOLDERS' resumes the job. Defaults to
+                    the service.
 
             Raises:
                 ValidationError:
-                    If the holder is not one a job can have, or there
-                    is no such job, or it is not interrupted.
+                    If the holder is invalid, there is no such job, or
+                    the job is not interrupted.
 
                 UpstreamError:
                     If the job cannot be updated.
@@ -474,7 +453,7 @@ class JobRepository(Repository):
         require_one_of(
             value=held_by,
             allowed=JOB_HOLDERS,
-            description='something that can hold a job'
+            description='a process that runs jobs'
         )
 
         cursor = execute(
@@ -495,8 +474,8 @@ class JobRepository(Repository):
         require_row(
             cursor=cursor,
             message=(
-                f'Job "{job_id}" cannot be resumed: there is no such '
-                'job, or it is not one that was interrupted.'
+                f'Job ID {job_id} cannot be resumed. It does not exist or '
+                'was not interrupted.'
             )
         )
 
@@ -508,30 +487,29 @@ class JobRepository(Repository):
             kind: str,
             payload: Optional[Dict[str, Any]] = None
     ) -> JobEvent:
-        """ Record something a job reported.
+        """ Add an event to a job's log.
 
             Args:
                 job_id (str):
-                    Job that reported it.
+                    The ID of the job that recorded the event.
 
                 kind (str):
                     What happened.
 
                 payload (Dict[str, Any], optional):
-                    What the event carries.  Defaults to None, for an
-                    event that is only its kind.
+                    The event's data. Defaults to None, for an event
+                    with no data.
 
             Raises:
                 ValidationError:
-                    If there is no such job.
+                    If the job does not exist.
 
                 UpstreamError:
                     If the event cannot be written.
 
             Returns:
                 event (JobEvent):
-                    The event as stored, with the identifier it was
-                    given.
+                    The stored event, with its ID.
         """
 
         recorded_at = utc_now()
@@ -565,22 +543,15 @@ class JobRepository(Repository):
     ) -> int:
         """ Delete the event logs of jobs that finished before a time.
 
-            What the retention window is protecting is here rather
-            than on the job row: an event log names volunteers
-            and the times they were asked to be somewhere, while the
-            row says only that a job of some kind ran and how it
-            ended.  So the log goes and the row stays, and a run's
-            history still says a send happened without still saying
-            who it was for.
+            Deletes job logs, which can include volunteers' names, but
+            keeps the jobs.
 
-            A job that has not finished is left alone whatever its
-            age.  One still running is one somebody may be watching,
-            and its log is the thing they are watching.
+            Does not delete the log of an unfinished job.
 
             Args:
                 cutoff (str):
-                    ISO-8601 UTC timestamp.  Logs of jobs that
-                    finished before this are removed.
+                    An ISO 8601 UTC timestamp. Deletes the logs of jobs
+                    that finished before it.
 
             Raises:
                 UpstreamError:
@@ -588,7 +559,7 @@ class JobRepository(Repository):
 
             Returns:
                 removed (int):
-                    How many events were deleted.
+                    The number of deleted events.
         """
 
         cursor = execute(
@@ -609,17 +580,16 @@ class JobRepository(Repository):
             job_id: str,
             after: int = 0
     ) -> List[JobEvent]:
-        """ Return what a job reported, oldest first.
+        """ Return a job's events, oldest to newest.
 
             Args:
                 job_id (str):
-                    Job to read the events of.
+                    The job's ID.
 
                 after (int, optional):
-                    Return only events later than this identifier.
-                    Defaults to 0, which returns all of them.  A client
-                    that reconnects passes the last one it saw, so the
-                    stream continues instead of repeating.
+                    Return only events after this ID. Defaults to 0,
+                    which returns every event. To continue a stream,
+                    use the last ID received.
 
             Raises:
                 UpstreamError:
@@ -627,7 +597,7 @@ class JobRepository(Repository):
 
             Returns:
                 events (List[JobEvent]):
-                    The matching events, in the order they happened.
+                    The matching events, in order.
         """
 
         rows = query(

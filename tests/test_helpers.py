@@ -1,9 +1,6 @@
-""" Characterization tests for star_pass._helpers.Helpers.
+""" Tests for star_pass._helpers.Helpers.
 
-    These tests capture the *current* behavior of the helper methods so
-    that later refactoring (Phase 2+) cannot change it unnoticed. Where
-    current behavior differs from a method's docstring, the test asserts
-    the real behavior and notes the discrepancy.
+    These tests check the behavior of the helper methods.
 """
 # pylint: disable=missing-function-docstring,missing-class-docstring
 # pylint: disable=protected-access
@@ -40,9 +37,8 @@ class TestAmplifyHeaders:
         self,
         monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        # Interpolating what is missing sends 'Bearer None', which
-        # Amplify refuses with a status that says nothing about the
-        # cause.  Refused here so the reason names the variable.
+        # Otherwise, the request would use 'Bearer None' as its
+        # credential.
         monkeypatch.delenv('AMPLIFY_TOKEN', raising=False)
 
         with pytest.raises(ConfigurationError) as error:
@@ -87,8 +83,8 @@ class TestConvertToBool:
         ['maybe', 'flase', '', '2', 'tru', 'noo']
     )
     def test_invalid_input_raises_value_error(self, helpers, value):
-        # Fail fast: a typo must never be silently coerced (e.g. so a
-        # mistyped check_mode can't accidentally send live requests).
+        # Do not convert an unknown value, because that could send live
+        # requests.
         with pytest.raises(ValueError):
             helpers.convert_to_bool(value)
 
@@ -105,7 +101,7 @@ class TestDateTimeFormatting:
         assert helpers.format_date_time_amplify(value) == expected
 
     def test_format_shift_date_simple(self, helpers):
-        # The '%d' directive zero-pads the day.
+        # '%d' adds a zero before a one-digit day.
         result = helpers.format_shift_date_simple('2025-04-09 11:30')
         assert result == 'Wednesday, April 09 2025'
 
@@ -114,9 +110,8 @@ class TestDateTimeFormatting:
         assert result == '11:30-12:30'
 
 
-# Independent baseline of the need_ids each keyword resolved to before the
-# data-model refactor, with the two documented fixes applied (hr, aoa ->
-# standard adult_game). Keys are '<calendar>|<keyword>'.
+# The expected need IDs for each keyword. Do not create this file from
+# the data model. Each key is '<calendar>|<keyword>'.
 _NEED_IDS_BASELINE = json.loads(
     (
         Path(__file__).resolve().parent
@@ -133,8 +128,6 @@ class TestSearchShiftInfo:
     def test_need_ids_unchanged_after_refactor(
         self, helpers, key, expected_need_ids
     ):
-        # Every keyword in the shift data model resolves to the
-        # need_ids recorded in the fixture.
         gcal_name, need_name = key.split('|', 1)
         result = helpers.search_shift_info(
             gcal_name=gcal_name,
@@ -145,7 +138,7 @@ class TestSearchShiftInfo:
     @pytest.mark.parametrize(
         'gcal_name, need_name, expected_description',
         [
-            # Real event titles sampled from Google Calendar exports.
+            # Event titles from the League Calendar.
             ('events', 'GNR v HH', 'Adult Games'),
             (
                 'events',
@@ -160,26 +153,22 @@ class TestSearchShiftInfo:
             ),
             ('practices', 'Wreckers A/B Scrimmage', 'Adult Scrimmages'),
             ('practices', 'Buds Mixed Scrimmage', 'Junior Scrimmages'),
-            # Synthesized titles a human might reasonably use.
+            # Other event titles that a user could enter.
             ('events', 'Axles vs. Jet City', 'Adult Games'),
             ('practices', 'Officiating Practice', 'Officials Practice'),
             ('events', 'PTT vs Cherry City', 'Rose Petals HT Games'),
             ('events', 'BB vs. JRD', 'Adult Games'),
             ('practices', 'Officials Training', 'Officials Practice'),
-            # One category serves everybody, so a title naming a
-            # group reaches it like any other: the alias it matches
-            # on carries no group word, and neither does the category.
+            # These titles include a group, but the alias and the
+            # category do not.
             (
                 'practices',
                 'Adult Officials Practice',
                 'Officials Practice'
             ),
             ('practices', 'Wreckers Mod. Contact', 'Adult Scrimmages'),
-            # A home team names its own category, so a title that
-            # carries no group word still reaches one.  These are the
-            # titles that reached the review fallback until the teams
-            # were named: a Lofi game says which teams are playing and
-            # never says "Buds".
+            # These titles have only the teams' names, and not the
+            # group.
             (
                 'events',
                 'Lofi Game: Bleeding Hearts v. Rainbow Bites',
@@ -211,9 +200,7 @@ class TestSearchShiftInfo:
                 'Break Neck Betties v Guns N Rollers',
                 'Adult Games'
             ),
-            # The abbreviations, which are how a scheduler writes a
-            # title in a hurry.  Matched as whole tokens, so a short
-            # one cannot be found inside a longer word.
+            # Abbreviations must match whole words.
             ('events', 'UA v DSDD', 'Rose Buds HT Games'),
             ('events', 'BH vs RBB', 'Rose Buds HT Games'),
             ('events', 'BA v SOD', 'Rose Petals HT Games'),
@@ -231,9 +218,8 @@ class TestSearchShiftInfo:
         assert result['description'] == expected_description
 
     def test_unmatched_title_routes_to_review(self, helpers, caplog):
-        # A title with no recognized team must not be guessed; it falls
-        # back to the review default and logs a warning so the operator
-        # can add an alias.
+        # A title with no known team must use the default category and
+        # log a warning.
         with caplog.at_level(logging.WARNING, logger='star_pass'):
             result = helpers.search_shift_info(
                 gcal_name='events',
@@ -246,9 +232,6 @@ class TestSearchShiftInfo:
 
 
 class TestMatchShiftInfo:
-    # What 'search_shift_info' returns one field of.  A run stores the
-    # match it made, so the category and the way the title reached it
-    # have to survive the lookup.
 
     def test_a_keyword_match_names_the_category(self, helpers):
         matched = helpers.match_shift_info(
@@ -272,13 +255,9 @@ class TestMatchShiftInfo:
     def test_the_buds_home_team_scrimmage_matches_on_its_alias(
         self, helpers
     ):
-        # The title reaches Junior Scrimmages either way: without the
-        # alias the fallback scores it against 'buds ntt scrimmage',
-        # which is another Buds team's scrimmage and clears the
-        # threshold on the two words they share.  What the alias buys
-        # is the title arriving as a keyword match rather than as a
-        # guess somebody has to look at on the review screen, so the
-        # kind is what this asserts.
+        # Check the kind of match. Without the alias, this title would
+        # be a fuzzy match, because it is similar to 'buds ntt
+        # scrimmage'.
         matched = helpers.match_shift_info(
             gcal_name='practices',
             need_name='Buds HT Scrimmage'
@@ -291,12 +270,8 @@ class TestMatchShiftInfo:
     def test_the_longest_alias_in_a_title_is_the_one_that_wins(
         self, helpers
     ):
-        # 'Wreckers Scrimmage' carries two aliases of the same
-        # category, one inside the other, and which of them is
-        # recorded is the rule that keeps a short alias from taking a
-        # title a longer one describes better.  Both answer Adult
-        # Scrimmages, so the category cannot show which won and the
-        # alias recorded is what says it.
+        # Both of the matching aliases have the same category, so check
+        # which alias was used.
         matched = helpers.match_shift_info(
             gcal_name='practices',
             need_name='Wreckers Scrimmage'
@@ -307,9 +282,8 @@ class TestMatchShiftInfo:
     def test_a_fuzzy_match_records_a_score_and_no_alias(
         self, monkeypatch, helpers
     ):
-        # The deterministic pass returns before the threshold is
-        # consulted, so a title that matches an alias literally would
-        # never reach the fallback this checks.
+        # Do not use a title that includes an alias, because it would
+        # match without a score.
         monkeypatch.setattr(
             'star_pass._helpers.FUZZY_MATCH_THRESHOLD', 1
         )
@@ -325,9 +299,6 @@ class TestMatchShiftInfo:
     def test_a_fuzzy_score_is_the_one_that_cleared_the_threshold(
         self, monkeypatch, helpers
     ):
-        # A fuzzy match is recorded only when it clears the threshold,
-        # so the score stored cannot be below it.  A value that did
-        # not come from that comparison could be anything.
         threshold = 30
         monkeypatch.setattr(
             'star_pass._helpers.FUZZY_MATCH_THRESHOLD', threshold
@@ -341,11 +312,8 @@ class TestMatchShiftInfo:
         assert threshold <= matched.match.score <= 100
 
     def test_the_scorer_answers_in_whole_numbers(self):
-        # A match is stored with the score as it came, in a field
-        # typed for a whole number.  A library that began answering
-        # in fractions would put one there and nothing else would
-        # notice, so the assumption is held here rather than worked
-        # around at the call site.
+        # The stored score must be a whole number, so this test fails if
+        # the library changes it.
         assert isinstance(
             fuzz.token_set_ratio('Quilting Circle Meetup', 'buds'),
             int
@@ -354,8 +322,6 @@ class TestMatchShiftInfo:
     def test_an_unmatched_title_names_no_category_and_no_match(
         self, helpers
     ):
-        # Neither is what happened, and a run that recorded one would
-        # be claiming the model matched something it did not.
         matched = helpers.match_shift_info(
             gcal_name='events',
             need_name='Jet City vs Cherry City'
@@ -386,9 +352,6 @@ class TestMatchShiftInfo:
     def test_the_two_lookups_agree_about_the_configuration(
         self, helpers, gcal_name, need_name
     ):
-        # One is the other's answer with two fields dropped.  Answered
-        # separately, the run and the CSV could match a title to
-        # different opportunities.
         assert helpers.search_shift_info(
             gcal_name=gcal_name,
             need_name=need_name
@@ -398,8 +361,6 @@ class TestMatchShiftInfo:
         ).need_details
 
     def test_the_configuration_carries_no_alias_list(self, helpers):
-        # The aliases are how the model is searched, not something a
-        # run has any use for.
         matched = helpers.match_shift_info(
             gcal_name='events',
             need_name='Wheels of Justice vs Rose City'
@@ -441,8 +402,7 @@ class TestRedactSecrets:
             ('?api_key=SENTINELVALUE&x=1', 'SENTINELVALUE'),
             ('?access_token=SENTINELVALUE', 'SENTINELVALUE'),
             ('?token=SENTINELVALUE', 'SENTINELVALUE'),
-            # A Slack credential carries its own prefix, so it can leak
-            # with no adjacent label to match on.
+            # Slack tokens can be found without a label.
             ('posted with xoxb-123-456-SENTINELVALUE', 'SENTINELVALUE'),
             ('xoxp-9-9-SENTINELVALUE in a message', 'SENTINELVALUE'),
         ]
@@ -455,7 +415,7 @@ class TestRedactSecrets:
         assert 'REDACTED' in result
 
     def test_a_word_ending_in_token_is_not_mangled(self, helpers):
-        # The label patterns require the '=' separator.
+        # The patterns for labels require '='.
         text = 'the token was rejected'
         assert helpers.redact_secrets(text) == text
 
@@ -475,21 +435,15 @@ class TestRedactSecrets:
     def test_a_parameter_carrying_nothing_is_redacted_too(
         self, helpers, text, expected
     ):
-        # An unset credential is still a fact about the deployment,
-        # and a label that redacts only sometimes teaches a reader
-        # that what they can see was not worth hiding. Found by the
-        # operator, on the collecting screen, with 'GCAL_TOKEN'
-        # pointed at nothing; the bearer case was found by mutating
-        # the query-parameter fix and watching nothing fail.
+        # Redact empty values too, so that the output does not show
+        # whether a secret is set.
         assert helpers.redact_secrets(text) == expected
 
 
 def _send_and_expect_upstream_error(
     helpers, monkeypatch, caplog, raise_conn_error
 ):
-    # Force the session's HTTP call to raise, and capture the error
-    # record logged before the exception reaches the caller.  Shared by
-    # the redaction tests, which differ only in the error they raise.
+    # Raise an error from the session, and return the logged message.
     monkeypatch.setattr(_helpers.Session, 'request', raise_conn_error)
 
     with caplog.at_level(logging.ERROR, logger='star_pass'):
@@ -504,9 +458,6 @@ def _send_and_expect_upstream_error(
 
 
 class TestSearchShiftInfoNeedsTheModel:
-    # The model is read when a caller needs it, so a bad one surfaces
-    # as a ConfigurationError from the call that needed it rather than
-    # from an import.
 
     def test_a_malformed_model_reaches_the_caller(
         self, helpers, monkeypatch, tmp_path
@@ -530,8 +481,7 @@ class TestSendApiRequestRedaction:
     def test_error_repr_with_key_is_redacted(
             self, helpers, monkeypatch, caplog
     ):
-        # 'sentinel' (not 'secret'/'token') avoids a false-positive
-        # bandit B105 hardcoded-password finding on the test value.
+        # Bandit reports names that look like credentials.
         sentinel = 'TOPSECRET'
 
         def raise_conn_error(_self, **_kwargs):
@@ -552,10 +502,7 @@ class TestSendApiRequestRedaction:
     def test_read_timeout_error_is_handled(
             self, helpers, monkeypatch, caplog
     ):
-        # A realistic requests ConnectionError from an exhausted retry:
-        # args[0] is a MaxRetryError whose reason is a ReadTimeoutError.
-        # A handler that assumes a '>: ' delimiter raises IndexError
-        # on this exact shape.
+        # This is a real type of error. It does not include '>: '.
         sentinel = 'TOPSECRET'
         reason = ReadTimeoutError(
             None,
@@ -580,7 +527,7 @@ class TestSendApiRequestRedaction:
             raise_conn_error=raise_conn_error
         )
 
-        # Handled cleanly (no IndexError), logged, and redacted.
+        # Log and redact the error, with no IndexError.
         assert 'An HTTP error occurred' in caplog.text
         assert sentinel not in caplog.text
 
@@ -592,7 +539,7 @@ class TestResponseJson:
         assert helpers.response_json(response) == {'data': [1, 2]}
 
     def test_non_json_body_exits(self, helpers, caplog):
-        # e.g. an HTML gateway error page returned with a 2xx status.
+        # For example, a successful response with an HTML error page.
         response = Mock()
         response.json.side_effect = ValueError('Expecting value')
 
@@ -614,8 +561,7 @@ class TestBuildSession:
         assert 503 in retry.status_forcelist
 
     def test_the_session_is_reused(self, helpers):
-        # A session per request left pooled connections unreleased and
-        # defeated the connection reuse a Session exists to provide.
+        # Use one session, so that its connections can be reused.
         assert helpers._build_session() is helpers._build_session()
 
     def test_each_helpers_instance_has_its_own_session(self):
@@ -625,9 +571,8 @@ class TestBuildSession:
         )
 
     def test_post_is_not_retried(self, helpers):
-        # POST creates Amplify shifts; it must not be auto-retried on a
-        # read error or bad status, which could duplicate a shift. The
-        # urllib3 default allowed-methods set excludes POST.
+        # Do not retry a POST after a read error or a bad status,
+        # because that could create duplicate shifts.
         session = helpers._build_session()
         retry = session.get_adapter('https://example.test').max_retries
 
@@ -650,8 +595,7 @@ class TestEveryRequestsFailureIsCaught:
         ]
     )
     def test_it_becomes_an_upstream_error(self, raised, monkeypatch):
-        # Every one of these is a 'RequestException', which is what
-        # the single 'except' catches.
+        # All of these are subclasses of 'RequestException'.
         session = Mock()
         session.request.side_effect = raised('nope')
         monkeypatch.setattr(

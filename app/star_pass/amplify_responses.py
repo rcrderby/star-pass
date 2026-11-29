@@ -1,17 +1,13 @@
 #!/usr/local/bin/python3
-""" Amplify response (sign-up) reader classes and methods.
+""" Read Amplify responses (sign-ups).
 
-    Reads volunteer responses for an Amplify need and produces the
-    sign-up summary structure consumed by
-    star_pass.slack_notify.build_summary_blocks.
+    Reads volunteers' responses from Amplify, and creates the sign-up
+    summary for 'slack_notify.build_summary_blocks'.
 
-    The per-need endpoint (GET /needs/{id}/responses) cannot be paged or
-    filtered -- it returns a need's entire response history in one slow
-    response and times out (504) for large, long-lived needs.  Instead,
-    this module reads the top-level GET /responses endpoint, which honors
-    pagination, with a 'since_created' window to bound the volume, and
-    filters the results to the target need client-side.  Only shifts that
-    start in the future are summarized.
+    Use 'GET /responses', and not 'GET /needs/{id}/responses', which
+    does not support pages and times out (504) for large opportunities.
+    Uses 'since_created' to limit the responses, and then selects those
+    for the opportunities. Includes only future shifts.
 """
 
 # Imports - Python Standard Library
@@ -57,7 +53,7 @@ SUMMARY_START_IN_DAYS = _defaults.SLACK_SUMMARY_START_IN_DAYS
 AMPLIFY_SHIFT_DATETIME_FORMAT = _defaults.AMPLIFY_SHIFT_DATETIME_FORMAT
 LOCAL_TIMEZONE = _defaults.LOCAL_TIMEZONE
 
-# Only responses with this status count as a filled slot.
+# The status of a response that fills a slot.
 ACTIVE_RESPONSE_STATUS = 'active'
 
 # Module logger
@@ -67,15 +63,15 @@ logger = get_logger(__name__)
 def _max_numeric_id(
         rows: List[Dict[str, Any]]
 ) -> Optional[int]:
-    """ Return the largest numeric 'id' among rows, for the page cursor.
+    """ Return the highest 'id', which is used to read the next page.
 
         Args:
             rows (List[Dict[str, Any]]):
-                Response objects, each with an 'id'.
+                The responses, each with an 'id'.
 
         Returns:
             max_id (int | None):
-                The largest integer 'id', or None when none are numeric.
+                The highest number, or None if no 'id' is a number.
     """
 
     ids = [
@@ -91,21 +87,20 @@ def _build_need_shifts(
         shifts: List[Dict[str, Any]],
         counts: Dict[str, int]
 ) -> List[Dict[str, Any]]:
-    """ Build the per-shift entries for one need in a summary.
+    """ Return an opportunity's shifts for a summary.
 
         Args:
             shifts (List[Dict[str, Any]]):
-                The need's shifts to summarize, in display order.
+                The shifts to include, in order.
 
             counts (Dict[str, int]):
-                Active sign-up counts keyed by string shift ID.
+                Each shift ID and its number of active sign-ups.
 
         Returns:
             need_shifts (List[Dict[str, Any]]):
-                One entry per shift, with 'when' (the time label), 'day'
-                (the date heading it belongs under), 'sort_key' (the raw
-                start, for ordering across needs), and 'filled'.  A
-                shift with no sign-ups reports zero.
+                For each shift, its time ('when'), date heading ('day'),
+                original start value ('sort_key'), and number of
+                sign-ups ('filled').
     """
 
     need_shifts = []
@@ -125,24 +120,24 @@ def _build_need_shifts(
 def count_signups_by_shift(
         responses: List[Dict[str, Any]]
 ) -> Dict[str, int]:
-    """ Count active sign-ups per shift ID.
+    """ Count the active sign-ups for each shift ID.
 
         Args:
             responses (List[Dict[str, Any]]):
-                Amplify response objects, each with a nested 'shift' and
-                a 'response_status'.
+                Amplify responses, each with a 'shift' and a
+                'response_status'.
 
         Returns:
             counts (Dict[str, int]):
-                Mapping of shift ID (as a string) to the number of active
-                responses.  Inactive responses and responses without a
-                shift ID are ignored.
+                The number of active responses for each shift ID, as a
+                string. Ignores inactive responses and responses with no
+                shift ID.
     """
 
     counts: Dict[str, int] = {}
 
     for response in responses:
-        # Only active responses fill a slot
+        # Count only active responses.
         if response.get('response_status') != ACTIVE_RESPONSE_STATUS:
             continue
 
@@ -151,8 +146,7 @@ def count_signups_by_shift(
         if shift_id is None:
             continue
 
-        # Key on a string so lookups match the summary's shift IDs
-        # regardless of whether the API returns numbers or strings.
+        # Use strings, because the API can return a number or a string.
         key = str(shift_id)
         counts[key] = counts.get(key, 0) + 1
 
@@ -160,7 +154,7 @@ def count_signups_by_shift(
 
 
 class AmplifyResponses:
-    """ Read Amplify response (sign-up) data for a need. """
+    """ Read an opportunity's Amplify responses (sign-ups). """
 
     def __init__(
             self,
@@ -171,13 +165,12 @@ class AmplifyResponses:
 
             Args:
                 timeout (int, optional):
-                    HTTP timeout for the need read.  Default is
+                    The timeout for reading an opportunity. Defaults to
                     'HTTP_TIMEOUT'.
 
                 since_days (int, optional):
-                    The 'since_created' look-back window, in days, for
-                    the responses read.  Default is
-                    'AMPLIFY_RESPONSES_SINCE_DAYS'.
+                    The number of days of responses to read. Defaults
+                    to 'AMPLIFY_RESPONSES_SINCE_DAYS'.
 
             Returns:
                 None.
@@ -194,15 +187,15 @@ class AmplifyResponses:
             self,
             need_id: str | int
     ) -> Dict[str, Any]:
-        """ Read a single Amplify need.
+        """ Read an opportunity from Amplify.
 
             Args:
                 need_id (str | int):
-                    Amplify need ID.
+                    The Amplify need ID.
 
             Returns:
                 need (Dict[str, Any]):
-                    The need object ('data'), including its 'shifts'.
+                    The opportunity, including its shifts.
         """
 
         # Construct and send the request
@@ -226,21 +219,22 @@ class AmplifyResponses:
             since_created: str,
             since_id: Optional[int]
     ) -> List[Dict[str, Any]]:
-        """ Read one page of the top-level responses endpoint.
+        """ Read a page of responses.
 
             Args:
                 since_created (str):
-                    Lower bound for a response's creation datetime.
+                    The earliest creation time to include.
 
                 since_id (int | None):
-                    Page cursor, or None for the first page.
+                    The ID to start the page after, or None for the
+                    first page.
 
             Returns:
                 page (List[Dict[str, Any]]):
-                    The page's response objects.
+                    The page's responses.
         """
 
-        # Server-side filters: recent, active, one page at a time
+        # Read a page of recent, active responses
         params: Dict[str, Any] = {
             'show_inactive': 'No',
             'per_page': RESPONSES_PER_PAGE,
@@ -269,42 +263,37 @@ class AmplifyResponses:
             need_ids: Optional[Iterable[str | int]] = None,
             progress: Optional[Callable[[str], None]] = None
     ) -> List[Dict[str, Any]]:
-        """ Read recent responses through the paged top-level endpoint.
+        """ Read recent responses, one page at a time.
 
-            Pages 'GET /responses' with a 'since_created' lower bound and
-            'show_inactive=No', walking pages with the 'since_id' cursor,
-            and (when 'need_ids' is given) keeps only those needs' rows.
+            Reads pages of active responses, using 'since_created' and
+            'since_id'. If there are 'need_ids', returns only their
+            responses.
 
-            The endpoint has no server-side need or shift-date filter, so
-            the domain's recent responses are paged and filtered
-            client-side; 'since_created' bounds that volume.  The
-            alternative -- 'GET /needs/{id}/responses' -- ignores
-            pagination entirely and times out for large needs.
+            The API cannot filter responses by opportunity or shift
+            date. Do not use 'GET /needs/{id}/responses', which does
+            not support pages and times out for large opportunities.
 
-            Because the read covers the whole domain, several needs are
-            filtered out of one pass rather than one pass per need: the
-            paging cost is the same for one need or a dozen.
+            Read the responses once for all of the opportunities.
 
             Args:
                 since_created (str):
-                    Lower bound for a response's creation datetime, in
+                    The earliest time a response was created, in
                     'AMPLIFY_RESPONSES_SINCE_FORMAT'.
 
                 need_ids (Iterable[str | int], optional):
-                    When given, keep only responses for these needs.
+                    The opportunities whose responses to return.
+                    Defaults to all of them.
 
                 progress (Callable[[str], None], optional):
-                    Called with a status line as each page is read.  The
-                    read takes tens of seconds, so a caller attached to
-                    a terminal can report where it has got to.
+                    A function to call with a status message for each
+                    page.
 
             Returns:
                 responses (List[Dict[str, Any]]):
-                    Response objects, limited to 'need_ids' when given.
+                    The responses, for 'need_ids' if there are any.
         """
 
-        # Compare as strings: the API returns numeric IDs in some
-        # payloads and string IDs in others.
+        # Use strings, because the API can return a number or a string.
         wanted = (
             {str(need_id) for need_id in need_ids}
             if need_ids is not None
@@ -325,7 +314,7 @@ class AmplifyResponses:
             )
             pages += 1
 
-            # Client-side filter: keep only the target needs' rows
+            # Keep only the responses for these opportunities.
             for row in page:
                 if (
                     wanted is None
@@ -333,11 +322,11 @@ class AmplifyResponses:
                 ):
                     collected.append(row)
 
-            # A short page is the last page
+            # The last page is not full
             if len(page) < RESPONSES_PER_PAGE:
                 break
 
-            # Advance the cursor, stopping if it cannot move forward
+            # Move to the next page, and stop if its ID is not higher
             next_id = _max_numeric_id(rows=page)
             if next_id is None or next_id == since_id:
                 message = (
@@ -366,30 +355,28 @@ class AmplifyResponses:
             upcoming_ids: Set[str],
             cutoff: datetime
     ) -> None:
-        """ Log how close the counted sign-ups sit to the window edge.
+        """ Log how close the counted sign-ups are to the limit.
 
-            The 'since_created' window filters on when a sign-up record
-            was created, not on when its shift occurs, so a sign-up made
-            before the cutoff would be missed.  When the oldest counted
-            sign-up was created only just after the cutoff, that margin is
-            thin and the window should widen; otherwise the margin is
-            logged for reassurance.
+            'since_created' uses the date of the sign-up, and not of the
+            shift, so the summary can miss early sign-ups. Logs a
+            warning if the oldest sign-up is close to the start of the
+            responses.
 
             Args:
                 responses (List[Dict[str, Any]]):
-                    The fetched (need-filtered) responses.
+                    The responses for the summary's opportunities.
 
                 upcoming_ids (Set[str]):
-                    String shift IDs of the summarized upcoming shifts.
+                    The IDs of the shifts in the summary.
 
                 cutoff (datetime):
-                    The 'since_created' lower bound.
+                    The 'since_created' value.
 
             Returns:
                 None.
         """
 
-        # Creation times of the sign-ups that produced the shown counts
+        # When the counted sign-ups were created
         created_times = []
         for response in responses:
             if response.get('response_status') != ACTIVE_RESPONSE_STATUS:
@@ -436,28 +423,29 @@ class AmplifyResponses:
             window_end: datetime,
             progress: Optional[Callable[[str], None]] = None
     ) -> Tuple[List[Dict[str, Any]], Set[str]]:
-        """ Build the per-need entries of a summary.
+        """ Return each opportunity's entry in a summary.
 
             Args:
                 need_ids (Sequence[str | int]):
-                    Amplify need IDs, in display order.
+                    The Amplify need IDs, in order.
 
                 counts (Dict[str, int]):
-                    Active sign-up counts keyed by string shift ID.
+                    Each shift ID and its number of active sign-ups.
 
                 now (datetime):
-                    Start of the shift window.
+                    When the summary starts.
 
                 window_end (datetime):
-                    End of the shift window (see '_window_end').
+                    When the summary ends, from '_window_end'.
 
                 progress (Callable[[str], None], optional):
-                    Called with a status line as each need is read.
+                    A function to call with progress text for each
+                    opportunity.
 
             Returns:
                 result (Tuple[List[Dict[str, Any]], Set[str]]):
-                    The needs that have shifts inside the window, and the
-                    string shift IDs those needs contributed.
+                    The opportunities with shifts in the summary's
+                    dates, and the IDs of those shifts as strings.
         """
 
         summary_needs = []
@@ -475,8 +463,8 @@ class AmplifyResponses:
                 window_end=window_end
             )
 
-            # A need with nothing in the window contributes no lines and
-            # no sign-up button
+            # Do not include an opportunity with no shifts in the
+            # summary's dates.
             if not upcoming:
                 continue
 
@@ -485,9 +473,8 @@ class AmplifyResponses:
             )
             summary_needs.append(
                 {
-                    # Titles are entered by hand in Amplify and carry
-                    # stray whitespace; an untrimmed one would split a
-                    # group in two and ride into the button text.
+                    # Remove extra spaces, so that opportunities are
+                    # grouped correctly.
                     'title': need.get(
                         'need_title', f'Opportunity {need_id}'
                     ).strip(),
@@ -511,55 +498,46 @@ class AmplifyResponses:
             days: Optional[int] = None,
             start_in_days: Optional[int] = None
     ) -> Dict[str, Any]:
-        """ Build a sign-up summary covering one or more needs.
+        """ Create a sign-up summary for one or more opportunities.
 
-            Combines each need's shifts (for timing) with the domain's
-            recent responses (for live filled counts) into the structure
-            consumed by 'slack_notify.build_summary_blocks'.  Only shifts
-            starting between 'now' and the end of the day window are
-            included: a long-lived need accumulates hundreds of past
-            shifts that a sign-up summary should not repeat, and the
-            summary is a call for volunteers over the next day or few
-            rather than a full backlog.
+            Combines the opportunities' shifts with the number of
+            sign-ups for each one. Includes only shifts in the summary's
+            dates that have not started.
 
-            The responses read covers the whole domain and is filtered
-            client-side, so it runs ONCE for every need together; only
-            the cheap per-need shift read repeats.
+            Reads the responses ONCE for all of the opportunities.
 
             Args:
                 need_ids (Sequence[str | int]):
-                    Amplify need IDs, in display order.
+                    The Amplify need IDs, in order.
 
                 title (str, optional):
-                    Summary heading.  Defaults to a heading naming the
-                    window's date or date range.
+                    The summary's heading. Defaults to the summary's
+                    date or dates.
 
                 now (datetime, optional):
-                    Reference time for the shift window, the
-                    'since_created' window, and the 'as_of' stamp.
-                    Defaults to the current local time.
+                    The current time, used for the summary's dates,
+                    'since_created', and 'as_of'. Defaults to the
+                    current local time.
 
                 start_in_days (int, optional):
-                    Days between 'now' and the window's first day.  Zero
-                    starts today; one starts tomorrow, which leaves out
-                    the day a notice is posted.  Defaults to
+                    The number of days from 'now' to the first day. 0
+                    is today, and 1 is tomorrow. Defaults to
                     'SLACK_SUMMARY_START_IN_DAYS'.
 
                 days (int, optional):
-                    Number of calendar days the summary covers, counting
-                    today as day one.  Defaults to
-                    'SLACK_SUMMARY_DAYS'.
+                    The number of days in the summary, including its
+                    first day. Defaults to 'SLACK_SUMMARY_DAYS'.
 
             Raises:
                 ValueError:
-                    If 'days' is less than one, or 'need_ids' is empty.
+                    If 'days' is less than 1, or 'need_ids' is empty.
 
             Returns:
                 summary (Dict[str, Any]):
-                    A summary with 'title', 'as_of', and 'needs' (each
-                    with 'title', 'signup_url', and 'shifts').  Needs
-                    with no shifts inside the window are omitted, so an
-                    empty 'needs' list means nothing is scheduled.
+                    A summary with 'title', 'as_of', and 'needs'. Each
+                    need has a 'title', 'signup_url', and 'shifts'.
+                    'needs' does not include opportunities with no
+                    shifts in the summary's dates.
         """
 
         if not need_ids:
@@ -574,8 +552,7 @@ class AmplifyResponses:
         if start_in_days is None:
             start_in_days = SUMMARY_START_IN_DAYS
 
-        # The shift window: from its first instant through the end of
-        # its final day
+        # The summary's start and end.
         window_start = _window_start(
             now=now,
             start_in_days=start_in_days
@@ -585,17 +562,14 @@ class AmplifyResponses:
             days=days
         )
 
-        # The server-side window bounding the responses read
+        # The earliest responses to read
         cutoff = now - timedelta(days=self.since_days)
         since_created = cutoff.strftime(RESPONSES_SINCE_FORMAT)
 
-        # Most of a run is spent waiting on these reads, so report
-        # progress while they happen.  The spinner is a no-op unless
-        # stderr is a terminal.
+        # Show progress, because these requests take a long time. The
+        # spinner is shown only if stderr is a terminal.
         with Spinner(message='Reading recent sign-ups') as spinner:
-            # One responses read serves every need: the endpoint has no
-            # server-side need filter, so paging per need would refetch
-            # the same domain-wide rows once per need.
+            # Read the responses once for all of the opportunities.
             responses = self.get_recent_responses(
                 since_created=since_created,
                 need_ids=need_ids,
@@ -611,7 +585,7 @@ class AmplifyResponses:
                 progress=spinner.update
             )
 
-        # Warn when the counts sit close to the window edge
+        # Log a warning if the counts are close to the limit
         self._log_window_margin(
             responses=responses,
             upcoming_ids=upcoming_ids,
@@ -627,8 +601,7 @@ class AmplifyResponses:
                 f'{_format_clock(value=now)} on '
                 f'{_format_long_date(value=now)}'
             ),
-            # A single-day summary needs no date headings: the title
-            # already names the day they would repeat.
+            # A summary of one day does not need date headings.
             'multi_day': days > 1,
             'needs': summary_needs
         }

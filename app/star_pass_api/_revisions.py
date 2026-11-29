@@ -1,23 +1,15 @@
 #!/usr/bin/env python3
-""" The numbered versions of a run's events, and moving between them.
+""" List and save revisions, and revert to them.
 
-    Its own module rather than three more endpoints beside the run
-    reads.  Sealing fixes what the run holds now as something to come
-    back to; reverting is coming back to it.
+    Endpoints to list and save revisions, and revert to them.
 
-    Neither destroys anything.  Each adds a revision holding a copy --
-    of the current one when sealing, of an earlier one when reverting
-    -- and everything below stays readable at its own number, so a
-    revert opens one revision rather than sealing first.
+    Saving and reverting each add a revision, and do not change or
+    delete earlier revisions.
 
-    Both take an 'Idempotency-Key', because neither is idempotent in
-    itself: sealing twice is two revisions, and reverting twice is
-    two.  A seal carries nothing, so the operation is its own
-    fingerprint; a revert carries the revision asked for.
+    Both require an idempotency key, because each request adds a
+    revision.
 
-    What each does, and the order it does it in, is in
-    'star_pass_contract._deciding', shared with the command line
-    client.
+    'star_pass_contract._deciding' performs both writes.
 """
 
 # Imports - Python Standard Library
@@ -51,18 +43,18 @@ router = APIRouter(tags=[_defaults.API_TAG_RUNS])
 
 @router.get(
     '/runs/{run_id}/revisions',
-    summary='List a run\'s revisions, oldest first',
+    summary="List a run's revisions",
     description=(
-        'Every revision of the run, oldest to newest. Only the current '
-        'revision changes. Editing and reverting add a new revision, '
-        'and do not change earlier revisions.\n\nEach revision '
-        'includes the number of changes made while it was current.'
+        "All of the run's revisions, oldest to newest, with the number of "
+        'changes made while each revision was current.\n\n'
+        'You may only edit the current revision. Saving a revision, '
+        'reverting to one, or collecting a run again adds a new revision.'
     ),
     response_model=List[RevisionView]
 )
 async def list_revisions(
         run_id: str = Path(
-            description='Identifier the run was created with.'
+            description="The run's ID."
         ),
         principal: Principal = requires(SCOPE_RUNS_READ)
 ) -> List[RevisionView]:
@@ -70,21 +62,19 @@ async def list_revisions(
 
         Args:
             run_id (str):
-                Identifier of the run to read the history of.
+                The run's ID.
 
             principal (Principal):
-                The authenticated caller, which the dependency supplies
-                after checking the scope.
+                The authenticated caller.
 
         Raises:
             HTTPException:
-                404 when there is no such run.  A run that exists and
-                has no revision yet answers with an empty list, which
-                is a different fact and reads differently.
+                404 when there is no such run. A run with no revisions
+                returns an empty list.
 
         Returns:
             revisions (List[RevisionView]):
-                Every revision of the run, oldest first.
+                The run's revisions, oldest to newest.
     """
 
     del principal
@@ -107,57 +97,54 @@ async def list_revisions(
 @router.post(
     '/runs/{run_id}/revisions',
     status_code=status.HTTP_201_CREATED,
-    summary='Seal the revision being worked in and open the next',
+    summary='Save the current revision',
     description=(
-        'Saves the run\'s current events as a numbered revision, and '
-        'continues editing in a new revision that copies it. The saved '
-        'revision does not change, and you may revert to it later.\n\n'
-        'Refused for a run with no collected events, and for a run '
-        'that sent shifts to Amplify.\n\nRequires an '
-        '`Idempotency-Key` header. A retry with the same key receives '
-        'the first answer. A key already used on this run is treated '
-        'as a retry.'
+        'Saves the current revision, and adds a new revision that copies '
+        'it. You may edit the new revision. The saved revision does not '
+        'change, and you may revert to it later.\n\n'
+        'You may not save a revision of a run with no collected events, '
+        'or of a run that sent shifts to Amplify.\n\n'
+        'Requires an `Idempotency-Key` header. A request with a key that '
+        'this run has already used is a retry, and receives the original '
+        'response.'
     ),
     response_model=RevisionView
 )
 async def seal_revision(
         run_id: str = Path(
-            description='Identifier the run was created with.'
+            description="The run's ID."
         ),
         idempotency_key: str = Header(
             alias=IDEMPOTENCY_KEY_HEADER,
             min_length=1,
             description=(
-                'A value of the caller\'s choosing, unique to this '
-                'action. Repeat it when retrying a request whose '
-                'answer was lost; choose a new one to seal again.'
+                'A unique value for this save. To retry the save, use the '
+                'same value. For a new save, use a new value.'
             )
         ),
         principal: Principal = requires(SCOPE_RUNS_WRITE)
 ) -> RevisionView:
-    """ Seal the revision a run is working in and open the next one.
+    """ Save the current revision, and add one that copies it.
 
         Args:
             run_id (str):
-                Identifier of the run to seal.
+                The run's ID.
 
             idempotency_key (str):
-                What the seal is claimed under, so a retry opens no
-                second revision.
+                The idempotency key.
 
             principal (Principal):
-                Who is sealing it, which the dependency supplies after
-                checking the scope.
+                The authenticated caller.
 
         Raises:
             HTTPException:
-                404 for a run that is not there, 409 for one with
-                nothing collected to seal or one that has sent, and
-                422 for a key already carrying another request.
+                404 when there is no such run, 409 when the run has no
+                events to save or sent shifts, and 422 when the key was
+                used for a different request.
 
         Returns:
             opened (RevisionView):
-                The revision now being worked in.
+                The new current revision.
     """
 
     return RevisionView.model_validate(
@@ -175,70 +162,66 @@ async def seal_revision(
 
 @router.post(
     '/runs/{run_id}/revisions/{number}/revert',
-    summary='Take the run back to what an earlier revision held',
+    summary='Revert to an earlier revision',
     description=(
-        'Restores the events of an earlier revision by adding a new '
-        'revision that copies it. Editing continues in the new '
-        'revision.\n\nReverting does not change any other revision. To '
-        'undo a revert, revert to the revision that was current before '
-        'it.\n\nReverting to revision 1 removes manually added events '
-        'and returns them to the run\'s uncollected list.\n\nRefused '
-        'for a run that sent shifts to Amplify.\n\nAnswers '
-        'with the full run.\n\nRequires an `Idempotency-Key` header. A '
-        'retry with the same key receives the first answer. A key sent '
-        'with a different revision number is refused.'
+        'Adds a new revision that copies an earlier one. You may edit the '
+        'new revision.\n\n'
+        'Reverting does not change any other revision. To undo a revert, '
+        'revert to the revision that was current before it.\n\n'
+        'Reverting to revision 1 removes manually added events, and you '
+        'may then add them again.\n\n'
+        'You may not revert a run that sent shifts to Amplify.\n\n'
+        'Returns the full run.\n\n'
+        'Requires an `Idempotency-Key` header. A retry with the same key '
+        'and revision number receives the original response. A request '
+        'with the same key and a different revision number is refused.'
     ),
     response_model=RunDetailView
 )
 async def revert_revision(
         run_id: str = Path(
-            description='Identifier the run was created with.'
+            description="The run's ID."
         ),
         number: int = Path(
             ge=1,
             description=(
-                'Revision to go back to the contents of, as the '
-                'revision list reports it.'
+                'The number of the revision to copy.'
             )
         ),
         idempotency_key: str = Header(
             alias=IDEMPOTENCY_KEY_HEADER,
             min_length=1,
             description=(
-                'A value of the caller\'s choosing, unique to this '
-                'action. Repeat it when retrying a request whose '
-                'answer was lost; choose a new one to revert again.'
+                'A unique value for this revert. To retry the revert, use '
+                'the same value. For a new revert, use a new value.'
             )
         ),
         principal: Principal = requires(SCOPE_RUNS_WRITE)
 ) -> RunDetailView:
-    """ Take a run back to what an earlier revision holds.
+    """ Restore the events of an earlier revision.
 
         Args:
             run_id (str):
-                Identifier of the run to take back.
+                The run's ID.
 
             number (int):
-                Which revision to go back to the contents of.
+                The number of the revision to copy.
 
             idempotency_key (str):
-                What the revert is claimed under, so a retry opens no
-                second revision.
+                The idempotency key.
 
             principal (Principal):
-                Who is reverting it, which the dependency supplies
-                after checking the scope.
+                The authenticated caller.
 
         Raises:
             HTTPException:
-                404 for a run that is not there, 409 for a revision
-                the run has never had or a run that has sent, and
-                422 for a key already carrying a request for another
-                revision.
+                404 when there is no such run, 409 when there is no such
+                revision or the run sent shifts, and 422 when the key
+                was used for a different request.
 
         Returns:
             run (RunDetailView):
-                The run as it now stands.
+                The run.
     """
 
     return RunDetailView.model_validate(

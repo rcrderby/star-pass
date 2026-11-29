@@ -1,23 +1,15 @@
 #!/usr/bin/env python3
-""" The same operations, answered without a service.
+""" The client that uses the local database.
 
-    The command line client calls the core in-process by default and
-    reaches a service only when told to.  This is the default half:
-    the operations the contract publishes, answered from the database
-    this process can already open.
+    The command line client uses this client by default. It does not
+    need the API service.
 
-    It inherits the same generated operations the remote client does,
-    so the two cannot offer different methods.  What differs is only
-    how an answer is reached: one sends a request, the other opens a
-    connection.
+    It inherits the same generated operations as the remote client.
 
-    The answers are built by 'star_pass_contract', the same module the
-    service builds its responses with, and returned in the shape a
-    decoded response has.  'tests/test_local_client.py' compares the
-    two modes.
+    It uses 'star_pass_contract' to return the same responses as the API
+    service. The tests in 'tests/two_modes' compare the two clients.
 
-    An operation with no local answer says so by name rather than
-    returning something plausible.
+    An operation that is not available in local mode raises an error.
 """
 
 # Imports - Python Standard Library
@@ -69,9 +61,8 @@ from ._operations import Operations
 from ._stream import StreamEvent
 
 # Constants
-# Which handler answers which operation.  Keyed on what the generated
-# methods pass, so an operation whose path changes in the contract
-# stops matching here rather than quietly answering the wrong thing.
+# The method for each operation. The keys must match the methods and
+# paths in the API specification.
 HANDLERS = {
     ('GET', '/v1/version'): '_version',
     ('GET', '/v1/config'): '_config',
@@ -92,10 +83,8 @@ HANDLERS = {
     ('GET', '/v1/jobs/{job_id}'): '_job'
 }
 
-# Operations that have no local answer, and why.  Listed rather than
-# left to fail as a missing key, so that what the local mode cannot do
-# is a statement in the source and a test can hold the list to exactly
-# what is unimplemented.
+# The operations that are not available in local mode, and why. A test
+# checks that every operation is either here or in 'HANDLERS'.
 UNAVAILABLE = {
     (
         'GET', '/v1/health'
@@ -105,88 +94,74 @@ UNAVAILABLE = {
     (
         'GET', '/v1/jobs/{job_id}/events'
     ): (
-        'Following a job as it runs is not available in local mode '
-        'yet. Read the job instead.'
+        'Following a job is not available in local mode. Read the job instead.'
     ),
     (
         'PATCH', '/v1/runs/{run_id}/events'
     ): (
-        'Editing a run is available in the web interface. The command '
-        'line interface collects, reads, and sends runs.'
+        'Editing a run is available in the web UI. The command line '
+        'interface collects, reads, and sends runs.'
     ),
     (
         'POST', '/v1/runs/{run_id}/revisions'
     ): (
-        'Saving a revision is available in the web interface. The '
-        'command line interface reads a run\'s revisions.'
+        'Saving a revision is available in the web UI. The command line '
+        "interface reads a run's revisions."
     ),
     (
         'POST', '/v1/runs/{run_id}/revisions/{number}/revert'
     ): (
-        'Reverting a revision is available in the web interface. The '
-        'command line interface reads a run\'s revisions.'
+        'Reverting to a revision is available in the web UI. The command '
+        "line interface reads a run's revisions."
     ),
     (
         'POST', '/v1/unmatched-titles'
     ): (
-        'Noting an unmatched title is available in the web interface. '
-        'The command line interface reads the unmatched titles.'
+        'Noting an unmatched title is available in the web UI. The '
+        'command line interface reads the unmatched titles.'
     ),
     (
         'POST', '/v1/runs/{run_id}/events'
     ): (
-        'Adding an event to a run is available in the web interface. '
-        'The command line interface lists the events that were not '
-        'collected.'
+        'Adding an event to a run is available in the web UI. The command '
+        'line interface lists the uncollected events.'
     )
 }
 
-# What a missing answer is reported as.  A 404 is the closest thing the
-# contract has to "there is nothing here", and reporting it the same
-# way the service does is what lets a caller handle both modes with
-# one branch.
+# The status code for a missing item.
 NOT_FOUND = 404
 NOT_FOUND_TITLE = 'Not Found'
 
-# What a run that is not in a state to be asked is reported as.
+# The status code for a request that conflicts with an item's state.
 CONFLICT = 409
 CONFLICT_TITLE = 'Conflict'
 
-# What a request the service would refuse is reported as, so that a
-# caller handling one mode has handled both.
+# The status code for an invalid request.
 UNPROCESSABLE = 422
 UNPROCESSABLE_TITLE = 'Unprocessable Entity'
 
 
 class LocalOperationUnavailable(Exception):
-    """ An operation the contract publishes that local mode cannot answer.
-
-        Raised by name rather than answered with something plausible:
-        a local mode that invented an answer would be a difference
-        between the modes that nobody could see.
-    """
+    """ An operation that is not available in local mode. """
 
 
 class LocalClient(OperationCaller, LocalWrites, Operations):
-    """ The contract's operations, answered from the local database.
+    """ A client that uses the local database.
 
-        Holds no connection.  One is opened for each answer and closed
-        again, because a connection belongs to the thread that opened
-        it and a caller may be doing more than one thing.
+        Opens a connection for each operation, because a SQLite
+        connection must stay on one thread.
     """
 
     def __init__(
             self,
             connect_to: Optional[Callable[[], sqlite3.Connection]] = None
     ) -> None:
-        """ Point the client at a database.
+        """ Set the database for the client.
 
             Args:
                 connect_to (Callable[[], sqlite3.Connection], optional):
-                    How to open a connection.  Defaults to None, which
-                    opens the configured database.  A factory rather
-                    than a connection: a connection belongs to the
-                    thread that opened it.
+                    A function that opens a connection. Defaults to
+                    None, which opens the configured database.
 
             Returns:
                 None.
@@ -196,7 +171,7 @@ class LocalClient(OperationCaller, LocalWrites, Operations):
 
     @contextmanager
     def _opened(self) -> Iterator[sqlite3.Connection]:
-        """ Open a connection for one answer and close it again.
+        """ Open a connection, and close it after use.
 
             Args:
                 None.
@@ -207,7 +182,7 @@ class LocalClient(OperationCaller, LocalWrites, Operations):
 
             Yields:
                 connection (sqlite3.Connection):
-                    A connection of this answer's own.
+                    A new connection.
         """
 
         connection = self._connect_to()
@@ -222,26 +197,25 @@ class LocalClient(OperationCaller, LocalWrites, Operations):
             self,
             operation: Operation
     ) -> Any:
-        """ Answer one operation from the database.
+        """ Run an operation with the local database.
 
-            Nothing here speaks HTTP, so the headers are handed to
-            the handler as values rather than sent.  An idempotency key
-            means the same thing to a local write as to a remote one.
+            Passes any headers to the operation's method.
 
             Args:
                 operation (Operation):
-                    The call a generated method made.
+                    The operation's request.
 
             Raises:
                 LocalOperationUnavailable:
-                    If the operation has no local answer.
+                    If the operation is not available in local mode.
 
                 ApiProblem:
-                    If what was asked for is not there.
+                    If the operation fails.
 
             Returns:
                 answer (Any):
-                    The same shape a decoded response carries.
+                    The response, in the same format as the API's
+                    response.
         """
 
         published = (operation.method, operation.path)
@@ -251,8 +225,8 @@ class LocalClient(OperationCaller, LocalWrites, Operations):
 
         if published not in HANDLERS:
             raise LocalOperationUnavailable(
-                f'{operation.method} {operation.path} has no local '
-                'answer.'
+                f'{operation.method} {operation.path} is not available in '
+                'local mode.'
             )
 
         asked = dict(operation.parameters)
@@ -271,21 +245,22 @@ class LocalClient(OperationCaller, LocalWrites, Operations):
             path: str,
             **parameters: Any
     ) -> Iterator[StreamEvent]:
-        """ Refuse to follow an operation over time, locally.
+        """ Raise an error, because local mode cannot follow a job.
 
             Args:
                 method (str):
-                    The HTTP method the contract publishes it under.
+                    The operation's HTTP method.
 
                 path (str):
-                    The templated path it is published at.
+                    The operation's path template.
 
                 **parameters (Any):
-                    Values the path names.
+                    The values to use in the path.
 
             Raises:
                 LocalOperationUnavailable:
-                    Always: nothing streamed has a local answer yet.
+                    Always, because streams are not available in local
+                    mode.
 
             Yields:
                 Nothing.
@@ -296,7 +271,7 @@ class LocalClient(OperationCaller, LocalWrites, Operations):
         raise LocalOperationUnavailable(
             UNAVAILABLE.get(
                 (method, path),
-                f'{method} {path} has no local answer.'
+                f'{method} {path} is not available in local mode.'
             )
         )
 
@@ -304,19 +279,17 @@ class LocalClient(OperationCaller, LocalWrites, Operations):
             self,
             detail: str
     ) -> ApiProblem:
-        """ Return the failure for something that is not there.
+        """ Return the error for a missing item.
 
-            The same failure the remote client raises for the same
-            question, so a caller handles one mode and has handled
-            both.
+            The remote client raises the same error.
 
             Args:
                 detail (str):
-                    What to tell the caller.
+                    The message.
 
             Returns:
                 error (ApiProblem):
-                    A not-found failure carrying that reason.
+                    A 404 error with the reason.
         """
 
         del self
@@ -331,14 +304,14 @@ class LocalClient(OperationCaller, LocalWrites, Operations):
         )
 
     def _version(self) -> Dict[str, Any]:
-        """ Return which version is running.
+        """ Return the version of star-pass.
 
             Args:
                 None.
 
             Returns:
                 answer (Dict[str, Any]):
-                    The running version.
+                    The version.
         """
 
         del self
@@ -346,20 +319,16 @@ class LocalClient(OperationCaller, LocalWrites, Operations):
         return {'version': __version__}
 
     def _config(self) -> Dict[str, Any]:
-        """ Return what the deployment was configured with.
+        """ Return the settings.
 
-            Answered locally rather than declared unavailable: "which
-            calendars can I collect, and why was this title left out"
-            is a troubleshooting question, and troubleshooting is what
-            the command line is for.  It opens no database
-            either, because a setting is not stored.
+            Reads the settings, and does not open the database.
 
             Args:
                 None.
 
             Returns:
                 answer (Dict[str, Any]):
-                    The settings this process resolved.
+                    The current settings.
         """
 
         del self
@@ -370,24 +339,20 @@ class LocalClient(OperationCaller, LocalWrites, Operations):
         )
 
     def _credential(self) -> Dict[str, Any]:
-        """ Report whether Amplify accepts the configured credential.
+        """ Return whether Amplify accepts the configured token.
 
-            Answered locally because "is the credential still good" is
-            the first question asked when a send fails, and asking it
-            is troubleshooting.  It opens no database: a
-            credential is not stored.
+            Does not open the database.
 
-            Not rate-limited here.  What the limit protects is a
-            public surface being asked repeatedly about a secret; this
-            is the operator asking their own machine, with the
-            credential already on it.
+            Does not have a rate limit, which applies only to the API
+            service.
 
             Args:
                 None.
 
             Returns:
                 answer (Dict[str, Any]):
-                    Whether it works, and its last four characters.
+                    Whether the token works, and its last four
+                    characters.
         """
 
         del self
@@ -400,18 +365,17 @@ class LocalClient(OperationCaller, LocalWrites, Operations):
         )
 
     def _calendar_credential(self) -> Dict[str, Any]:
-        """ Report whether each calendar accepts the configured key.
+        """ Return whether each calendar accepts the configured key.
 
-            Answered locally and not rate-limited, for the reasons
-            '_credential' gives.
+            Does not have a rate limit.
 
             Args:
                 None.
 
             Returns:
                 answer (Dict[str, Any]):
-                    Whether each calendar accepts it, and its last
-                    four characters.
+                    Each calendar's result, and the key's last four
+                    characters.
         """
 
         del self
@@ -424,18 +388,15 @@ class LocalClient(OperationCaller, LocalWrites, Operations):
         )
 
     def _unmatched_titles(self) -> List[Dict[str, Any]]:
-        """ Return every title the data model has not matched.
-
-            Answered locally because the list is read by whoever is
-            about to edit the model, and editing it is a file on this
-            machine rather than anything the web interface does.
+        """ Return the titles that the data model has not matched.
 
             Args:
                 None.
 
             Returns:
                 answer (List[Dict[str, Any]]):
-                    One entry per title in a calendar, newest first.
+                    An entry for each title in each calendar, newest to
+                    oldest.
         """
 
         with self._opened() as connection:
@@ -449,7 +410,7 @@ class LocalClient(OperationCaller, LocalWrites, Operations):
         ]
 
     def _runs(self) -> List[Dict[str, Any]]:
-        """ Return every run, newest first.
+        """ Return all runs, newest to oldest.
 
             Args:
                 None.
@@ -474,11 +435,11 @@ class LocalClient(OperationCaller, LocalWrites, Operations):
             self,
             run_id: str
     ) -> Dict[str, Any]:
-        """ Return one run and everything shown beside it.
+        """ Return a run with its events, opportunities, and change log.
 
             Args:
                 run_id (str):
-                    Run to read.
+                    The run's ID.
 
             Raises:
                 ApiProblem:
@@ -486,7 +447,7 @@ class LocalClient(OperationCaller, LocalWrites, Operations):
 
             Returns:
                 answer (Dict[str, Any]):
-                    The run in full.
+                    The run and its details.
         """
 
         with self._opened() as connection:
@@ -508,19 +469,15 @@ class LocalClient(OperationCaller, LocalWrites, Operations):
             connection: sqlite3.Connection,
             run_id: str
     ) -> Tuple[Run, List[Revision]]:
-        """ Read a run and its revisions, or say there is no such run.
-
-            Both halves of this client read a run's history and both
-            answer a missing one the same way, so the pair is read
-            here.  Two copies would be two chances to answer a missing
-            run with something other than a not-found.
+        """ Return a run and its revisions, or raise an error when there
+            is no such run.
 
             Args:
                 connection (sqlite3.Connection):
-                    The database to read.
+                    The database connection to read from.
 
                 run_id (str):
-                    Run to read the history of.
+                    The run's ID.
 
             Raises:
                 ApiProblem:
@@ -528,7 +485,7 @@ class LocalClient(OperationCaller, LocalWrites, Operations):
 
             Returns:
                 history (Tuple[Run, List[Revision]]):
-                    The run and its revisions, oldest first.
+                    The run and its revisions, oldest to newest.
         """
 
         history = read_run_history(
@@ -545,11 +502,11 @@ class LocalClient(OperationCaller, LocalWrites, Operations):
             self,
             run_id: str
     ) -> List[Dict[str, Any]]:
-        """ Return a run's revisions, oldest first.
+        """ Return a run's revisions, oldest to newest.
 
             Args:
                 run_id (str):
-                    Run to read the history of.
+                    The run's ID.
 
             Raises:
                 ApiProblem:
@@ -575,17 +532,14 @@ class LocalClient(OperationCaller, LocalWrites, Operations):
             self,
             run_id: str
     ) -> List[Dict[str, Any]]:
-        """ Return what the run's window held and the run left out.
+        """ Return the events in a run's date range that the run did not
+            collect.
 
-            Answered locally rather than declared unavailable: "why is
-            this event not in the run" is a troubleshooting question,
-            and troubleshooting is what the command line is for.
-            It costs nothing to answer either, because the collection
-            already stored it.
+            Uses the stored results of the collection.
 
             Args:
                 run_id (str):
-                    Run to read.
+                    The run's ID.
 
             Raises:
                 ApiProblem:
@@ -593,7 +547,7 @@ class LocalClient(OperationCaller, LocalWrites, Operations):
 
             Returns:
                 answer (List[Dict[str, Any]]):
-                    One group per reason anything was left out for.
+                    One group for each reason that has events.
         """
 
         with self._opened() as connection:
@@ -618,13 +572,13 @@ class LocalClient(OperationCaller, LocalWrites, Operations):
             self,
             run_id: str
     ) -> List[Dict[str, Any]]:
-        """ Return what the run created in Amplify.
+        """ Return the shifts the run created in Amplify.
 
             Read from the local database.
 
             Args:
                 run_id (str):
-                    Run to read.
+                    The run's ID.
 
             Raises:
                 ApiProblem:
@@ -632,8 +586,8 @@ class LocalClient(OperationCaller, LocalWrites, Operations):
 
             Returns:
                 answer (List[Dict[str, Any]]):
-                    One group per opportunity the run created shifts
-                    under.
+                    A group for each opportunity with shifts that the
+                    run created.
         """
 
         with self._opened() as connection:
@@ -656,23 +610,22 @@ class LocalClient(OperationCaller, LocalWrites, Operations):
             self,
             run_id: str
     ) -> Dict[str, Any]:
-        """ Return what sending the run's current revision would create.
+        """ Return a preview of sending the run's current revision.
 
             Args:
                 run_id (str):
-                    Run to preview.
+                    The run's ID.
 
             Raises:
                 ApiProblem:
                     If there is no such run.
 
                 UpstreamError:
-                    If an opportunity cannot be read.  A preview that
-                    answered anyway would report every shift as new.
+                    If an opportunity cannot be read.
 
             Returns:
                 answer (Dict[str, Any]):
-                    What a send would do.
+                    The preview.
         """
 
         with self._opened() as connection:
@@ -696,15 +649,15 @@ class LocalClient(OperationCaller, LocalWrites, Operations):
             self,
             job_id: str
     ) -> Dict[str, Any]:
-        """ Return where a job has got to.
+        """ Return a job's progress.
 
             Args:
                 job_id (str):
-                    Job to read.
+                    The job's ID.
 
             Raises:
                 ApiProblem:
-                    If there is no such job.
+                    If the job does not exist.
 
             Returns:
                 answer (Dict[str, Any]):
@@ -726,16 +679,15 @@ class LocalClient(OperationCaller, LocalWrites, Operations):
             self,
             detail: str
     ) -> ApiProblem:
-        """ Return the failure for a request that will not be carried out.
+        """ Return the error for an invalid request.
 
             Args:
                 detail (str):
-                    What to tell the caller.
+                    The message.
 
             Returns:
                 error (ApiProblem):
-                    An unprocessable-entity failure carrying that
-                    reason.
+                    A 422 error with the reason.
         """
 
         del self
@@ -753,15 +705,16 @@ class LocalClient(OperationCaller, LocalWrites, Operations):
             self,
             detail: str
     ) -> ApiProblem:
-        """ Return the failure for a run not in a state to be asked.
+        """ Return the error for a request that conflicts with an item's
+            state.
 
             Args:
                 detail (str):
-                    What to tell the caller.
+                    The message.
 
             Returns:
                 error (ApiProblem):
-                    A conflict carrying that reason.
+                    A 409 error with the reason.
         """
 
         del self

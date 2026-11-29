@@ -1,9 +1,6 @@
-/* The runs list, which is where the page opens.
+/* The runs list, which is the first screen.
  *
- * One row per run, drawn as `.row-card` from `components.css` -- the
- * same object the review table's rows and the send's rows are, so
- * that a run reads as a row of a list here in the same way its events
- * do inside it.
+ * Each run is a `.row-card` from `components.css`.
  */
 
 .runs {
@@ -11,7 +8,7 @@
   animation: om-fade-up 0.2s ease-out both;
 }
 
-/* — the heading, and the way to a new run — */
+/* — the heading, and the button for a new run — */
 
 .runs-head {
   display: flex;
@@ -41,9 +38,7 @@
   gap: 8px;
 }
 
-/* The row and the callout that opens under it, stacked, so the
- * callout is as wide as the row rather than as wide as the corner
- * its control sits in. */
+/* The run ID opens below the row, and is as wide as the row. */
 .runs-row-group {
   display: flex;
   flex-direction: column;
@@ -56,9 +51,7 @@
   padding: 4px 12px 4px 0;
 }
 
-/* The whole of a row's left side is the way into the run, so the
- * target is the row rather than the words in it: a list where only
- * the label is clickable is a list that misses most of the time. */
+/* The link to the run fills the left side of the row. */
 .runs-row-open {
   display: flex;
   flex: 1;
@@ -81,7 +74,7 @@
   font-weight: var(--font-heading-weight);
 }
 
-/* The counts, which are what tell two runs of one calendar apart. */
+/* The run's counts. */
 .runs-row-meta {
   overflow: hidden;
   white-space: nowrap;
@@ -95,18 +88,14 @@
   align-items: center;
 }
 
-/* Both controls in this corner take an icon's room, so a row draws
- * them the same size whichever of them it has. */
+/* Both buttons are the same size. */
 .runs-row-side .btn-icon {
   width: 32px;
   height: 32px;
 }
 
-/* The delete control alone is the alert colour, stated on the control
- * rather than on "an icon button in this corner".  That was true of
- * the only one there when it was written, and stopped being true when
- * the run id joined it -- which drew a circled i in the colour that
- * means a run cannot be sent. */
+/* Use the alert color only for the delete button, and not for the run
+ * ID button. */
 .runs-row-side .runs-row-delete {
   color: var(--color-alert);
 }
@@ -115,11 +104,10 @@
   background: color-mix(in srgb, var(--color-alert) 12%, transparent);
 }
 
-/* — the deletion's confirmation — */
+/* — the delete confirmation — */
 
-/* What the run holds, beside the tag saying where it is. The dialog
- * itself is `.confirm-card` from `sending.css`: one gate in front of
- * the things that cannot be undone, drawn one way. */
+/* The run's counts, beside its status. The dialog uses `.confirm-card`
+ * from `sending.css`. */
 .delete-holds {
   display: flex;
   gap: 10px;

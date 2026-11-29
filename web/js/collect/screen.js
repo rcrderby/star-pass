@@ -1,20 +1,15 @@
-/* A collection as it happens, and as it is picked back up.
+/* The screen for a collection's progress.
  *
- * The same shape as the send: the request answers with a job, and
- * this screen is a reading of what that job reports.  Nothing is
- * remembered between frames that could not be rebuilt from the job's
- * event log, so leaving and coming back draws the same screen.
+ * Shows the progress of a collection job. The job's events have all of
+ * its data, so the user can leave this screen and come back.
  *
- * **Nothing reaches Amplify from here**, so leaving is offered
- * plainly and with no confirmation in front of it.
+ * **A collection does not change Amplify**, so the user can leave
+ * without confirming.
  *
- * **There is no Cancel.**  The run is minted by the request and is in
- * the list from the moment it answers, and the contract publishes no
- * way to stop a job.  A button that could only stop watching is what
- * "Leave this running" already is.
+ * **There is no Cancel button**, because the API cannot stop a job.
  *
- * A failed collection leaves the run it minted, empty, so "Try again"
- * is a *recollection* of that run rather than a second collection.
+ * A failed collection's run is still in the list, so 'Try again'
+ * collects the *same run* again.
  */
 
 import { ApiError, getRun, recollectRun } from '../api.js';
@@ -30,51 +25,39 @@ import {
   stepList
 } from './steps.js';
 
-/* The kinds of job this screen follows. A run's active job may be a
- * send, which is a different screen. */
+/* The kinds of job to show on this screen. Sends have their own screen. */
 export const COLLECT_JOB = 'collect';
 export const RECOLLECT_JOB = 'recollect';
 export const COLLECT_JOBS = [COLLECT_JOB, RECOLLECT_JOB];
 
-/* What the job says when it ended well, and what it says when the
- * service stopped while it was in hand. */
+/* The statuses of a job that succeeded or was interrupted. */
 const SUCCEEDED = 'succeeded';
 const INTERRUPTED = 'interrupted';
 
-/* Under the heading, while it works and afterwards. The one thing
- * somebody watching a collection needs to know about it, said in the
- * words a reader uses. That leaving is safe is said beside the
- * buttons, which is where somebody about to leave is looking. */
-const LEDE = 'This action sends no data to Amplify.';
+/* The text below the heading. The text beside the buttons says that it
+ * is safe to leave. */
+const LEDE = 'No data is sent to Amplify.';
 
-/* And what a collection the service stopped in the middle of says
- * instead of a reason, because there is none: nothing refused
- * anything and the job carries no detail. It is the same sentence
- * about consequences either way -- one transaction at the end means
- * an interrupted collection stored nothing, which is why this screen
- * offers the ordinary "Try again" rather than a resume. A resumed
- * collection would read the same calendar into the same run, which is
- * what trying again does, and it would do it under the identifier of
- * the attempt that stopped. */
+/* The message for an interrupted collection, which has no reason. The
+ * collection saves its results in one transaction, so nothing was
+ * saved. The user can try again, and does not need to resume the job. */
 const INTERRUPTED_STOPPED = (
   'The service stopped during event collection. Try collecting events '
   + 'from the same date range again.'
 );
 
-/* When the connection dropped. Not a failure of the collection: the
- * browser reconnects on its own and is given what it missed. */
+/* The message when the connection is lost. The browser reconnects and
+ * receives the events it missed. */
 const RECONNECTING = (
-  'Lost touch with the service for a moment. Reconnecting; the '
-  + 'collection itself is unaffected.'
+  'The connection to the service was lost. Reconnecting. The '
+  + 'collection is not affected.'
 );
 
-/** Return what to show for something that went wrong.
+/** Return the message for an error.
  *
- * @param {Error} error What went wrong.
- * @returns {string} What to put on screen. Already safe to display
- *     when it came from the service: the reason is replaced with a
- *     fixed sentence on the statuses where it is not the caller's to
- *     see.
+ * @param {Error} error The error.
+ * @returns {string} The message. A message from the service is safe to
+ *     show.
  */
 function asDetail(error) {
   if (error instanceof ApiError) {
@@ -86,18 +69,14 @@ function asDetail(error) {
   return String(error.message || error);
 }
 
-/** Return what the heading says.
+/** Return the heading.
  *
- * @param {Object} state What the screen is showing.
+ * @param {Object} state The screen's state.
  * @returns {string} The heading.
  */
 function heading(state) {
   if (state.running || state.failure === null) {
-    /* The calendar is named by its key, which is how every screen has
-     * it, and drawn as a name by the CSS rather than by rewriting the
-     * value -- the same way the run picker and the review header do
-     * it. Only the name is capitalised, which is why it is a span of
-     * its own rather than a transform on the whole line. */
+    /* CSS capitalizes the calendar's name, so it needs its own element. */
     return [
       state.running ? 'Collecting from the ' : 'Collected from the ',
       el('span', { class: 'collect-calendar', text: state.calendar }),
@@ -108,28 +87,25 @@ function heading(state) {
   return [
     state.interrupted
       ? 'The collection was interrupted'
-      : 'The collection stopped'
+      : 'The collection was unsuccessful'
   ];
 }
 
 /**
- * A collection, followed until it is over.
+ * The progress of a collection.
  */
 export class CollectingScreen {
-  /** Watch one collection.
+  /** Set up the screen.
    *
-   * @param {Object} what What is being collected.
-   * @param {Object} what.job The job doing it.
-   * @param {string} [what.calendar] Which calendar is being read,
-   *     when this screen started the collection and therefore knows.
-   *     A screen picking a job up reads it from the run.
-   * @param {Object} handlers Where the screen's exits go.
-   * @param {Function} handlers.onLeave Called to leave the collection
-   *     running and go to the runs list. Not the run: this run is
-   *     the one being worked on, and a run being worked on opens on
-   *     the work -- so going to it would come straight back here.
-   * @param {Function} handlers.onOpenRun Called with the run to open,
-   *     when the collection is over or somebody leaves it running.
+   * @param {Object} what The collection to show.
+   * @param {Object} what.job The collection job.
+   * @param {string} [what.calendar] The calendar, if this page started
+   *     the collection. Otherwise, it is read from the run.
+   * @param {Object} handlers The screen's navigation handlers.
+   * @param {Function} handlers.onLeave Opens the runs list. Do not open
+   *     the run, because its active job would open this screen again.
+   * @param {Function} handlers.onOpenRun Opens the run after the
+   *     collection, or when the user leaves.
    */
   constructor({ job, calendar = '' }, handlers) {
     this.handlers = handlers;
@@ -155,13 +131,12 @@ export class CollectingScreen {
     }
   }
 
-  /** Read which calendar the run being collected is reading.
+  /** Read the key of the run's calendar.
    *
-   * Only for a screen that did not start this collection: one that
-   * did was told, and a run being collected again already says.
+   * Needed only if this page did not start the collection.
    *
-   * @param {string} runId Which run.
-   * @returns {Promise<void>} When the heading can say.
+   * @param {string} runId The run's ID.
+   * @returns {Promise<void>} Resolves after the calendar is read.
    */
   async readCalendarName(runId) {
     try {
@@ -169,17 +144,16 @@ export class CollectingScreen {
 
       this.state.calendar = run.calendar;
     } catch (error) {
-      /* The heading loses a word; the collection is what matters and
-       * is still being followed. */
+      /* Continue without the calendar's name. */
       console.error(error);
     }
 
     this.draw();
   }
 
-  /** Follow one job until it is over.
+  /** Follow a job until it ends.
    *
-   * @param {Object} job The job doing the collection.
+   * @param {Object} job The collection job.
    * @returns {void}
    */
   follow(job) {
@@ -192,10 +166,10 @@ export class CollectingScreen {
     this.draw();
   }
 
-  /** Say that the connection dropped.
+  /** Show that the connection was lost.
    *
-   * Not a failure of the collection: the browser reconnects on its
-   * own and is given what it missed.
+   * The collection did not fail. The browser reconnects and receives
+   * the events it missed.
    *
    * @returns {void}
    */
@@ -204,21 +178,20 @@ export class CollectingScreen {
     this.draw();
   }
 
-  /** Return the entry for one step.
+  /** Return a step's state.
    *
-   * @param {string} step Which one.
-   * @returns {Object|undefined} Its entry, when it is one of the
-   *     five. A step this screen does not draw is one belonging to
+   * @param {string} step The step's name.
+   * @returns {Object|undefined} The step, or undefined if it is for
    *     another kind of job.
    */
   stepFor(step) {
     return this.state.steps.find((each) => each.step === step);
   }
 
-  /** Take in one thing the job reported.
+  /** Handle an event from the job.
    *
-   * @param {string} kind What happened.
-   * @param {Object} payload What it carried.
+   * @param {string} kind The type of event.
+   * @param {Object} payload The event's data.
    * @returns {void}
    */
   reported(kind, payload) {
@@ -233,8 +206,7 @@ export class CollectingScreen {
     }
 
     if (kind === 'step_finished' || kind === 'step_failed') {
-      /* Neither frame names its step: they close whichever one was
-       * last started, which is the only one that can be running. */
+      /* These events do not include a step, so use the active step. */
       const running = this.state.steps.find(
         (each) => each.state === RUNNING
       );
@@ -247,14 +219,12 @@ export class CollectingScreen {
     this.draw();
   }
 
-  /** Take in the job's last frame.
+  /** Handle the last event from the job.
    *
-   * A collection stops at the first thing that raises, so a failed
-   * job leaves exactly one step unfinished -- the one it was working
-   * on. That step is what failed, and the ones after it were never
-   * reached and stay pending, which is what they are.
+   * If the job failed, the active step is the one that failed. Later
+   * steps stay pending.
    *
-   * @param {Object} ending The job's identifier, status and detail.
+   * @param {Object} ending The job's ID, status, and detail.
    * @returns {void}
    */
   finished(ending) {
@@ -263,8 +233,7 @@ export class CollectingScreen {
     this.state.interrupted = ending.status === INTERRUPTED;
 
     if (ending.status === SUCCEEDED) {
-      /* Drawn, not left.  'draw' answers a finished collection with
-       * 'collectedActions', which is where the run is opened from. */
+      /* 'draw' shows the button to open the run. */
       this.draw();
 
       return;
@@ -282,10 +251,10 @@ export class CollectingScreen {
     this.draw();
   }
 
-  /** Read the calendar into this run again.
+  /** Collect this run's events again.
    *
-   * @returns {Promise<void>} When the new job is being followed, or
-   *     the refusal is on screen.
+   * @returns {Promise<void>} Resolves when the screen is following the
+   *     new job, or shows why it was refused.
    */
   async again() {
     this.state.busy = true;
@@ -310,10 +279,10 @@ export class CollectingScreen {
     }
   }
 
-  /** Put a reference on the clipboard.
+  /** Copy a reference ID to the clipboard.
    *
-   * @param {string} reference What to copy.
-   * @returns {Promise<void>} When it has been copied.
+   * @param {string} reference The reference ID.
+   * @returns {Promise<void>} Resolves after the text is copied.
    */
   async copy(reference) {
     if (await copyText(reference)) {
@@ -323,7 +292,7 @@ export class CollectingScreen {
     this.draw();
   }
 
-  /** Stop following, without stopping the collection.
+  /** Stop following the collection. The collection continues.
    *
    * @returns {void}
    */
@@ -334,9 +303,9 @@ export class CollectingScreen {
     }
   }
 
-  /** Return the strip naming the run.
+  /** Return the bar that shows the run.
    *
-   * @returns {HTMLElement} The strip.
+   * @returns {HTMLElement} The bar.
    */
   runStrip() {
     return el(
@@ -347,9 +316,9 @@ export class CollectingScreen {
     );
   }
 
-  /** Return what a failed collection offers.
+  /** Return the message and buttons for a failed collection.
    *
-   * @returns {HTMLElement} The failure.
+   * @returns {HTMLElement} The message and buttons.
    */
   failureCard() {
     const { failure, busy, copied } = this.state;
@@ -365,7 +334,7 @@ export class CollectingScreen {
           text: failure.detail
             || (this.state.interrupted
               ? INTERRUPTED_STOPPED
-              : 'The collection failed.')
+              : 'The collection was unsuccessful.')
         })
       ),
       el(
@@ -392,9 +361,8 @@ export class CollectingScreen {
           },
           'Back to the run'
         ),
-        /* The job's own identifier is the reference. A job that failed
-         * carries no reference of its own, because that is what the
-         * service logged the reason against. */
+        /* Use the job's ID as the reference, because it is in the
+         * service's log. */
         el(
           'button',
           {
@@ -409,9 +377,9 @@ export class CollectingScreen {
     );
   }
 
-  /** Return what a running collection offers.
+  /** Return the buttons for a running collection.
    *
-   * @returns {HTMLElement} The actions.
+   * @returns {HTMLElement} The buttons.
    */
   runningActions() {
     return el(
@@ -424,14 +392,14 @@ export class CollectingScreen {
           class: 'btn btn-secondary',
           onclick: () => this.handlers.onLeave()
         },
-        'Leave this running'
+        'Leave this page'
       )
     );
   }
 
-  /** Return what a finished collection offers.
+  /** Return the buttons for a finished collection.
    *
-   * @returns {HTMLElement} The actions.
+   * @returns {HTMLElement} The buttons.
    */
   collectedActions() {
     return el(
@@ -450,7 +418,7 @@ export class CollectingScreen {
     );
   }
 
-  /** Draw the screen.
+  /** Show the screen's content.
    *
    * @returns {void}
    */

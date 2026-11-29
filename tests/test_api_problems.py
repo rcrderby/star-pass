@@ -1,9 +1,7 @@
 #!/usr/bin/env python3
-""" Tests for the problem documents every failure is returned as.
+""" Tests for the problem documents in error responses.
 
-    The routes here exist only for these tests: each raises one thing,
-    so that the translation from an exception to a response can be
-    exercised without an endpoint that does something else as well.
+    Each test adds a route that raises one exception.
 """
 
 # pylint: disable=missing-function-docstring,missing-class-docstring
@@ -35,19 +33,19 @@ from star_pass_api._problems import (
 )
 
 # Constants
-# A message shaped like the ones that must not reach a caller: the
-# redaction filter runs over log output, not over an exception a defect
-# raised, so the response is what has to withhold it.  The name avoids
-# the words bandit reads as a credential being assigned here.
+# A response must not include this text. Bandit reports names that look
+# like credentials.
 WITHHELD_REASON = 'connection refused for token abcd1234secret'
 
 
 @pytest.fixture(name='raising_client')
 def fixture_raising_client(api: FastAPI) -> Callable[..., TestClient]:
-    """ Return a factory mounting a route that raises what it is given. """
+    """ Return a function that adds a route that raises an exception. """
 
     def build(error: Exception) -> TestClient:
-        """ Return a client for a service whose route raises 'error'. """
+        """ Return a client for a service with a route that raises
+            'error'.
+        """
 
         @api.get('/raise')
         async def _raise() -> None:
@@ -88,7 +86,7 @@ class TestTheDocumentShape:
         self,
         client: TestClient
     ) -> None:
-        # What RFC 9457 asks for when 'type' is 'about:blank'.
+        # RFC 9457 requires this for the type 'about:blank'.
         document = client.get('/v1/no-such-endpoint').json()
 
         assert document['type'] == PROBLEM_TYPE_BLANK
@@ -142,8 +140,8 @@ class TestTheCoreExceptions:
         self,
         raising_client: Callable[..., TestClient]
     ) -> None:
-        # The handler is registered for the base class, so a new
-        # subclass is answered rather than escaping uncaught.
+        # The handler for the base class must also handle new
+        # subclasses.
         class NewCoreError(StarPassError):
             pass
 
@@ -158,7 +156,7 @@ class TestWhatACallerIsTold:
         self,
         raising_client: Callable[..., TestClient]
     ) -> None:
-        # The caller is the one who can fix it.
+        # The caller can correct this error.
         error = ValidationError('Row 4 has no need ID')
 
         document = raising_client(error).get('/raise').json()
@@ -169,8 +167,7 @@ class TestWhatACallerIsTold:
         self,
         raising_client: Callable[..., TestClient]
     ) -> None:
-        # An internal failure can carry a credential or a volunteer's
-        # name, so the caller gets a sentence and the reference.
+        # A server error can include credentials or volunteers' names.
         error = UpstreamError(WITHHELD_REASON)
 
         document = raising_client(error).get('/raise').json()
@@ -195,8 +192,6 @@ class TestWhatACallerIsTold:
         raising_client: Callable[..., TestClient],
         caplog: pytest.LogCaptureFixture
     ) -> None:
-        # The reference is what joins a response that says nothing to
-        # the log line that says everything.
         error = UpstreamError(WITHHELD_REASON)
 
         with caplog.at_level(logging.ERROR):
@@ -239,8 +234,6 @@ class TestRequestValidation:
         self,
         api: FastAPI
     ) -> None:
-        # They describe the request the caller sent, so they are the
-        # caller's to read.
         @api.get('/needs-a-number')
         async def _needs_a_number(count: int) -> dict:
             return {'count': count}

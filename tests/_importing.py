@@ -1,13 +1,8 @@
 #!/usr/bin/env python3
-""" What a package drags in with it, asked in a process of its own.
+""" Finds the modules that a package imports.
 
-    Below both callers, because more than one package here promises
-    not to import something: the contract's shapes must not acquire
-    the web framework, and the front end must not acquire the domain.
-    Both are answered the same way and the answer has to be gathered
-    in a fresh process -- this suite has already imported nearly
-    everything, so 'sys.modules' in here says nothing about what one
-    import costs.
+    Uses a new process, because the test process has already imported
+    most modules.
 """
 
 # Imports - Python Standard Library
@@ -24,15 +19,17 @@ IMPORT_ROOT = REPOSITORY_ROOT / 'app'
 def imported_modules(
         statement: str
 ) -> List[str]:
-    """ Return the modules a statement leaves loaded, in its own process.
+    """ Run a statement in a new process, and return the modules it
+        imports.
 
         Args:
             statement (str):
-                Python to run with the import root on the path.
+                The Python statement to run. 'app' is on the import
+                path.
 
         Returns:
             loaded (List[str]):
-                Top-level names of every module then in memory.
+                The names of the imported packages.
     """
 
     program = (

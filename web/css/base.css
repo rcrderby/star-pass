@@ -1,14 +1,9 @@
-/* The ground every screen is drawn on: reset, type scale, focus, motion.
+/* Reset, text sizes, focus, and motion.
  *
- * The type sizes are the handoff's interface scale rather than
- * Nocturne's deck scale -- 15px down to 10px, weights 400 to 600 and
- * never heavier.  A screen reading thirty events wants density, and
- * the sizes are what produce it.
+ * Text is 10px to 15px, with weights from 400 to 600.
  *
- * Nothing here is inline.  The Content Security Policy carries no
- * `unsafe-inline`, so a `style` attribute written into the markup is
- * refused by the browser; what a screen varies at runtime it varies
- * through a custom property, which the policy does not govern.
+ * The Content-Security-Policy does not allow style attributes. Use a
+ * CSS property for a style that changes in JavaScript.
  */
 
 *,
@@ -73,9 +68,8 @@ a:hover {
   text-decoration: underline;
 }
 
-/* Numbers, times, identifiers, paths and environment variables.
- * `tabular-nums` is the point of it: a column of counts that shifts
- * sideways as the digits change is a column nobody can scan. */
+/* For numbers, times, IDs, paths, and environment variables.
+ * `tabular-nums` keeps columns of numbers aligned. */
 .mono {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
@@ -97,8 +91,7 @@ a:hover {
   font-size: 12px;
 }
 
-/* Read by a screen reader and by nothing else.  Used where a control
- * is understood from its icon and its label would be noise on screen. */
+/* Text for screen readers only. */
 .sr-only {
   position: absolute;
   overflow: hidden;
@@ -108,9 +101,8 @@ a:hover {
   white-space: nowrap;
 }
 
-/* Focus is never the browser default.  The handoff is explicit, and
- * the reason is that a dense table is unusable from a keyboard when
- * the ring is a hairline the theme swallows. */
+/* Do not use the browser's focus style, because it can be hard to see
+ * in the table. */
 :focus {
   outline: none;
 }
@@ -124,8 +116,7 @@ a:hover {
   background: color-mix(in srgb, var(--color-accent) 30%, transparent);
 }
 
-/* An icon takes its colour from the text it sits in, which is what
- * makes one sprite correct in both themes. */
+/* Icons use the color of their text in both themes. */
 .icon {
   display: block;
   flex: none;
@@ -134,9 +125,8 @@ a:hover {
   fill: currentcolor;
 }
 
-/* A rule fades to transparent at both ends over one 48px deck unit --
- * a Nocturne signature.  Box outlines and short accent marks stay
- * solid; only a freestanding rule fades. */
+/* A line that fades out over 48px at both ends. Do not use this for
+ * borders or short lines. */
 .rule {
   height: 1px;
   margin: var(--space-4) 0;
@@ -200,9 +190,8 @@ a:hover {
   }
 }
 
-/* Three levels, and the middle one is the default.  Controls settle
- * over 160ms; `smooth` slows everything by the same proportion rather
- * than restating each duration. */
+/* There are three levels of motion. The middle level is the default.
+ * `smooth` uses longer transitions. */
 [data-motion] .btn,
 [data-motion] .seg-opt,
 [data-motion] .input,
@@ -227,9 +216,8 @@ a:hover {
   transition: none !important;
 }
 
-/* Set while a theme is changing and cleared afterwards, so the
- * crossfade costs one transition rather than being paid on every
- * hover for the life of the page. */
+/* Set only while the theme changes, so that the transition does not
+ * apply to other changes. */
 [data-theming="1"] * {
   transition:
     background-color 0.3s ease,
@@ -238,7 +226,7 @@ a:hover {
     border-color 0.3s ease !important;
 }
 
-/* The setting wins over every level, including `smooth`. */
+/* This setting overrides every motion level, including `smooth`. */
 @media (prefers-reduced-motion: reduce) {
   [data-motion] *,
   [data-theming="1"] * {

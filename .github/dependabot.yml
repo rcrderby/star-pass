@@ -2,30 +2,23 @@
 # Dependabot configuration
 ## https://docs.github.com/code-security/dependabot
 
-# Every dependency in this repository is pinned to an exact version:
-# the Python requirements to '==', the GitHub Actions to a commit SHA,
-# and the base images to a digest. Pinning is what makes a build
-# reproducible, but nothing then notices a published vulnerability or a
-# security release, because no resolver ever re-resolves. Dependabot
-# supplies that missing half by opening a pull request when a pinned
-# version falls behind, which CI then tests like any other change.
+# Dependencies use exact versions, commit SHAs, or digests. Dependabot
+# opens a pull request when a new version is released, which includes
+# security updates.
 #
-# So every ecosystem that holds a pin is watched below. One that is
-# not watched is a pin that only goes stale.
+# Every type of pinned dependency must be listed below.
 
-# Minor and patch updates are grouped into one pull request per
-# ecosystem, and '.github/workflows/dependabot-auto-merge.yml' merges
-# them once the required checks pass. Major updates get their own pull
-# requests and are reviewed. A release is proposed only once it is
-# seven days old, so a bad release can be withdrawn before it is merged.
+# Minor and patch updates are grouped into one pull request for each
+# package ecosystem. '.github/workflows/dependabot-auto-merge.yml'
+# merges them after the required checks pass. Major updates must be
+# reviewed. A release must be seven days old, so that bad releases can
+# be withdrawn.
 
 version: 2
 
 updates:
-  # Python dependencies.  Scanning from the repository root reaches
-  # every file under 'requirements', which is where every Python
-  # version is pinned; 'pyproject.toml' reads those files rather than
-  # listing the packages a second time.
+  # Python dependencies. This includes each file in 'requirements'.
+  # 'pyproject.toml' also reads those files.
   - package-ecosystem: pip
     directory: /
     schedule:
@@ -43,8 +36,7 @@ updates:
           - minor
           - patch
 
-  # GitHub Actions. Dependabot updates a SHA pin in place and refreshes
-  # the version comment beside it, so pinning does not mean going stale.
+  # GitHub Actions. Dependabot updates each SHA and its version comment.
   - package-ecosystem: github-actions
     directory: /
     schedule:
@@ -62,10 +54,7 @@ updates:
           - minor
           - patch
 
-  # Base images. Scanning from the repository root reaches
-  # 'Dockerfile', which pins 'python' by digest, and 'Dockerfile.dev',
-  # which names the same tag. Watched so that a digest is a pin which
-  # stays current rather than one that stops moving.
+  # Base images in 'Dockerfile' (a digest) and 'Dockerfile.dev' (a tag).
   - package-ecosystem: docker
     directory: /
     schedule:
@@ -82,19 +71,17 @@ updates:
         update-types:
           - minor
           - patch
-    # A new Python release in the tag ('3.14-slim' to '3.15-slim') is a
-    # minor update, which the group would merge unreviewed. The Python
-    # version is changed by hand; digest updates to the current tag
-    # still arrive.
+    # Update the Python version by hand. Otherwise, a new version would
+    # be merged without a review, because it is a minor update. Digests
+    # are still updated.
     ignore:
       - dependency-name: python
         update-types:
           - version-update:semver-major
           - version-update:semver-minor
 
-  # The Caddy image in 'compose.yaml', pinned by digest. Compose files
-  # are their own ecosystem: the docker ecosystem reads Dockerfiles
-  # only.
+  # The Caddy image in 'compose.yaml'. The docker ecosystem does not
+  # read Compose files.
   - package-ecosystem: docker-compose
     directory: /
     schedule:

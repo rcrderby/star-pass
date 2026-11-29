@@ -1,22 +1,15 @@
-/* The review screen: what a run holds, and what is worth saying about
- * it before somebody sends it.
+/* The review screen, with a run's events and banners.
  *
- * The state here is the client-only half the design lists -- which
- * view, the search text, the two filters, which day groups are
- * collapsed, the selection, whether the change log is showing.
- * Everything else belongs to the server and arrives with the run.
+ * The state includes the tab, search, filters, closed groups,
+ * selection, and whether the change log is open. Other data is from the
+ * API.
  *
- * A change to any of it redraws the body and leaves the header alone,
- * which is what keeps an open popover open while a filter is applied.
+ * Changes to this state redraw the body and not the header, so that an
+ * open panel in the header stays open.
  *
- * **An edit is one call, and its answer is what the screen redraws
- * from.**  The service applies an action whole or not at all and
- * hands back the revision it produced, so nothing here has to work
- * out what an edit did -- which is what keeps the row a reader is
- * looking at the row the service is holding.  One at a time: while a
- * call is in flight every control is disabled, because two edits in
- * the air would each be applied to a revision the other had already
- * changed.
+ * **Each edit is one request, and the screen is redrawn from its
+ * response.** Controls are disabled during a request, because two edits
+ * at the same time could conflict.
  */
 
 import {
@@ -43,95 +36,78 @@ import { selectionToolbar, undoable } from './selection.js';
 import { sentView } from './sent.js';
 import { notedKey, uncollectedView } from './uncollected.js';
 
-/* What the hint above the table says. Which one depends on whether
- * any opportunity moves its shift off the calendar times: with no
- * offsets anywhere, the second sentence would describe notes that are
- * not there. */
+/* The text above the table, which depends on whether any role has an
+ * offset. */
 const TIMES_MATCH = (
-  'Shift times match League Calendar times. Edit shift opportunities, '
-  + 'start and end times, or available slots; changes save as you '
-  + 'make them.'
+  'Shift times match League Calendar times. You may edit each shift\'s '
+  + 'opportunity, start and end times, and volunteer slots. Changes '
+  + 'are saved automatically.'
 );
 const TIMES_OFFSET = (
-  'Shift times are set deliberately earlier or later than the League '
-  + 'Calendar times, by the amount each opportunity calls for. The '
-  + 'note under each time says what that opportunity\'s setting is, '
-  + 'and it stays put when you edit a time. Changes save as you make '
-  + 'them.'
+  'Some shift times are earlier or later than the League Calendar '
+  + 'times. The note below each time shows the opportunity\'s setting, '
+  + 'and does not change when you edit the time. Changes are saved '
+  + 'automatically.'
 );
 
-/* Shown instead of the editing hint when the run has sent shifts. */
+/* The message when the run has sent shifts. */
 const LOCKED = (
-  'This run sent shifts to Amplify, so its events cannot be changed. '
-  + 'The Sent tab lists the shifts Amplify was given. The change log '
-  + 'lists what was changed before the send.'
+  'This run sent shifts to Amplify, and its events may not be changed. '
+  + 'The Sent tab lists the shifts this run created. The change log '
+  + 'lists the changes made before the send.'
 );
 
-/* Said when the table has more columns than the window has room for. */
+/* The message when the table is wider than the window. */
 const WIDER_THAN_WINDOW = (
-  'The table is wider than the window. Scroll sideways for length and '
-  + 'slots.'
+  'The table is wider than the window. Scroll sideways to view every '
+  + 'column.'
 );
 
-/* What the body says when a filter or a search has hidden every row
- * the run holds. */
+/* The message when the search or filters hide every event. */
 const NOTHING_MATCHES = (
-  'No event in this run matches what you are looking for.'
+  'No events in this run match your search and filters.'
 );
 
-/* And when it holds none to hide. Two ways to arrive: a collection
- * that matched nothing in its window, and a run every row of which
- * was removed by hand. Both are told the same thing, because telling
- * them apart would mean this screen holding an opinion about which
- * happened, and the controls that answer either -- Not collected,
- * the revision picker, Collect again -- are already on screen. */
+/* The message when the run has no events. */
 const HOLDS_NOTHING = (
-  'This run has no events. Events excluded from this collection are in '
-  + 'the "Not Collected" tab.'
+  'This run has no events. Events that were not collected are in the '
+  + '"Not Collected" tab.'
 );
 
-/* What the select-all control is called. It says "shown" because that
- * is what it acts on: a select-all that reached past a search would
- * check rows nobody could see, and the search is on screen beside it. */
+/* The label of the select-all button, which selects only the events
+ * that are shown. */
 const SELECT_ALL = 'Select all shown';
 
-/* On the control that puts the table back to the whole run. */
+/* The label of the button that clears the search and filters. */
 const CLEAR_FILTERS = 'Clear filters';
 
-/* Which tab is showing. The names the header's control reports, and
- * the names a path is routed to: each tab is one of the run's two
- * addresses, so what the header says and what the address says
- * have to be the same word. */
+/* The names of the tabs. 'main.js' uses them to find each tab's
+ * address. */
 export const SHIFTS_VIEW = 'shifts';
 export const UNCOLLECTED_VIEW = 'uncollected';
 export const SENT_VIEW = 'sent';
 
-/* What did not happen, said above what is still readable. */
-const NOT_CHANGED = 'That change was not made.';
-const NOT_NOTED = 'That title was not noted.';
-const NOT_READ = 'What this run left out could not be read.';
-const NOT_READ_SENT = 'What this run sent could not be read.';
-const NOT_SEALED = 'That revision was not saved.';
-const NOT_REVERTED = 'This run was not taken back.';
+/* The messages for actions that failed. */
+const NOT_CHANGED = 'The change was not saved.';
+const NOT_NOTED = 'The title was not noted.';
+const NOT_READ = 'The uncollected events could not be read.';
+const NOT_READ_SENT = 'The sent shifts could not be read.';
+const NOT_SEALED = 'The revision was not saved.';
+const NOT_REVERTED = 'The run was not reverted.';
 
-/* Said while the second tab is being read, and never left up once the
- * read has failed: a line saying something is happening, above a
- * notice saying it did not, is the screen contradicting itself. */
-const READING = 'Reading what this run left out';
-const READING_SENT = 'Reading what this run sent';
+/* The messages while a tab's data loads. */
+const READING = 'Reading the uncollected events';
+const READING_SENT = 'Reading the sent shifts';
 
-/* Offered when that read did not arrive. */
+/* The label of the retry button. */
 const TRY_AGAIN = 'Try again';
 
-/** Return whether anything is narrowing the table.
+/** Return whether there is a search or a filter.
  *
- * **A search counts.** Clearing takes the search box with the
- * filters, so a control that read the filters alone would be refused
- * in exactly the state it is most wanted in: a search matching
- * nothing, an empty table, and nothing else on screen to press.
+ * **Include the search**, because clearing the filters also clears it.
  *
- * @param {Object} state What the screen is showing.
- * @returns {boolean} Whether anything is.
+ * @param {Object} state The screen's state.
+ * @returns {boolean} Whether there is a search or a filter.
  */
 function narrowed(state) {
   return (
@@ -140,11 +116,11 @@ function narrowed(state) {
   );
 }
 
-/** Return the events a filter and a search leave showing.
+/** Return the events that match the search and filters.
  *
- * @param {Array<Object>} events Every event in the revision.
- * @param {Object} state What the screen is showing.
- * @returns {Array<Object>} What to draw.
+ * @param {Array<Object>} events The revision's events.
+ * @param {Object} state The screen's state.
+ * @returns {Array<Object>} The events to show.
  */
 function showing(events, state) {
   const wanted = state.search.trim().toLowerCase();
@@ -162,19 +138,13 @@ function showing(events, state) {
   });
 }
 
-/** Let go of any filter with nothing left to select.
+/** Turn off filters that have no events.
  *
- * **A filter's own banner is the only control that turns it off**,
- * and a banner is drawn only while it has something to count.  An
- * operation that empties a filter's population would otherwise take
- * the control away while leaving the filter on, hiding the whole
- * table with no way back but a reload.
+ * **A filter can be turned off only from its banner**, which is hidden
+ * when no events match. Otherwise, the table would be empty and the
+ * user could not turn off the filter.
  *
- * Turning the filter off is the answer rather than drawing a banner
- * that counts nothing, so nobody reaches an empty table by filtering
- * alone and only a search can empty it.
- *
- * @param {Object} state What the screen is showing.
+ * @param {Object} state The screen's state.
  * @returns {void}
  */
 function releaseEmptyFilters(state) {
@@ -185,19 +155,13 @@ function releaseEmptyFilters(state) {
   }
 }
 
-/** Return what stands in for the table when no row is drawn.
+/** Return the message to show when the table is empty.
  *
- * Three states reach an empty table and one sentence was answering
- * all three. A run whose rows a search or a filter is hiding is the
- * one that sentence was written for. A run holding no rows at all is
- * told so instead of being told its search found nothing, which is
- * what it read with an empty search box. And a run whose collection
- * failed is told nothing here at all: the banner above it already
- * accounts for the same absence, in words that contradict a search
- * miss rather than repeat it.
+ * The message depends on whether the run has events. A run whose
+ * collection failed has a banner, so it does not need a message here.
  *
- * @param {Object} state What the screen is showing.
- * @returns {HTMLElement|string} The line, or nothing to draw.
+ * @param {Object} state The screen's state.
+ * @returns {HTMLElement|string} The message, or an empty string.
  */
 function insteadOfTable(state) {
   if (state.events.length > 0) {
@@ -213,9 +177,9 @@ function insteadOfTable(state) {
 
 /** Return the toolbar above the table.
  *
- * @param {Object} state What the screen is showing.
- * @param {number} shown How many events survive the filters.
- * @param {Object} handlers What its controls do.
+ * @param {Object} state The screen's state.
+ * @param {number} shown The number of matching events.
+ * @param {Object} handlers The event handlers.
  * @returns {HTMLElement} The toolbar.
  */
 function toolbar(state, shown, handlers) {
@@ -225,8 +189,8 @@ function toolbar(state, shown, handlers) {
     class: 'input search-field',
     type: 'search',
     value: state.search,
-    placeholder: 'Search calendar event names',
-    'aria-label': 'Search calendar event names',
+    placeholder: 'Search event titles',
+    'aria-label': 'Search event titles',
     oninput: (event) => handlers.onSearch(event.target.value)
   });
 
@@ -234,7 +198,7 @@ function toolbar(state, shown, handlers) {
     'div',
     { class: 'toolbar card elev-sm' },
 
-    /* Select-all is only for a run that may be changed. */
+    /* Show 'Select all' only if the run may be changed. */
     state.run.mayChange === false ? null : el(
       'button',
       {
@@ -243,20 +207,14 @@ function toolbar(state, shown, handlers) {
         role: 'checkbox',
         'aria-checked': String(handlers.allShown),
 
-        /* Refused while an edit is in flight, because that edit
-         * rewrites the selection when it answers, dropping whatever
-         * it removed: two writers, so this one waits.  The search
-         * beside it writes only its own text and stays usable
-         * throughout.  Refused again with nothing on screen, where
-         * the label would be offering rows that are not there --
-         * which the square it replaces could not say either way. */
+        /* Disable this during an edit, which can change the selection,
+         * and when no events are shown. */
         disabled: state.busy || shown === 0,
         onclick: handlers.onToggleAll
       },
 
-      /* The box is drawn by the control's own label rather than
-       * beside it: the text is the accessible name, so the square
-       * says nothing a screen reader has to be told twice. */
+      /* Screen readers use the button's text, so hide the checkbox from
+       * them. */
       el('span', {
         class: handlers.allShown ? 'checkbox checkbox-on' : 'checkbox',
         'aria-hidden': 'true'
@@ -279,9 +237,7 @@ function toolbar(state, shown, handlers) {
       'span',
       { class: 'toolbar-right' },
 
-      /* Always drawn, and refused while there is nothing to clear:
-       * a control that came and went would move the two beside it
-       * every time a filter was pressed. */
+      /* Always show this button, so that the others do not move. */
       el(
         'button',
         {
@@ -314,30 +270,28 @@ function toolbar(state, shown, handlers) {
 }
 
 /**
- * One run on screen, and the client-only state of looking at it.
+ * The review screen and its state.
  */
 export class ReviewScreen {
-  /** Hold what was read, and what the reader has chosen.
+  /** Save the data and set up the screen.
    *
-   * @param {Object} answers What the service said.
-   * @param {Array<Object>} answers.runs Every run.
-   * @param {Object} answers.run The one being reviewed, in full.
-   * @param {Array<Object>} answers.revisions Its revisions.
-   * @param {Object} answers.config What the deployment was configured
-   *     with, read for the calendar's categories.
-   * @param {string} [answers.view] Which tab to open on, which is
-   *     what the address named. The run's own rows by default.
-   * @param {Object} handlers What the screen's exits do.
-   * @param {Function} handlers.onView Go to a tab, which is a path
-   *     rather than a state this screen sets for itself: the tab is
-   *     addressable, so pressing one and arriving at one have to be
-   *     the same drawing.
-   * @param {Function} handlers.onCollectNew Open the collect drawer
-   *     over nothing, to collect a window into a new run.
-   * @param {Function} handlers.onSeeInterrupted Open the job the
-   *     service stopped in the middle of, which the run names.
-   * @param {Function} handlers.onCollectAgain Open the collect drawer
-   *     over this run, to read its window again.
+   * @param {Object} answers Data from the API.
+   * @param {Array<Object>} answers.runs All runs.
+   * @param {Object} answers.run The run, with all of its details.
+   * @param {Array<Object>} answers.revisions The run's revisions.
+   * @param {Object} answers.config The configuration, which has the
+   *     calendar's categories.
+   * @param {string} [answers.view] The tab to show. Defaults to the
+   *     run's events.
+   * @param {Object} handlers The screen's handlers.
+   * @param {Function} handlers.onView Changes the address to a tab's
+   *     address. Do not change tabs in another way.
+   * @param {Function} handlers.onCollectNew Opens the drawer to collect
+   *     a new run.
+   * @param {Function} handlers.onSeeInterrupted Opens the run's
+   *     interrupted job.
+   * @param {Function} handlers.onCollectAgain Opens the drawer to
+   *     collect this run again.
    */
   constructor(
     { runs, run, revisions, config, view = SHIFTS_VIEW },
@@ -358,16 +312,13 @@ export class ReviewScreen {
       busy: false,
       refusal: null,
 
-      /* The second tab's two answers, read the first time it is
-       * opened rather than with the run: most visits to a run never
-       * open it, and what it holds is stored rather than worked out,
-       * so it is the same answer whenever it is asked for. */
+      /* The Not Collected tab's data, read when the tab first opens. */
       uncollected: null,
       noted: null,
       notedKeys: new Set(),
       reading: false,
 
-      /* The Sent tab's shifts, read when the tab first opens. */
+      /* The sent shifts, which are read when the Sent tab first opens. */
       sent: null,
       readingSent: false
     };
@@ -378,26 +329,18 @@ export class ReviewScreen {
 
     this.draw();
 
-    /* Two things are facts about the drawn layout rather than about
-     * the state, and both change without anything being redrawn - a
-     * window resized, the change log panel opening beside the table,
-     * the meta line wrapping onto a second row. So both are measured
-     * again whenever either part changes size, as well as after the
-     * draw that produced them. */
+    /* Measure the layout when the size of either element changes. This
+     * can happen without a redraw. */
     this.sizes = new ResizeObserver(() => this.measure());
     this.sizes.observe(this.element);
     this.sizes.observe(this.body);
 
-    /* And once the caller has put this on the page, which is the
-     * first moment there is a layout to read. A frame is asked for
-     * rather than the observer waited on: the observer answers when
-     * the page next paints, and the offsets should be right in the
-     * frame that paints rather than the one after it. */
+    /* Measure the layout in the first frame after the screen is on the
+     * page. */
     requestAnimationFrame(() => this.measure());
 
-    /* Opening straight onto the second tab reads it, the way pressing
-     * it does. 'setView' does that read on the way in and is not
-     * called for the tab the screen opens on. */
+    /* Load the data for the first tab. 'setView' does this only when
+     * the tab changes. */
     if (this.state.view === UNCOLLECTED_VIEW) {
       this.loadUncollected();
     }
@@ -407,10 +350,9 @@ export class ReviewScreen {
     }
   }
 
-  /** Return what the rows are drawn against.
+  /** Return the table's data and event handlers.
    *
-   * Built once per draw rather than per row: thirty rows each keying
-   * the same opportunities would be thirty copies of one answer.
+   * Create this once for each redraw, and not for each row.
    *
    * @returns {Object} The context.
    */
@@ -440,19 +382,12 @@ export class ReviewScreen {
       locked: run.mayChange === false,
       onToggleDay: (day) => this.toggleDay(day),
       onToggleSelected: (eventId) => this.toggleSelected(eventId),
-      /* One operation or several, applied as one action: a start
-       * that carries its end takes two, and one action is what makes
-       * them succeed or fail together, under one key. The change log
-       * still records each of them, because each is a thing that was
-       * done to the row. */
+      /* Send all of the operations in one request, so that they all
+       * succeed or all fail. Each one has its own change log entry. */
       onEdit: (operation) => this.edit([].concat(operation)),
 
-      /* The role's own, not the run's opportunity: one Amplify
-       * listing can be named by categories that time it differently,
-       * so two rows here can send to one listing on different offsets.
-       * An event's roles still share their offsets -- a category whose
-       * need IDs disagree about them is refused when the run is
-       * collected -- so the first role speaks for the event. */
+      /* Use the role's offsets, and not the opportunity's. All of an
+       * event's roles have the same offsets, so use the first one. */
       offsetOf: (event) => {
         const first = event.roles[0];
 
@@ -464,7 +399,7 @@ export class ReviewScreen {
     };
   }
 
-  /** Redraw whichever tab is showing, leaving the header alone.
+  /** Update the current tab, but not the header.
    *
    * @returns {void}
    */
@@ -484,14 +419,13 @@ export class ReviewScreen {
     this.drawShifts();
   }
 
-  /** Redraw the run's own rows.
+  /** Update the run's events.
    *
    * @returns {void}
    */
   drawShifts() {
-    /* Before anything is worked out from the filters, because a
-     * filter with nothing left to select has no control to turn it
-     * off and would otherwise hide the whole table. */
+    /* Do this before using the filters, because a filter with no events
+     * would hide every row. */
     releaseEmptyFilters(this.state);
 
     const context = this.context();
@@ -506,11 +440,8 @@ export class ReviewScreen {
     const allShown = shown.length > 0
       && shown.every((event) => this.state.selection.has(event.id));
 
-    /* How much of the selection a filter or a search is hiding. A
-     * bulk operation names every selected event, shown or not, which
-     * is what makes "select all, search, uncheck, Remove" work -- and
-     * what makes a count of rows nobody can see worth saying out
-     * loud beside a control that removes them. */
+    /* The number of selected events that are hidden. Actions change
+     * these events too, so show this number to the user. */
     const hidden = chosen.length - shown.filter(
       (event) => this.state.selection.has(event.id)
     ).length;
@@ -527,9 +458,7 @@ export class ReviewScreen {
         this.redraw();
       },
       onClearFilters: () => {
-        /* Every filter the table knows about rather than three named
-         * ones, so that a filter added later is cleared by this
-         * without anybody remembering to come back here. */
+        /* Use 'FILTER_SELECTS', so that this includes any new filters. */
         for (const name of Object.keys(FILTER_SELECTS)) {
           this.state.filters[name] = false;
         }
@@ -550,9 +479,7 @@ export class ReviewScreen {
         this.redraw();
       },
       onToggleAll: () => {
-        /* What is shown rather than what the run holds: a select-all
-         * that reached past a filter would act on rows nobody could
-         * see. */
+        /* Select only the events that are shown. */
         this.state.selection = allShown
           ? new Set()
           : new Set(shown.map((event) => event.id));
@@ -563,9 +490,8 @@ export class ReviewScreen {
       onSeeSent: () => this.handlers.onView(SENT_VIEW)
     };
 
-    /* Each of these is one operation naming every selected event, not
-     * one call per row: the service applies it whole or not at all,
-     * and the change log gets one entry. */
+    /* Send one operation for all of the selected events. It has one
+     * change log entry. */
     const bulk = {
       onSetCategory: (category) => this.edit([
         { op: 'set_category', eventIds: chosen, category }
@@ -580,9 +506,8 @@ export class ReviewScreen {
         { op: 'reset_slots', eventIds: chosen }
       ]),
 
-      /* Named rather than the whole selection: an undo of a row that
-       * was never edited changes nothing and would still be listed in
-       * the entry the change log gets. */
+      /* Include only the events that an undo would change, so that the
+       * change log does not include others. */
       onUndo: () => this.edit([
         { op: 'undo', eventIds: undoable(this.state) }
       ]),
@@ -622,20 +547,16 @@ export class ReviewScreen {
         )
     );
 
-    /* Kept out of the scrolling region: the panel sits beside the
-     * table rather than inside what scrolls sideways. */
+    /* The change log is beside the table, and does not scroll with it. */
     this.panel.replaceChildren(
       this.state.showLog
         ? changeLogPanel(this.state, context, handlers.onToggleLog)
         : ''
     );
 
-    /* A search field that lost focus on every keystroke would be a
-     * search field nobody could type in.  Asked for by the one
-     * handler that redraws while somebody is typing, and answered
-     * once: every other redraw is something a person did elsewhere on
-     * the screen, and moving focus into the search field would take
-     * it off what they pressed and scroll the table back to the top.
+    /* Keep the focus in the search field while the user types. Do not
+     * move the focus to it for other changes, because that would also
+     * scroll the page.
      */
     if (this.focusSearch) {
       const field = this.body.querySelector('.search-field');
@@ -650,7 +571,7 @@ export class ReviewScreen {
     this.measureTableWidth();
   }
 
-  /** Measure what the drawn layout decides, and put it on the screen.
+  /** Measure the layout, and update the screen.
    *
    * @returns {void}
    */
@@ -659,16 +580,14 @@ export class ReviewScreen {
     this.measureHeaderTravel();
   }
 
-  /** Say how far the header may scroll before its actions stay put.
+  /** Set how far the header scrolls before its buttons stay in place.
    *
-   * The actions sit on the header's last row, so what scrolls away
-   * is everything above where that row begins.  Published as two
-   * custom properties, because both are measurements and CSS cannot
-   * ask for one: the header is pulled up by the first, and the change
-   * log panel starts below the second.
+   * Everything above the header's last row scrolls off the screen. Two
+   * CSS properties have the position of that row and the space for the
+   * change log.
    *
-   * Set on the screen rather than the header, because the panel is
-   * the header's sibling.
+   * Set these on the screen, because the change log is not inside the
+   * header.
    *
    * @returns {void}
    */
@@ -682,10 +601,8 @@ export class ReviewScreen {
     const stays = header.querySelector('.run-header-actions');
     const box = header.getBoundingClientRect();
 
-    /* A screen built but not yet put on the page measures zero for
-     * everything, and zero is a real answer here -- it would say the
-     * header does not scroll away at all. Leave the property unset
-     * and let the observer answer once there is a layout to read. */
+    /* An element that is not on the page has a height of 0. Do not use
+     * this value. Measure the layout again later. */
     if (stays === null || box.height === 0) {
       return;
     }
@@ -702,15 +619,10 @@ export class ReviewScreen {
     );
   }
 
-  /** Say the table is wider than the window only while it is.
+  /** Show a message only if the table is wider than the window.
    *
-   * Whether it overflows is a fact about the drawn layout rather than
-   * about the state, so nothing knows the answer until the rows are
-   * on the screen: the table states a minimum width and what it has
-   * to spend is whatever the window, the page's padding and the
-   * change log panel leave it. A search that matches nothing draws no
-   * table at all, and a sentence about scrolling sideways over
-   * nothing is the same fault said louder.
+   * Measure this after each redraw. It depends on the sizes of the
+   * window and the change log. Do not show the message without a table.
    *
    * @returns {void}
    */
@@ -728,11 +640,9 @@ export class ReviewScreen {
     );
   }
 
-  /** Draw the Not collected tab, and read it if it has not been read.
+  /** Show the Not Collected tab, and read its events if needed.
    *
-   * Three states, and the first two are never on screen together: a
-   * read that failed replaces the line saying one is happening rather
-   * than sitting under it.
+   * Never show the loading message and an error together.
    *
    * @returns {void}
    */
@@ -756,23 +666,21 @@ export class ReviewScreen {
         : null
     );
 
-    /* The change log belongs beside the run's own rows. Cleared
-     * rather than left showing, because the toggle that opens it is
-     * on the other tab and there would be no way to close it. */
+    /* Close the change log, because its button is on the other tab. */
     this.panel.replaceChildren();
   }
 
-  /** Return a tab's refusal, loading message, and retry button.
+  /** Return a tab's error, loading message, and retry button.
    *
-   * The loading message and the retry button never show together.
+   * Do not show the loading message and the retry button together.
    *
-   * @param {Object} read The state of the request.
+   * @param {Object} read The request's state.
    * @param {boolean} read.reading Whether the request is in progress.
    * @param {boolean} read.readable Whether the data has loaded.
    * @param {string} read.words The loading message.
-   * @param {Function} read.onRetry What the retry button does.
-   * @returns {Array<HTMLElement|null>} The three parts, each null when
-   *     it does not apply.
+   * @param {Function} read.onRetry Sends the request again.
+   * @returns {Array<HTMLElement|null>} The three elements. Each one may
+   *     be null.
    */
   readingParts({ reading, readable, words, onRetry }) {
     const { refusal } = this.state;
@@ -802,7 +710,7 @@ export class ReviewScreen {
     ];
   }
 
-  /** Draw the Sent tab.
+  /** Show the Sent tab.
    *
    * @returns {void}
    */
@@ -820,13 +728,13 @@ export class ReviewScreen {
       sent === null ? null : sentView(this.state)
     );
 
-    /* The change log does not show on this tab. */
+    /* Do not show the change log on this tab. */
     this.panel.replaceChildren();
   }
 
-  /** Read the Sent tab's shifts.
+  /** Read the sent shifts.
    *
-   * @returns {Promise<void>} When the tab has redrawn.
+   * @returns {Promise<void>} Resolves after the tab displays.
    */
   async loadSent() {
     if (this.state.readingSent) {
@@ -847,7 +755,7 @@ export class ReviewScreen {
     }
   }
 
-  /** Return the header, built against what the screen now shows.
+  /** Return the header for the screen's current state.
    *
    * @returns {HTMLElement} The header.
    */
@@ -857,23 +765,18 @@ export class ReviewScreen {
         closeAnyPopover();
         this.handlers.onOpenRun(runId);
       },
-      /* Out to the address and back in, rather than straight to
-       * 'setView': the tab is a path, and a tab pressed has to leave
-       * the same history entry behind as a tab arrived at. What comes
-       * back is 'setView', on this same screen, so nothing the reader
-       * has done to the table is thrown away. */
+      /* Change the address, so that each tab is in the history.
+       * 'setView' then changes the tab on this screen, and keeps the
+       * table's state. */
       onView: (view) => this.handlers.onView(view),
       onSeal: () => this.seal(),
       onRevert: (number) => this.revertTo(number),
       onCollectNew: () => {
         closeAnyPopover();
 
-        /* The entry that was pressed is inside the popover just
-         * closed, so a drawer opening now would record a button no
-         * longer on the page and hand focus to nothing when it is
-         * cancelled. The picker is what opened it and is still here.
-         * "Collect again" needs none of this: it is a header button
-         * that stays put. */
+        /* Move the focus to the run picker, because its panel's button
+         * is no longer on the page. The drawer returns the focus to the
+         * picker when it closes. 'Collect again' does not need this. */
         const picker = this.headerElement.querySelector('.run-picker');
 
         if (picker !== null) {
@@ -890,12 +793,10 @@ export class ReviewScreen {
     });
   }
 
-  /** Put the header back, built against what the screen now shows.
+  /** Update the header for the screen's current state.
    *
-   * Called for the few things the header states and nothing else:
-   * which tab is pressed, which revision is current, and how many
-   * there are. Everything else leaves it alone, which is what keeps
-   * an open popover open while a filter is applied.
+   * Call this only when the tab or the revisions change. Redrawing the
+   * header closes any open panel in it.
    *
    * @returns {void}
    */
@@ -907,14 +808,11 @@ export class ReviewScreen {
     this.measureHeaderTravel();
   }
 
-  /** Put the line under the run label back in step with the rows.
+  /** Update the text below the run's name.
    *
-   * It counts the current revision, and an edit changes what that
-   * revision holds, so the two part company the moment one is made.
-   * Only the line is rewritten: rebuilding the header would take an
-   * open popover with it, which is why 'redraw' leaves the header
-   * alone and why 'renderHeader' is called by the two paths that
-   * close one first.
+   * Update this text after an edit changes the number of events or
+   * shifts. Do not redraw the header, because that would close any open
+   * panel in it.
    *
    * @returns {void}
    */
@@ -926,13 +824,11 @@ export class ReviewScreen {
     }
   }
 
-  /** Show one of the two tabs.
+  /** Open a tab.
    *
-   * The header is rebuilt for this and for nothing else: which tab is
-   * pressed is stated in it, and everything else that changes leaves
-   * it alone so that an open popover survives a filter.
+   * Redraws the header to show the selected tab.
    *
-   * @param {string} view Which tab.
+   * @param {string} view The tab's name.
    * @returns {void}
    */
   setView(view) {
@@ -942,7 +838,7 @@ export class ReviewScreen {
 
     this.state.view = view;
 
-    /* A refusal is about the tab it happened on. */
+    /* Show an error only on its own tab. */
     this.state.refusal = null;
 
     this.renderHeader();
@@ -957,7 +853,7 @@ export class ReviewScreen {
     }
   }
 
-  /** Draw the whole screen.
+  /** Show the screen's content.
    *
    * @returns {void}
    */
@@ -971,9 +867,8 @@ export class ReviewScreen {
       el('div', { class: 'review-with-panel' }, this.body, this.panel)
     );
 
-    /* The design gives Escape an order: what is in front closes first.
-     * A popover handles its own, so the selection is cleared only when
-     * there was nothing over it. */
+    /* Clear the selection only if no panel is open, because Escape must
+     * close an open panel first. */
     document.addEventListener('keydown', (event) => {
       if (event.key === 'Escape' && !anyPopoverOpen()) {
         this.clearSelection();
@@ -983,15 +878,13 @@ export class ReviewScreen {
     this.redraw();
   }
 
-  /** Send one action, and redraw from what it answered.
+  /** Send an edit, and redraw the screen from its response.
    *
-   * The key names this action and is minted here, once. It is not
-   * reused for the next one: two nudges are two actions and have to
-   * move the shift twice. A key is what makes a *resend* of this same
-   * action safe, not what makes a second action idempotent.
+   * Create a new key for each edit, and never reuse it for another
+   * edit. Reuse a key only to retry the same request.
    *
-   * @param {Array<Object>} operations What to do, in order.
-   * @returns {Promise<void>} When the screen has redrawn.
+   * @param {Array<Object>} operations The operations, in order.
+   * @returns {Promise<void>} Resolves after the screen is updated.
    */
   async edit(operations) {
     if (this.state.busy) {
@@ -1009,14 +902,12 @@ export class ReviewScreen {
         idempotencyKey()
       );
 
-      /* The whole revision, and the entries the edit added. Replaced
-       * rather than merged: what the service holds is the answer to
-       * what the rows now are. */
+      /* Replace all of the events, and do not merge them. */
       this.state.run.events = answer.events;
       this.state.events = answer.events;
       this.state.run.log = [...this.state.run.log, ...answer.log];
 
-      /* An event the edit removed cannot stay selected. */
+      /* Remove any deleted events from the selection. */
       const alive = new Set(answer.events.map((each) => each.id));
 
       this.state.selection = new Set(
@@ -1031,15 +922,12 @@ export class ReviewScreen {
     }
   }
 
-  /** Fix what the run holds now as a numbered revision.
+  /** Save the current revision.
    *
-   * The answer is the revision the work has moved to, which is not
-   * the whole of what the picker draws: the one just sealed stops
-   * being current and the list gains a member. So the list is read
-   * again rather than adjusted here, the way every other answer this
-   * screen redraws from is the server's.
+   * Reads the list of revisions again, because the saved revision is no
+   * longer the current one.
    *
-   * @returns {Promise<void>} When the header has redrawn.
+   * @returns {Promise<void>} Resolves after the header is updated.
    */
   async seal() {
     if (this.state.busy) {
@@ -1057,12 +945,8 @@ export class ReviewScreen {
         idempotencyKey()
       );
 
-      /* The events do not move: the revision opened holds a copy,
-       * keeping each event's own identifier, so the rows on screen
-       * are the rows it holds. What changes is which revision they
-       * are in, and the change count with it -- the log is counted
-       * by revision, so entries made in the one just sealed stay
-       * under its number. */
+      /* The new revision has the same events and IDs, so the rows do
+       * not change. Its change count starts at 0. */
       this.state.run.currentRevision = opened.number;
       this.state.revisions = await listRevisions(this.state.run.id);
     } catch (error) {
@@ -1074,14 +958,12 @@ export class ReviewScreen {
     }
   }
 
-  /** Take the run back to what an earlier revision holds.
+  /** Revert the run to an earlier revision.
    *
-   * One revision per revert, which is the service's doing and not
-   * this screen's: nothing is sealed first and nothing between the
-   * two is touched.
+   * Adds one revision, and does not change the others.
    *
-   * @param {number} number Which revision to go back to.
-   * @returns {Promise<void>} When the screen has redrawn.
+   * @param {number} number The number of the revision to copy.
+   * @returns {Promise<void>} Resolves after the screen is updated.
    */
   async revertTo(number) {
     if (this.state.busy) {
@@ -1100,9 +982,8 @@ export class ReviewScreen {
         idempotencyKey()
       );
 
-      /* The run in full, because every row has changed. Replaced
-       * rather than merged, and the selection with it: the events a
-       * revert leaves are not necessarily the ones that were ticked. */
+      /* Replace the run and clear the selection, because any of the
+       * events may have changed. */
       this.state.run = run;
       this.state.events = run.events;
       this.state.selection = new Set();
@@ -1115,10 +996,8 @@ export class ReviewScreen {
       this.renderHeader();
       this.redraw();
 
-      /* Read after the redraw and not before it, so the tab is put
-       * back into its reading state by a screen that is no longer
-       * busy -- started inside the call above, the two would be
-       * drawing over each other. */
+      /* Load the tab's data after the redraw, so that the loading
+       * message is shown. */
       if (
         this.state.view === UNCOLLECTED_VIEW
         && this.state.uncollected === null
@@ -1128,15 +1007,11 @@ export class ReviewScreen {
     }
   }
 
-  /** Let go of what the second tab holds, so it is asked for again.
+  /** Clear the Not Collected tab's data, so that it is loaded again.
    *
-   * Going back to the first revision drops the events somebody pulled
-   * in and offers them there once more. Whether a row may be pulled
-   * in is `addable`, which is the server's answer and never this
-   * screen's, so what that tab holds after a revert is a question
-   * rather than something to adjust here. Both are dropped, because
-   * they are read together: a tab assembled from two moments is one
-   * whose rows and whose noted list can disagree about a title.
+   * Reverting to revision 1 can make events addable again. Use
+   * `addable` from the API, and load the events and the unmatched
+   * titles together.
    *
    * @returns {void}
    */
@@ -1146,14 +1021,13 @@ export class ReviewScreen {
     this.state.notedKeys = new Set();
   }
 
-  /** Remember why a call was refused, in the shape the notice reads.
+  /** Save an error to show it.
    *
-   * The reason is the service's where there is one; anything that is
-   * not a problem document is the page's own fault and is logged, so
-   * that what reaches the screen is still a sentence.
+   * Uses the service's reason, if there is one. Logs any other error,
+   * and shows a message for it.
    *
-   * @param {Error} error What came back.
-   * @param {string} said What did not happen, as a sentence.
+   * @param {Error} error The error.
+   * @param {string} said The action that failed, as a sentence.
    * @returns {void}
    */
   refused(error, said) {
@@ -1172,14 +1046,12 @@ export class ReviewScreen {
     };
   }
 
-  /** Hold the log kept for the data model, and what it already holds.
+  /** Save the unmatched titles and their keys.
    *
-   * The Set is what a row asks whether it has been noted, keyed the
-   * way the log keys an entry -- by the calendar as well as the
-   * title, because the categories a title is matched against belong
-   * to a calendar.
+   * Each key has the calendar and the title, because each calendar has
+   * its own categories.
    *
-   * @param {Array<Object>} noted The entries, newest sighting first.
+   * @param {Array<Object>} noted The entries, newest to oldest.
    * @returns {void}
    */
   rememberNoted(noted) {
@@ -1189,14 +1061,12 @@ export class ReviewScreen {
     );
   }
 
-  /** Read what the run left out, and what has been noted for the
-   * model.
+  /** Load the uncollected events and the unmatched titles.
    *
-   * Asked for together rather than one after the other: a tab
-   * assembled from two moments is a tab whose rows and whose noted
-   * list can disagree about the same title.
+   * Sends both requests at the same time, so that their results are
+   * consistent.
    *
-   * @returns {Promise<void>} When the tab has redrawn.
+   * @returns {Promise<void>} Resolves after the tab displays.
    */
   async loadUncollected() {
     if (this.state.reading) {
@@ -1223,14 +1093,13 @@ export class ReviewScreen {
     }
   }
 
-  /** Pull one event the search missed into the run.
+  /** Add an uncollected event to the run.
    *
-   * No key: naming an event the revision already holds is refused, so
-   * a second arrival of this request is a refusal rather than a
-   * second row.
+   * Does not need a key, because an event that is already in the
+   * revision is refused.
    *
-   * @param {string} eventId Which uncollected entry to pull in.
-   * @returns {Promise<void>} When the tab has redrawn.
+   * @param {string} eventId The uncollected event's ID.
+   * @returns {Promise<void>} Resolves after the tab displays.
    */
   async addFromWindow(eventId) {
     if (this.state.busy) {
@@ -1248,12 +1117,9 @@ export class ReviewScreen {
       this.state.events = answer.events;
       this.state.run.log = [...this.state.run.log, ...answer.log];
 
-      /* Read again rather than struck off here. Whether a row may be
-       * pulled in is `addable`, which is the server's answer, and the
-       * row is *not* removed by being pulled in -- it is what a
-       * revert to the first revision gives back. Working either out
-       * from the answer to the write would be this screen holding a
-       * second opinion about both. */
+      /* Read the list again, because the API sets `addable`. Do not
+       * remove the event from the list. Reverting to revision 1 makes
+       * it addable again. */
       this.state.uncollected = await listUncollected(this.state.run.id);
     } catch (error) {
       this.refused(error, NOT_CHANGED);
@@ -1264,13 +1130,13 @@ export class ReviewScreen {
     }
   }
 
-  /** Record one title the data model did not match.
+  /** Record a sighting of an unmatched title.
    *
-   * No key either: a run is held to one sighting of a title by the
-   * repository, so asking twice from the same run adds nothing.
+   * Does not need a key, because a run records each title once.
    *
-   * @param {string} title The title, as the calendar gave it.
-   * @returns {Promise<void>} When the tab has redrawn.
+   * @param {string} title The title, exactly as it is in the League
+   *     Calendar.
+   * @returns {Promise<void>} Resolves after the tab displays.
    */
   async noteTitle(title) {
     if (this.state.busy) {
@@ -1288,10 +1154,8 @@ export class ReviewScreen {
         this.state.run.id
       );
 
-      /* The answer is the entry as the log now holds it, this
-       * sighting counted, so it replaces whatever was there rather
-       * than joining it. Put at the front, which is the order the
-       * list is read in: newest sighting first. */
+      /* Replace the title's entry, and put it first. The list is
+       * ordered by the latest sighting. */
       const key = notedKey(entry.calendar, entry.title);
 
       this.rememberNoted([
@@ -1308,9 +1172,9 @@ export class ReviewScreen {
     }
   }
 
-  /** Put an event in the selection, or take it out.
+  /** Add an event to the selection, or remove it.
    *
-   * @param {string} eventId Which event.
+   * @param {string} eventId The event's ID.
    * @returns {void}
    */
   toggleSelected(eventId) {
@@ -1323,7 +1187,7 @@ export class ReviewScreen {
     this.redraw();
   }
 
-  /** Empty the selection.
+  /** Clear the selection.
    *
    * @returns {void}
    */
@@ -1334,9 +1198,9 @@ export class ReviewScreen {
     }
   }
 
-  /** Collapse a day's group, or open it again.
+  /** Open or close a day's group.
    *
-   * @param {string} day Which day.
+   * @param {string} day The day, as an ISO date.
    * @returns {void}
    */
   toggleDay(day) {

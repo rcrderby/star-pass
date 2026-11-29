@@ -1,9 +1,8 @@
-# Shift information model: map Google Calendar event titles to Amplify
-# need IDs. Each category holds its shift configuration (need IDs, slots,
-# timing) plus the list of title keywords ('aliases') that map to it.
-# To add a new team or event, add its keyword to the relevant category's
-# 'aliases' list. When a title matches more than one alias, the longest
-# alias wins.
+# The shift data model. It maps Google Calendar event titles to Amplify
+# need IDs. Each category has its need IDs, volunteer slots, times, and
+# title keywords ('aliases'). To add a team or an event, add its keyword
+# to a category's 'aliases'. If a title matches more than one alias, the
+# longest alias is used.
 
 # Amplify need ID reference
 ## 607810: Junior Scrimmages - SOs
@@ -121,7 +120,8 @@ calendar:
             offset_end: 75
             slots: 8
 
-    # Fallback when no alias matches: empty IDs signal 'operator must review'.
+    # The category for events with no match. An event with no need ID
+    # blocks the send.
     default:
       description: Unknown Game
       group: null
@@ -190,12 +190,8 @@ calendar:
             offset_end: 0
             slots: 20
 
-      # One category for everybody, which is why 'group' is null:
-      # officiating practice serves adults and juniors alike, and
-      # naming one of them would be untrue.  The aliases carry no
-      # group word for the same reason, and none is needed -- a title
-      # that names a group still holds 'officials' or 'officiating',
-      # and reaches this category on that.
+      # Officiating practice is for adults and juniors, so 'group' is
+      # null. Titles that include a group also match these aliases.
       officiating_practice:
         description: Officials Practice
         group: null
@@ -216,7 +212,8 @@ calendar:
             offset_end: 0
             slots: 2
 
-    # Fallback when no alias matches: empty IDs signal 'operator must review'.
+    # The category for events with no match. An event with no need ID
+    # blocks the send.
     default:
       description: Unknown Scrimmage
       group: null

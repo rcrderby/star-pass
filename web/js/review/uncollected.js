@@ -1,91 +1,78 @@
-/* Not collected: everything the run's window held that did not become
- * a shift, and why.
+/* The Not Collected tab, with the events that were not collected and
+ * their reasons.
  *
- * Read from `GET /runs/{id}/uncollected`, which answers from what the
- * collection stored, so recollecting is what refreshes it.
+ * Uses the stored results of the collection. To update them, collect
+ * the run again.
  *
- * **Whether a row may be pulled in is `addable`, and nothing here
- * works it out**, so no client forms a second opinion about what the
- * endpoint will accept.  A row already pulled in keeps its entry and
- * stops being addable, because reverting to the first revision drops
- * the hand-added events and this list is where they come back to.
+ * **Use `addable` to show the Add button**, so that it matches what the
+ * API allows. An added event stays in the list, because reverting to
+ * revision 1 removes it from the run.
  *
- * The titles noted for the model belong to **no run**, so the last
- * section is read beside the run rather than out of it.  There is
- * nothing on it to remove: a title leaves that log when the data
- * model matches it.
+ * The unmatched titles are not part of the run. They are removed when
+ * the data model matches them.
  */
 
 import { el, icon } from '../dom.js';
 import { moment, shortDay } from '../format.js';
 import { phrase } from '../phrases.js';
 
-/* What the tab says above the groups. */
+/* The text above the groups. */
 const LEDE = (
-  'These events will not become volunteer shifts. You may manually add '
-  + 'events that do not match a search term to the run.'
+  'These events will not create volunteer shifts. You may add events '
+  + 'that did not match a search term to the run.'
 );
 
-/* Said when the collection took everything its window held. */
+/* The message when every event was collected. */
 const NOTHING_LEFT_OUT = (
-  'The search collected all events within the date range. Each event '
-  + 'is in the "Shifts to Create" tab.'
+  'The run collected all events in its date range. Each event is in '
+  + 'the "Shifts to Create" tab.'
 );
 
-/* The heading over the titles kept for the next edit of the data
- * model, and what that list is. */
+/* The heading and text for the unmatched titles. */
 const NOTED_HEADING = 'Noted for the Data Model';
 const NOTED_NOTE = (
-  'These events are recorded for the next update of the data model.'
+  'These titles do not match the data model.'
 );
 const NOTHING_NOTED = (
-  'No title has been noted yet, and no collection has found one.'
+  'There are no unmatched titles.'
 );
 
-/* What a row's two controls say. */
+/* The labels of a row's buttons. */
 const ADD = 'Add to run';
 const NOTE = 'Note for the data model';
 const NOTED = 'Noted for the data model';
 
-/* Stood in for a value the calendar did not give. An untitled event
- * has no title and one whose date could not be read has no date,
- * which are the events three of the four reasons describe. */
+/* The text for an event with no title or no date. */
 const NO_TITLE = '(no title)';
 const NO_DATE = 'No date';
 
-/* Said of an event with a day and no times, which is what all day
- * means on a calendar. */
+/* The text for an event with a date and no times. */
 const ALL_DAY = 'All-day';
 
-/* The one reason a row may be pulled in under, which is what the
- * line naming the calendar's query strings explains. Read to pick
- * an explanation and never to decide whether a row is addable --
- * `addable` answers that, and is the server's. */
+/* The reason for events that the search terms did not return. Use it
+ * only to show the search terms. Do not use it to show the Add button,
+ * which uses `addable`. */
 const SEARCH_REASON = 'search';
 
-/** Return what one title and calendar are keyed by.
+/** Return the key for a title and its calendar.
  *
- * The pair rather than the title: the categories a title is matched
- * against belong to a calendar, so the same title can be matched in
- * one and unmatched in another, and the log keys an entry by both.
+ * Uses both the calendar and the title, because each calendar has its
+ * own categories.
  *
- * Exported because the screen holding the Set builds it and the row
- * reading the Set asks it, and two spellings of one key would be a
- * row that never says it has been noted.
+ * Use this for both adding and checking keys.
  *
- * @param {string} calendar Which calendar it was seen in.
+ * @param {string} calendar The calendar's key.
  * @param {string} title The title.
- * @returns {string} A key for a Set.
+ * @returns {string} The key.
  */
 export function notedKey(calendar, title) {
   return JSON.stringify([calendar, title]);
 }
 
-/** Return when an uncollected event was, as its row says it.
+/** Return the date and times of an uncollected event.
  *
- * @param {Object} event One row of a group.
- * @returns {string} The day and the calendar times, where there are
- *     any.
+ * @param {Object} event The uncollected event.
+ * @returns {string} The date, and any times.
  */
 function whenText(event) {
   const day = event.date === null ? NO_DATE : shortDay(event.date, true);
@@ -97,16 +84,13 @@ function whenText(event) {
   return `${day} · ${event.calendarStart} to ${event.calendarEnd}`;
 }
 
-/** Return the line naming what a calendar is searched for.
+/** Return the text about a calendar's search terms.
  *
- * Only under the group it explains, and only when the deployment
- * configured something to name. A calendar searched for an empty
- * query string is searched for everything, which is a calendar
- * nothing can be a search miss on -- so this line is under a group
- * that could not have been drawn, and is left out.
+ * Shown only with the 'search' reason, and only if the calendar has
+ * search terms. An empty search term returns every event.
  *
- * @param {Object} state What the screen is showing.
- * @returns {HTMLElement|null} The line, or nothing to say.
+ * @param {Object} state The screen's state.
+ * @returns {HTMLElement|null} The search terms, or null.
  */
 function searchTermsLine(state) {
   const calendar = state.config.calendars.find(
@@ -131,17 +115,16 @@ function searchTermsLine(state) {
   );
 }
 
-/** Return one row of one group.
+/** Return an uncollected event's row.
  *
- * @param {Object} event The event, as the contract lists it.
- * @param {Object} state What the screen is showing.
- * @param {Object} handlers What its controls do.
+ * @param {Object} event The uncollected event from the API.
+ * @param {Object} state The screen's state.
+ * @param {Object} handlers The event handlers.
  * @returns {HTMLElement} The row.
  */
 function uncollectedRow(event, state, handlers) {
-  /* An untitled event cannot be noted: what the log holds is a title,
-   * and the request refuses an empty one. So the control is absent
-   * rather than offered and refused. */
+  /* An event with no title cannot be recorded, so do not show the
+   * button. */
   const noted = event.title === null
     ? false
     : state.notedKeys.has(notedKey(state.run.calendar, event.title));
@@ -192,11 +175,11 @@ function uncollectedRow(event, state, handlers) {
   );
 }
 
-/** Return one reason's section.
+/** Return the section for a reason.
  *
- * @param {Object} group A group, as the contract lists it.
- * @param {Object} state What the screen is showing.
- * @param {Object} handlers What its controls do.
+ * @param {Object} group The group from the API.
+ * @param {Object} state The screen's state.
+ * @param {Object} handlers The event handlers.
  * @returns {HTMLElement} The section.
  */
 function uncollectedGroup(group, state, handlers) {
@@ -227,14 +210,12 @@ function uncollectedGroup(group, state, handlers) {
   );
 }
 
-/** Return one entry of the log kept for the data model.
+/** Return the row for an unmatched title.
  *
- * The calendar is the entry's source, and the count is what the log
- * is for: a title turning up every month is a category the model is
- * missing, and one seen once is an event that happened once.
+ * Shows the title's calendar and number of sightings.
  *
- * @param {Object} entry An entry, as the contract lists it.
- * @param {string} timeZone The zone the service reads its dates in.
+ * @param {Object} entry The unmatched title from the API.
+ * @param {string} timeZone The configured time zone.
  * @returns {HTMLElement} The row.
  */
 function notedRow(entry, timeZone) {
@@ -251,14 +232,14 @@ function notedRow(entry, timeZone) {
     el('span', {
       class: 'uncollected-seen mono muted note',
       text: `${seen} sighting${seen === 1 ? '' : 's'},`
-        + ` most recent ${moment(entry.lastSeen, timeZone)}`
+        + ` last seen ${moment(entry.lastSeen, timeZone)}`
     })
   );
 }
 
-/** Return the section listing what has been noted.
+/** Return the section for unmatched titles.
  *
- * @param {Object} state What the screen is showing.
+ * @param {Object} state The screen's state.
  * @returns {HTMLElement} The section.
  */
 function notedSection(state) {
@@ -287,13 +268,13 @@ function notedSection(state) {
   );
 }
 
-/** Return the Not collected tab.
+/** Return the Not Collected tab.
  *
- * @param {Object} state What the screen is showing.
- * @param {Object} handlers What its controls do.
- * @param {Function} handlers.onAdd Pull one event into the run.
- * @param {Function} handlers.onNote Record one title for the model.
- * @returns {Array<Node>} What the body holds.
+ * @param {Object} state The screen's state.
+ * @param {Object} handlers The event handlers.
+ * @param {Function} handlers.onAdd Adds an event to the run.
+ * @param {Function} handlers.onNote Records an unmatched title.
+ * @returns {Array<Node>} The tab's content.
  */
 export function uncollectedView(state, handlers) {
   return [

@@ -1,11 +1,8 @@
 #!/usr/bin/env python3
-""" The check that holds comments and docstrings to the house style.
+""" Tests for the comment and docstring checker.
 
-    Two things are worth a test.  It has to catch what it is for -
-    prose that narrates rather than states, and prose that runs to an
-    essay - and it has to leave alone the sentences that read like
-    those and are not, because a check argued with is a check turned
-    off.
+    These tests check the text that must be reported, and similar text
+    that must not be.
 """
 
 # pylint: disable=missing-function-docstring,missing-class-docstring
@@ -31,7 +28,7 @@ def _check() -> ModuleType:
 
 
 def written(tmp_path: Path, body: str, name: str = 'sample.py') -> Path:
-    """ Return a file holding 'body'. """
+    """ Create a file with this text. """
     path = tmp_path / name
     path.write_text(body, encoding='utf-8')
 
@@ -87,8 +84,7 @@ class TestWhatItCatches:
     def test_a_decision_on_a_block_comment_s_first_line(
             self, check, tmp_path
     ):
-        # A '/*' line opens with a slash, so it is not caught by the
-        # marks a '*' continuation line is.
+        # Also check the first line of a block comment.
         body = '/* One run is one calendar (D5).\n */\nconst x = 1;\n'
 
         assert any(
@@ -97,8 +93,7 @@ class TestWhatItCatches:
         )
 
     def test_narration_in_the_body_of_a_docstring(self, check, tmp_path):
-        # A docstring's body is indented prose, opening with none of
-        # the marks a comment does.
+        # Also check the lines inside a docstring.
         body = (
             'def f():\n'
             '    """ Title.\n\n'
@@ -129,7 +124,7 @@ class TestWhatItCatches:
 
 class TestWhatItLeavesAlone:
     def test_used_to_meaning_employed_to(self, check, tmp_path):
-        # 'the separator used to group titles' is not history.
+        # 'used to' is not always about the past.
         body = '# The separator used to group opportunity titles.\nX = 1\n'
 
         assert check.check(written(tmp_path, body)) == []
@@ -160,8 +155,7 @@ class TestWhatItLeavesAlone:
         assert check.check(written(tmp_path, body)) == []
 
     def test_a_jsdoc_tag_block_is_fields_not_prose(self, check, tmp_path):
-        # '@param' is what 'Args:' is, so a well-documented function
-        # is not punished for documenting its arguments.
+        # Do not count '@param' lines.
         body = (
             '/** Title.\n'
             + ' * @param {string} a One.\n' * 14
@@ -195,6 +189,5 @@ class TestTheSweptFilesPass:
         ]
     )
     def test_it_is_within_the_style(self, check, name):
-        # The check has to pass on the files written to it, or the
-        # standard is one nothing meets.
+        # The checker must accept its own files.
         assert check.check(REPOSITORY_ROOT / name) == []

@@ -1,10 +1,7 @@
 #!/usr/bin/env python3
-""" Tests for what a stored event does not say.
+""" Tests for the values that are calculated from stored events.
 
-    Nothing here touches a database.  These are pure functions over
-    records, so a test builds the records it needs and reads the answer
-    back, which is what keeps them usable by the command line client as
-    well as by the service.
+    These tests do not use a database.
 """
 
 # pylint: disable=missing-function-docstring,missing-class-docstring
@@ -55,9 +52,8 @@ class TestShiftLength:
         self,
         make_event: Callable[..., Event]
     ) -> None:
-        # Collection refuses to produce one, but an edit can, and a
-        # reader is better served by the number than by an exception
-        # raised while a list was being drawn.
+        # An edit can create this event, so return a negative length and
+        # do not raise an error.
         event = make_event(shift_start='21:30', shift_end='19:15')
 
         assert shift_length(event=event) == -135
@@ -78,11 +74,8 @@ class TestCappingMaximum:
         make_event: Callable[..., Event],
         make_role: Callable[..., EventRole]
     ) -> None:
-        # Two calendar hours, and offsets adding a quarter of an hour
-        # in total, so an uncapped shift would run 135 minutes. The
-        # maximum allows 120, which is why the stored shift ends at
-        # 21:15 rather than at the 21:30 the calendar and the offsets
-        # would have given it.
+        # With its offsets, the shift would be 135 minutes. The maximum
+        # is 120 minutes, so it ends at 21:15.
         event = make_event(
             calendar_start='19:00',
             calendar_end='21:00',
@@ -111,9 +104,8 @@ class TestCappingMaximum:
         make_event: Callable[..., Event],
         make_role: Callable[..., EventRole]
     ) -> None:
-        # 120 calendar minutes and 15 more from the offsets is 135,
-        # which the maximum allows in full, so nothing was taken off
-        # it and there is no cap to name.
+        # With its offsets, the shift is 135 minutes, which is not over
+        # the maximum.
         event = make_event(
             calendar_start='19:00',
             calendar_end='21:00',
@@ -136,9 +128,7 @@ class TestCappingMaximum:
         make_event: Callable[..., Event],
         make_role: Callable[..., EventRole]
     ) -> None:
-        # Two roles that cap differently.  The data model gives a
-        # category's need IDs the same timing today, but nothing
-        # enforces it, so the shorter is the one reported.
+        # The roles have different maximums, so use the smaller one.
         event = make_event(
             calendar_start='19:00',
             calendar_end='21:00',
@@ -155,9 +145,7 @@ class TestCappingMaximum:
         make_event: Callable[..., Event],
         make_role: Callable[..., EventRole]
     ) -> None:
-        # A maximum belonging to a role this event does not serve
-        # decided nothing about this shift, and is not reachable from
-        # the event at all now that the maximum is the role's.
+        # Use only the maximums in the event's roles.
         event = make_event(
             calendar_start='19:00',
             calendar_end='21:00',
@@ -187,8 +175,6 @@ class TestRepeated:
         self,
         make_event: Callable[..., Event]
     ) -> None:
-        # A reader is pointed at the one already in the list, not at
-        # the one they are looking at.
         events = [
             make_event(id='event-1'),
             make_event(id='event-2'),
@@ -210,8 +196,7 @@ class TestRepeated:
         self,
         make_event: Callable[..., Event]
     ) -> None:
-        # Two shifts at one hour under different needs are two
-        # different Amplify rows, and both belong.
+        # Shifts for different opportunities are not the same.
         first = make_event(id='event-1')
         second = make_event(
             id='event-2',
@@ -251,8 +236,7 @@ class TestRepeated:
         self,
         make_event: Callable[..., Event]
     ) -> None:
-        # What reaches Amplify is the need, the date and the times.
-        # Two events named differently still send the same row.
+        # The title is not part of a shift's identity.
         first = make_event(id='event-1', title='Adult Scrimmages')
         second = make_event(id='event-2', title='Adult Practice')
 
@@ -290,9 +274,7 @@ class TestRepeated:
         self,
         make_event: Callable[..., Event]
     ) -> None:
-        # The third event collides with the first on one role and with
-        # the second on the other, so which of them it is said to
-        # repeat is a choice, and the earlier one is the answer.
+        # The third event repeats both of the others, so use the first.
         first = make_event(
             id='event-1',
             roles=(EventRole(need_id='905196', slots=4),)
@@ -328,8 +310,7 @@ class TestBlocksTheRun:
         self,
         make_event: Callable[..., Event]
     ) -> None:
-        # A category that resolved to no need ID leaves the same
-        # absence as a title that matched nothing.
+        # A category with no need IDs has no roles.
         assert blocks_the_run(event=make_event(category='default', roles=()))
 
     def test_an_event_with_a_role_does_not_block(
@@ -344,8 +325,6 @@ class TestMayUnassign:
         self,
         make_event: Callable[..., Event]
     ) -> None:
-        # Unassigned is where that row began, so putting it back
-        # there is putting it back.
         assert may_unassign(
             event=make_event(category=None, roles=())
         )
@@ -354,9 +333,7 @@ class TestMayUnassign:
         self,
         make_event: Callable[..., Event]
     ) -> None:
-        # The question is what the collection matched, not what the
-        # row is under now.  Asked the other way round, an assigned
-        # row would have no way back.
+        # Use the collected category, and not the current one.
         assert may_unassign(
             event=make_event(category='scrimmage', collected_category=None)
         )
@@ -365,7 +342,4 @@ class TestMayUnassign:
         self,
         make_event: Callable[..., Event]
     ) -> None:
-        # It has an opportunity to go back to, and unassigning it
-        # would leave a row behind blocking the whole run. Removing
-        # it is what such a row wants.
         assert not may_unassign(event=make_event())

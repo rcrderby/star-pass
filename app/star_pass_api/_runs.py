@@ -1,19 +1,9 @@
 #!/usr/bin/env python3
-""" Reading runs, collecting them, and what one would send.
+""" Endpoints to read, collect, preview, and delete runs.
 
-    The first callers of the repository layer's run side: the list a
-    person opens the tool on, the run itself with everything the
-    review screen reads at once, what the window held and the run left
-    out, what sending it would create, and the two writes that fill a
-    run from a calendar.  The revisions its events have been through
-    are their own subject and their own module.
+    The endpoints for revisions are in '_revisions'.
 
-    No domain logic lives here, and no shaping either.  A route
-    decides what to read and what a failure looks like; the
-    contract package turns
-    what was read into what a caller is shown, because the command
-    line client shows the same answers from the same database and the
-    two must not drift.
+    The contract package converts the results to API responses.
 """
 
 # Imports - Python Standard Library
@@ -90,23 +80,21 @@ router = APIRouter(tags=[_defaults.API_TAG_RUNS])
 def missing_run(
         run_id: str
 ) -> HTTPException:
-    """ Return the failure for a run that is not there.
+    """ Return the error for a missing run.
 
         Args:
             run_id (str):
-                What the caller asked for.
+                The ID in the request.
 
         Returns:
             error (HTTPException):
-                A 404 naming the run.
+                A 404 error with the run's ID.
     """
 
     return not_found(detail=no_such_run(run_id=run_id))
 
 
-# How this half says no to a keyed write.  A status code belongs to
-# the transport, so the shared sequence is given these rather than
-# choosing them.
+# The exceptions for refused writes.
 REFUSALS = WriteRefusals(
     missing=missing_run,
     conflict=conflict,
@@ -116,27 +104,26 @@ REFUSALS = WriteRefusals(
 
 @router.get(
     '/runs',
-    summary='List the runs, newest first',
+    summary='List all runs',
     description=(
-        'All runs, newest to oldest, including runs being collected. '
-        'Each run includes its current revision\'s counts and the job '
-        'working on it, if any.'
+        'All runs, newest to oldest, including runs that are collecting '
+        'events. Each run includes the counts for its current revision '
+        'and its active job, if any.'
     ),
     response_model=List[RunView]
 )
 async def list_runs(
         principal: Principal = requires(SCOPE_RUNS_READ)
 ) -> List[RunView]:
-    """ Return every run.
+    """ Return all runs.
 
         Args:
             principal (Principal):
-                The authenticated caller, which the dependency supplies
-                after checking the scope.
+                The authenticated caller.
 
         Returns:
             runs (List[RunView]):
-                Every run, newest first.
+                All runs, newest to oldest.
     """
 
     del principal
@@ -152,42 +139,38 @@ async def list_runs(
 
 @router.get(
     '/runs/{run_id}',
-    summary='Read one run in full',
+    summary='Show a run',
     description=(
-        'The run, the events of its current revision, the Amplify '
-        'opportunities labelling them, and the log of everything done '
-        'to it. Read together because a screen showing one shows all '
-        'of them, and separate reads could disagree.\n\n'
-        'Each event carries what its stored row does not say: how long '
-        'the shift is, the maximum that shortened it, whether an '
-        'earlier event would create the same shift, and whether it '
-        'blocks the send.'
+        'Returns the run, the events in its current revision, its Amplify '
+        'opportunities, and its change log.\n\n'
+        "Each event also includes its shift's length, the maximum length "
+        'that shortened the shift, whether an earlier event would create '
+        'the same shift, and whether the event blocks the send.'
     ),
     response_model=RunDetailView
 )
 async def get_run(
         run_id: str = Path(
-            description='Identifier the run was created with.'
+            description="The run's ID."
         ),
         principal: Principal = requires(SCOPE_RUNS_READ)
 ) -> RunDetailView:
-    """ Return one run and everything shown beside it.
+    """ Return a run with its events, opportunities, and change log.
 
         Args:
             run_id (str):
-                Identifier of the run to read.
+                The run's ID.
 
             principal (Principal):
-                The authenticated caller, which the dependency supplies
-                after checking the scope.
+                The authenticated caller.
 
         Raises:
             HTTPException:
-                404 when there is no such run.
+                404 when the run does not exist.
 
         Returns:
             run (RunDetailView):
-                The run in full.
+                The run and its details.
     """
 
     del principal
@@ -208,7 +191,7 @@ async def get_run(
 @router.delete(
     '/runs/{run_id}',
     status_code=status.HTTP_204_NO_CONTENT,
-    summary='Delete a run that has not sent shifts',
+    summary='Delete a run',
     description=(
         'Deletes the run, and removes its revisions, events, '
         'opportunities, change log, jobs, and uncollected events. Any '
@@ -221,28 +204,27 @@ async def get_run(
 )
 async def delete_run(
         run_id: str = Path(
-            description='Identifier the run was created with.'
+            description="The run's ID."
         ),
         principal: Principal = requires(SCOPE_RUNS_WRITE)
 ) -> Response:
-    """ Delete a run, if it is one that may go.
+    """ Delete a run, if it may be deleted.
 
         Args:
             run_id (str):
-                Identifier of the run to delete.
+                The run's ID.
 
             principal (Principal):
-                The authenticated caller, which the dependency supplies
-                after checking the scope.
+                The authenticated caller.
 
         Raises:
             HTTPException:
-                404 when there is no such run, 409 when the run is not
-                one that may be deleted.
+                404 when there is no such run, and 409 when the run
+                cannot be deleted.
 
         Returns:
             response (Response):
-                Nothing, with a 204.
+                An empty 204 response.
     """
 
     del principal
@@ -273,46 +255,45 @@ async def delete_run(
 @router.get(
     '/runs/{run_id}/uncollected',
     summary=(
-        'List the events in a run\'s date range that the run did not '
-        'collect'
+        "List a run's uncollected events"
     ),
     description=(
-        'Events in the run\'s date range that are not in the run, '
-        'grouped by reason: outside the calendar search, excluded by '
-        'title, all-day event, or untitled. Earliest first within each '
-        'group. Only reasons with events are included.\n\nAnswered '
-        'from the data stored at collection, not from a new League '
-        'Calendar read. To update it, collect the run again.\n\nYou '
-        'may only add events outside the calendar search (`search`) to '
-        'the run.'
+        "Events in the run's date range that are not in the run, grouped "
+        'by reason: outside the calendar search, excluded by title, '
+        'all-day event, or untitled. The events for each reason are in '
+        'order, earliest first. Reasons with no events are not included.\n'
+        '\n'
+        'The service reads these events from the database. To update them '
+        'from the League Calendar, collect the run again.\n\n'
+        'You may only add events outside the calendar search (`search`) '
+        'to the run.'
     ),
     response_model=List[UncollectedGroupView]
 )
 async def list_uncollected(
         run_id: str = Path(
-            description='Identifier the run was created with.'
+            description="The run's ID."
         ),
         principal: Principal = requires(SCOPE_RUNS_READ)
 ) -> List[UncollectedGroupView]:
-    """ Return what a run's window held and the run left out.
+    """ Return the events in a run's date range that the run did not
+        collect.
 
         Args:
             run_id (str):
-                Identifier of the run to read.
+                The run's ID.
 
             principal (Principal):
-                The authenticated caller, which the dependency supplies
-                after checking the scope.
+                The authenticated caller.
 
         Raises:
             HTTPException:
-                404 when there is no such run.  A run whose window
-                held nothing else answers with an empty list, which is
-                a different fact and reads differently.
+                404 when there is no such run. A run with no
+                uncollected events returns an empty list.
 
         Returns:
             groups (List[UncollectedGroupView]):
-                One group per reason anything was left out for.
+                One group for each reason that has events.
     """
 
     del principal
@@ -336,41 +317,41 @@ async def list_uncollected(
 
 @router.get(
     '/runs/{run_id}/sent',
-    summary='List the shifts this run created in Amplify',
+    summary="List a run's sent shifts",
     description=(
-        'The shifts this run\'s sends created in Amplify, grouped by '
-        'opportunity, earliest first within each. This is the record '
-        'of the shifts sent, not the run\'s current events. Shifts '
-        'already in Amplify before the send are not listed.\n\nA run '
-        'that has sent nothing answers with an empty list. `slots` is '
-        'null when the volunteer count was not recorded.'
+        'The shifts this run created in Amplify, grouped by opportunity. '
+        'The shifts for each opportunity are in order, earliest first. '
+        'Shifts that were already in Amplify are not included. Editing '
+        'the run does not change this list.\n\n'
+        'The list is empty when the run has not created any shifts. '
+        '`slots` is null when the volunteer slots were not recorded.'
     ),
     response_model=List[SentOpportunityView]
 )
 async def list_sent(
         run_id: str = Path(
-            description='Identifier the run was created with.'
+            description="The run's ID."
         ),
         principal: Principal = requires(SCOPE_RUNS_READ)
 ) -> List[SentOpportunityView]:
-    """ Return what a run created in Amplify.
+    """ Return the shifts a run created in Amplify.
 
         Args:
             run_id (str):
-                Identifier of the run to read.
+                The run's ID.
 
             principal (Principal):
-                The authenticated caller, which the dependency supplies
-                after checking the scope.
+                The authenticated caller.
 
         Raises:
             HTTPException:
-                404 when there is no such run.  A run that has sent
-                nothing answers with an empty list.
+                404 when there is no such run. A run that has not sent
+                shifts returns an empty list.
 
         Returns:
             groups (List[SentOpportunityView]):
-                One group per opportunity the run created shifts under.
+                A group for each opportunity with shifts that the run
+                created.
     """
 
     del principal
@@ -392,47 +373,46 @@ async def list_sent(
 
 @router.get(
     '/runs/{run_id}/preview',
-    summary='Report what sending this run would create',
+    summary='Preview a send',
     description=(
-        'Shifts a send would create in Amplify for each opportunity, '
-        'the shifts already in Amplify, and the reasons any events may '
-        'not be sent to Amplify. Several categories may share one '
-        'opportunity.\n\nShifts are counted by need ID, date, start, '
-        'and end. Two events that would create the same shift count '
-        'once.\n\nAn event that cannot become a shift blocks the '
-        'entire send. A blocking event is listed once for each '
-        'reason.\n\nThe service reads every opportunity from Amplify '
-        'to answer. A send checks Amplify again before it writes.'
+        'Shifts a send would create in Amplify for each opportunity, the '
+        'shifts already in Amplify, and the reasons any events cannot be '
+        'sent to Amplify. More than one category may have the same '
+        'opportunity.\n\n'
+        'Shifts are counted by need ID, date, start time, and end time. '
+        'Two events that would create the same shift count once.\n\n'
+        'An event that cannot become a shift blocks the entire send. A '
+        'blocking event is listed once for each reason.\n\n'
+        'The service reads every opportunity from Amplify. A send checks '
+        'Amplify again before it creates any shifts.'
     ),
     response_model=PreviewView
 )
 async def get_preview(
         run_id: str = Path(
-            description='Identifier the run was created with.'
+            description="The run's ID."
         ),
         principal: Principal = requires(SCOPE_RUNS_READ)
 ) -> PreviewView:
-    """ Return what sending the run's current revision would create.
+    """ Return a preview of sending the run's current revision.
 
         Args:
             run_id (str):
-                Identifier of the run to preview.
+                The run's ID.
 
             principal (Principal):
-                The authenticated caller, which the dependency supplies
-                after checking the scope.
+                The authenticated caller.
 
         Raises:
             HTTPException:
-                404 when there is no such run.
+                404 when the run does not exist.
 
             UpstreamError:
-                If an opportunity cannot be read.  A preview that
-                answered anyway would report every shift as new.
+                If an opportunity cannot be read.
 
         Returns:
             preview (PreviewView):
-                What a send would do.
+                The preview.
     """
 
     del principal
@@ -449,9 +429,8 @@ async def get_preview(
 
     events, opportunities = gathered
 
-    # Off the event loop, like the database read above and for the same
-    # reason: this is a request per opportunity, and the service has
-    # other callers to answer while it waits for them.
+    # Use a worker thread, because the Amplify requests block the event
+    # loop.
     existing = await run_in_threadpool(
         shifts_in_amplify,
         events=events
@@ -470,33 +449,30 @@ async def _handed_over(
         run_id: str,
         principal_id: str
 ) -> JobView:
-    """ Give the collecting to the runner and answer with the job.
+    """ Start the collection job, and return the job.
 
-        The same three steps whether the run is new or is being
-        collected again, because the work is the same work: the run
-        says which calendar and which days, and the difference is only
-        what was there before.
+        Used for a new run, and to collect a run again.
 
         Args:
             request (Request):
-                The request, which carries the runner.
+                The request, which has the job runner.
 
             job_id (str):
-                Job the work is recorded against, already queued.
+                The queued job.
 
             run_id (str):
-                Run to collect into.
+                The ID of the run to collect events into.
 
             principal_id (str):
-                Who asked for it.
+                Who made the request.
 
         Returns:
             job (JobView):
-                The job, as it stands when the answer is sent.
+                The job's current state.
     """
 
     def work(reporter: Reporter) -> None:
-        """ Collect, on a connection belonging to the job's thread. """
+        """ Collect events with the job's database connection. """
         in_database(
             lambda connection: collect(
                 connection=connection,
@@ -520,29 +496,22 @@ async def _handed_over(
 def checked_calendar(
         calendar: str
 ) -> str:
-    """ Return a calendar name the deployment configured.
+    """ Return a calendar's key, if it is configured.
 
-        Checked here rather than left to the core, which reports an
-        unconfigured name as a configuration error -- a 500, which
-        deliberately carries no reason.  The caller chose this value
-        and is the one who can correct it, so it is a 422 naming the
-        alternatives.
-
-        Public because more than one group of endpoints takes a
-        calendar name from a caller, and two copies of an allowlist
-        are two chances for one of them to fall behind the settings.
+        The core reports an unknown calendar as a server error, so this
+        check returns a 422 with the valid names.
 
         Args:
             calendar (str):
-                What the caller asked for.
+                The ID in the request.
 
         Raises:
             HTTPException:
-                422 when the name is not configured.
+                422 when the calendar is not configured.
 
         Returns:
             calendar (str):
-                The name, unchanged.
+                The calendar's key.
     """
 
     if calendar in GCAL_CALENDARS:
@@ -550,8 +519,8 @@ def checked_calendar(
 
     raise unprocessable(
         detail=(
-            f'"{calendar}" is not a calendar this service reads. '
-            f'Use one of: {", ".join(sorted(GCAL_CALENDARS))}.'
+            f'"{calendar}" is not a configured calendar. Use one of: '
+            f"{', '.join(sorted(GCAL_CALENDARS))}."
         )
     )
 
@@ -559,27 +528,23 @@ def checked_calendar(
 def _checked_window(
         window: CollectRequest
 ) -> Tuple[str, str]:
-    """ Return a window that names days a search can cover.
+    """ Return a date range, if it is valid.
 
-        The values are checked before a run is created, so a window
-        nobody could collect is a refusal the caller reads rather than
-        a run that exists and a job that fails.
+        Checks the dates before creating a run.
 
         Args:
             window (CollectRequest):
-                What the caller asked for.
+                The ID in the request.
 
         Raises:
             HTTPException:
-                422 when the window cannot be read or does not move
-                forward in time.
+                422 when a date is invalid, or the date range does not
+                end after it starts.
 
         Returns:
             window (Tuple[str, str]):
-                The two dates, unchanged.  What is returned is what the
-                caller sent, not the resolved instants: a run stores
-                plain local dates, and the resolution happens again
-                when the calendar is read.
+                The two dates, unchanged. A run stores local dates.
+                Reading the calendar converts them to times.
     """
 
     try:
@@ -602,33 +567,30 @@ def _started(
         window: Tuple[str, str],
         principal_id: str
 ) -> Tuple[Run, str]:
-    """ Create the run a collection fills in, and the job that does it.
+    """ Create a run and its collection job.
 
-        Both in one transaction.  A run with no job would be one
-        nothing is working on and nothing will; a job with no run
-        cannot be written at all, because a job is recorded against
-        one.
+        Uses one transaction, so that every new run has a job.
 
         Args:
             connection (sqlite3.Connection):
-                The database to write to.
+                The database connection to write to.
 
             calendar (str):
-                Which calendar the run collects.
+                The key of the run's calendar.
 
             window (Tuple[str, str]):
-                The first day and the day after the last.
+                The first day, and the day after the last day.
 
             principal_id (str):
-                Who asked.
+                Who made the request.
 
         Raises:
             ValidationError:
-                If either cannot be written.
+                If the run or the job cannot be written.
 
         Returns:
             started (Tuple[Run, str]):
-                The run, and the identifier of the job filling it in.
+                The run, and the ID of its collection job.
     """
 
     with transaction(connection=connection):
@@ -650,18 +612,16 @@ def _started(
     '/runs',
     status_code=status.HTTP_202_ACCEPTED,
     summary=(
-        'Collect a calendar\'s events within a date range into a new '
-        'run'
+        'Collect a new run'
     ),
     description=(
-        'Collects a calendar\'s events in a date range into a new run, '
-        'ready to review.\n\nAnswers when the run is created, with the '
-        'job that collects the events. To follow its progress, read '
-        'the job or its event stream. The run appears in the run list '
-        'immediately.\n\nThe date range is a first day and the day '
-        'after the last day, in the service\'s time zone, with no '
-        'length limit. An event with no opportunity is collected, and '
-        'blocks the send.'
+        "Collects a calendar's events in a date range into a new run.\n\n"
+        'Returns the collection job after the run is created. To follow '
+        'its progress, read the job or its event stream. The run is in '
+        'the run list immediately.\n\n'
+        'The date range has a first day and the day after its last day, '
+        "in the service's time zone. It has no length limit. Events with "
+        'no opportunity are collected, and block the send.'
     ),
     response_model=JobView
 )
@@ -670,28 +630,25 @@ async def collect_run(
         collection: CollectRequest,
         principal: Principal = requires(SCOPE_RUNS_WRITE)
 ) -> JobView:
-    """ Create a run and start collecting into it.
+    """ Create a run and start its collection.
 
         Args:
             request (Request):
-                The request, which carries the runner that jobs are
-                given to.
+                The request, which has the job runner.
 
             collection (CollectRequest):
-                Which calendar to read, and over which days.
+                The calendar and the date range.
 
             principal (Principal):
-                The authenticated caller, which the dependency supplies
-                after checking the scope.
+                The authenticated caller.
 
         Raises:
             HTTPException:
-                422 when the calendar is not configured, or the window
-                does not name days a search can cover.
+                422 when the calendar or the date range is invalid.
 
         Returns:
             job (JobView):
-                The job collecting the run, queued.
+                The collection job, which is queued.
     """
 
     calendar = checked_calendar(calendar=collection.calendar)
@@ -718,21 +675,20 @@ def _current_change_count(
         connection: sqlite3.Connection,
         run_id: str
 ) -> Optional[Tuple[Run, int]]:
-    """ Return a run and how much has been done to its current revision.
+    """ Return a run and the number of changes in its current revision.
 
         Args:
             connection (sqlite3.Connection):
-                The database to read.
+                The database connection to read from.
 
             run_id (str):
-                Run to read.
+                The run's ID.
 
         Returns:
             found (Tuple[Run, int] | None):
-                The run and its current revision's change count, or
-                None when there is no such run.  A run with no
-                revision yet counts as none, which is true: nothing
-                has been changed in a revision that does not exist.
+                The run and its current revision's change count, or None
+                when there is no such run. The count is 0 for a run
+                with no revisions.
     """
 
     history = read_run_history(
@@ -751,19 +707,18 @@ def _current_change_count(
 @router.post(
     '/runs/{run_id}/recollect',
     status_code=status.HTTP_202_ACCEPTED,
-    summary='Collect a run\'s events again',
+    summary='Collect a run again',
     description=(
-        'Replaces the run\'s events with the current League Calendar '
-        'events, from the same calendar and date range. The run keeps '
-        'its identifier and date range. A new revision contains the '
-        'new events, and earlier revisions remain readable.\n\n'
-        '**Collecting a run again discards any changes made to it '
-        'since it was collected.** Set `expectedChangeCount` to the '
-        'number of changes `GET /v1/runs/{run_id}/revisions` reports '
-        'for the current revision. If the number does not match, the '
-        'run is not collected again.\n\nYou may not collect a run '
-        'again while another job is working on it, or after it sent '
-        'shifts to Amplify.'
+        'Adds a revision with the current League Calendar events, from '
+        'the same calendar and date range. The run keeps its ID and date '
+        'range.\n\n'
+        '**The new revision does not include any changes made to the '
+        'run.** Earlier revisions do not change, and you may revert to '
+        'one. Set `expectedChangeCount` to the number of changes `GET '
+        '/v1/runs/{run_id}/revisions` reports for the current revision. '
+        'If the number does not match, the run is not collected again.\n\n'
+        'You may not collect a run again while it has an active job, or '
+        'after it sent shifts to Amplify.'
     ),
     response_model=JobView
 )
@@ -771,36 +726,33 @@ async def recollect_run(
         request: Request,
         recollection: RecollectRequest,
         run_id: str = Path(
-            description='Identifier the run was created with.'
+            description="The run's ID."
         ),
         principal: Principal = requires(SCOPE_RUNS_WRITE)
 ) -> JobView:
-    """ Collect a run's window again, replacing what it holds.
+    """ Collect a run's date range again, and replace its events.
 
         Args:
             request (Request):
-                The request, which carries the runner that jobs are
-                given to.
+                The request, which has the job runner.
 
             recollection (RecollectRequest):
-                How many changes the operator was told would be
-                discarded.
+                The number of changes the caller confirmed.
 
             run_id (str):
-                Identifier of the run to collect again.
+                The run's ID.
 
             principal (Principal):
-                The authenticated caller, which the dependency supplies
-                after checking the scope.
+                The authenticated caller.
 
         Raises:
             HTTPException:
-                404 when there is no such run, 409 when the run is not
-                one a recollection may replace.
+                404 when there is no such run, and 409 when the run
+                cannot be collected again.
 
         Returns:
             job (JobView):
-                The job collecting the run again, queued.
+                The collection job, which is queued.
     """
 
     found = await in_the_database(
@@ -844,28 +796,28 @@ def _restarted(
         run_id: str,
         principal_id: str
 ) -> str:
-    """ Mark a run as being collected again, and record the job doing it.
+    """ Create a job that collects a run again.
 
-        Both in one transaction, so a run cannot be left saying it is
-        being collected with nothing collecting it.
+        Uses one transaction, so that a run with the 'collecting' status
+        always has a job.
 
         Args:
             connection (sqlite3.Connection):
-                The database to write to.
+                The database connection to write to.
 
             run_id (str):
-                Run being collected again.
+                The run's ID.
 
             principal_id (str):
-                Who asked.
+                Who made the request.
 
         Raises:
             ValidationError:
-                If either cannot be written.
+                If the run or the job cannot be written.
 
         Returns:
             job_id (str):
-                Identifier of the job doing the work.
+                The job's ID.
     """
 
     with transaction(connection=connection):

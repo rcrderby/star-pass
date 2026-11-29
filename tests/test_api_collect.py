@@ -1,11 +1,9 @@
 #!/usr/bin/env python3
-""" Asking the service to collect a calendar window into a run.
+""" Tests for collecting events with the API.
 
-    What a collection does is pinned in 'test_collect.py', and it is
-    replaced here.  These tests ask a narrower question: that the
-    endpoint creates the run before it answers, hands the work to the
-    runner, and refuses what it cannot carry out before anything is
-    written.
+    'test_collect.py' tests the collection, which is replaced here.
+    These tests check that the API creates a run, starts a job, and
+    refuses invalid requests before it makes any changes.
 """
 
 # pylint: disable=missing-function-docstring,missing-class-docstring
@@ -27,7 +25,7 @@ RUNS_PATH = f'{_defaults.API_VERSION_PREFIX}/runs'
 
 
 def run_path(run_id: str) -> str:
-    """ Return the address of one run. """
+    """ Return the URL for a run. """
     return f'{RUNS_PATH}/{run_id}'
 
 
@@ -36,11 +34,10 @@ def fixture_collecting(
     started_client: TestClient,
     monkeypatch: pytest.MonkeyPatch
 ) -> Callable[..., Any]:
-    """ Return a way to ask for a collection and wait for it.
+    """ Return a function that starts a collection, and waits for its
+        job.
 
-        The collecting itself is replaced.  What it does is pinned in
-        'test_collect.py'; this asks whether the endpoint creates the
-        run, hands the work over, and answers with the job.
+        Replaces the collection.
     """
     collected: List[str] = []
 
@@ -50,7 +47,7 @@ def fixture_collecting(
         reporter: Any,
         principal_id: str
     ) -> None:
-        """ Stand in for the collection, recording the run. """
+        """ Replace the collection, and record the run. """
         del connection, reporter, principal_id
         collected.append(run_id)
 
@@ -61,7 +58,7 @@ def fixture_collecting(
         start: str = '2026-09-01',
         end: str = '2026-10-01'
     ) -> Any:
-        """ Ask for a collection, and wait for the job it started. """
+        """ Start a collection, and wait for its job. """
         response = started_client.post(
             RUNS_PATH,
             json={
@@ -93,8 +90,6 @@ class TestCollectingARun:
         collecting: Callable[..., Any],
         started_client: TestClient
     ) -> None:
-        # What makes a collection reattachable: somebody who closed
-        # the page finds the run in the list rather than nothing.
         response, _ = collecting()
         run_id = response.json()['runId']
 
@@ -142,8 +137,7 @@ class TestCollectingARun:
         started_client: TestClient,
         monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        # A run with no job is one nothing is working on and nothing
-        # will, so either both are written or neither is.
+        # The run and its job are saved in one transaction.
         def refuse(*_: Any, **__: Any) -> None:
             raise CoreValidationError('The job could not be written.')
 
@@ -156,8 +150,6 @@ class TestCollectingARun:
         self,
         collecting: Callable[..., Any]
     ) -> None:
-        # A 4xx carries its reason: the caller chose this and is the
-        # one who can correct it.
         response, _ = collecting(calendar='knitting')
 
         assert response.status_code == 422
@@ -196,7 +188,7 @@ class TestCollectingARun:
         self,
         collecting: Callable[..., Any]
     ) -> None:
-        # The end is exclusive, so one day is two consecutive dates.
+        # The end is not included, so one day is two consecutive dates.
         response, _ = collecting(start='2026-09-01', end='2026-09-02')
 
         assert response.status_code == 202
@@ -205,7 +197,7 @@ class TestCollectingARun:
         self,
         collecting: Callable[..., Any]
     ) -> None:
-        # An earlier design invented a cap; it is not real.
+        # A date range has no maximum length.
         response, _ = collecting(start='2026-01-01', end='2026-12-31')
 
         assert response.status_code == 202
@@ -214,9 +206,7 @@ class TestCollectingARun:
         self,
         api: Any
     ) -> None:
-        # Read from the published contract rather than from the
-        # route's internals: what a client is told it needs is the
-        # thing that has to be right.
+        # Use the API specification.
         published = api.openapi()['paths'][RUNS_PATH]['post']
 
         assert [
@@ -231,17 +221,14 @@ def fixture_recollecting(
     started_client: TestClient,
     collecting: Callable[..., Any]
 ) -> Tuple[str, Callable[..., Any], List[str]]:
-    """ Return a collected run, a way to collect it again, and what
-        the collecting was asked to do.
-
-        The list is the one the replaced collection appends to, so a
-        test reads what actually ran rather than what was answered.
+    """ Return a run, a function that collects it again, and the list of
+        collections.
     """
     response, collected = collecting()
     run_id = response.json()['runId']
 
     def again(expected: int = 0, run: str = None) -> Any:
-        """ Ask for a recollection, and wait for the job it started. """
+        """ Collect the run again, and wait for the job. """
         answered = started_client.post(
             f'{run_path(run_id=run if run is not None else run_id)}'
             '/recollect',
@@ -301,13 +288,12 @@ class TestCollectingARunAgain:
         self,
         recollecting: Any
     ) -> None:
-        # The stale-tab case a confirmation dialog cannot see.
+        # The run changed after the user opened the confirmation.
         _, again, _collected = recollecting
 
         response = again(expected=3)
 
-        # Both numbers, each in its own place: swapped, the message
-        # would still hold the one the caller sent.
+        # Check the position of each number in the message.
         assert response.status_code == 409
         assert 'has 0 changes, not the 3' in response.json()['detail']
 
@@ -326,7 +312,6 @@ class TestCollectingARunAgain:
         recollecting: Any,
         connection: Any
     ) -> None:
-        # Two jobs writing one run's revisions would race.
         run_id, again, collected = recollecting
         JobRepository(connection=connection).create(
             run_id=run_id,
@@ -337,7 +322,7 @@ class TestCollectingARunAgain:
         response = again()
 
         assert response.status_code == 409
-        assert 'working on it' in response.json()['detail']
+        assert 'has an active job' in response.json()['detail']
         assert collected == [run_id]
 
     def test_the_run_says_it_is_being_collected_again(
@@ -346,8 +331,6 @@ class TestCollectingARunAgain:
         started_client: TestClient,
         connection: Any
     ) -> None:
-        # A run being collected says so while it is, which is what a
-        # reader watching the list sees.
         run_id, again, _collected = recollecting
         RunRepository(connection=connection).set_status(
             run_id=run_id,
@@ -365,8 +348,6 @@ class TestCollectingARunAgain:
         recollecting: Any,
         connection: Any
     ) -> None:
-        # Amplify cannot take a shift back, so the events describing
-        # what was sent are not replaced.
         run_id, again, _collected = recollecting
         RunRepository(connection=connection).set_status(
             run_id=run_id,

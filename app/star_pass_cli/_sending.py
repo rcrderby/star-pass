@@ -1,19 +1,12 @@
 #!/usr/bin/env python3
-""" Turning what a send would do, and how it went, into text.
+""" Formats previews, sends, and jobs for the terminal.
 
-    The other half of the rendering, and a module of its own because
-    it is the other half of the work: '_render' shows what a run holds
-    and this shows what would become of it -- the preview, the
-    restatement the send is confirmed with, and the job that
-    does it as it reports itself.
+    '_render' formats runs and revisions.
 
-    The same two shapes and the same primitives, which are imported
-    from '_render' rather than written again: a table and a column of
-    labelled values look the same whichever answer they are showing.
+    Uses the table and label functions in '_render'.
 
-    Every renderer a command uses takes one argument, named 'answer',
-    for the same reason the ones next door do: '_commands' holds which
-    renderer belongs to which operation as data.
+    The functions for commands have an 'answer' argument, for use in
+    'COMMANDS'.
 """
 
 # Imports - Python Standard Library
@@ -43,92 +36,73 @@ from ._render import (
 )
 
 # Constants
-# What a sent shift's row shows, in order.
+# The columns for a sent shift.
 SENT_HEADERS = (
     'DATE',
-    'WHEN',
+    'TIME',
     'MINUTES',
-    'SLOTS',
+    'VOLUNTEER SLOTS',
     'SENT',
-    'BY'
+    'SENT BY'
 )
 
-# What a previewed opportunity's row shows, in order.  'SHIFTS' is
-# what would arrive and 'EXISTS' is what is already there, kept apart
-# because a reader adding them together would be counting a send twice.
+# The columns for an opportunity in a preview. 'SHIFTS' is the number
+# of new shifts, and 'IN AMPLIFY' is the number of shifts already in
+# Amplify.
 PREVIEW_HEADERS = (
-    'NEED',
+    'NEED ID',
     'TITLE',
     'SHIFTS',
-    'EXISTS',
-    'SLOTS',
-    'FIRST',
-    'LAST'
+    'IN AMPLIFY',
+    'VOLUNTEER SLOTS',
+    'FIRST DATE',
+    'LAST DATE'
 )
 
-# What a shift Amplify already has shows, in order.  Per shift rather
-# than as a count, so a reader checking whether the right rows are
-# being left out has the days and times to check.
+# The columns for a shift that is already in Amplify.
 SKIPPED_HEADERS = (
-    'NEED',
+    'NEED ID',
     'DATE',
     'START',
     'END'
 )
 
-# What a blocked event's row shows, in order.
+# The columns for an event that blocks a send.
 BLOCKER_HEADERS = (
     'EVENT',
     'REASON'
 )
 
-# Said once, above the rows, when anything is blocked.  A preview whose
-# totals a reader skims should not let them think the blocked events
-# below cost them only those shifts.
+# The message when an event blocks the send.
 NOTHING_SENDABLE = (
-    'The run cannot send shifts to Amplify while there are blocking '
-    'events.'
+    'You may not send this run while it has blocking events.'
 )
 
-# How each reason an event cannot be sent is put to a reader.  The
-# contract publishes the reasons as identifiers, which is right for
-# something a program branches on and wrong for something a person
-# reads, so they are worded here -- the module that decides how things
-# are shown.  A reason with no wording shows as itself, and a test
-# holds this to what the core publishes so that never happens quietly.
-# How each thing a job reports is put to a reader, by the name of the
-# reporting method that produced it.
+# The text for each kind of job event.
 EVENT_PHRASES = {
     'step_started': 'Started:',
     'step_finished': 'Done.',
     'step_failed': 'Failed.',
     'sending_started': 'Sending to Amplify.',
     'opportunity_sent': 'Sent to:',
-    'job_finished': 'The job is over:'
+    'job_finished': 'The job ended:'
 }
 
-# How each step the core reports is put to a reader.  The core
-# publishes the step as an identifier, which is right for something a
-# program branches on and wrong for something a person reads, so it is
-# worded here -- and here rather than in each of the two places that
-# show one, because the terminal reporter renders a local run's steps
-# and this renders the same steps read back off a job.  Two copies
-# would eventually call one step two things.  A test holds this to
-# what the core publishes.
+# The text for each step, for local runs and job events. A test checks
+# that every step has text.
 STEP_PHRASES = {
     STEP_READ_CALENDAR: 'Reading League Calendar events',
-    STEP_FILTER_EVENTS: 'Filtering event data',
-    STEP_MATCH_EVENTS: 'Matching events to opportunities',
-    STEP_READ_OPPORTUNITIES: 'Reading the Amplify opportunities',
-    STEP_STORE_EVENTS: 'Storing the collected events',
+    STEP_FILTER_EVENTS: 'Filtering events',
+    STEP_MATCH_EVENTS: 'Matching event titles to categories',
+    STEP_READ_OPPORTUNITIES: 'Reading Amplify opportunities',
+    STEP_STORE_EVENTS: 'Saving the collected events',
     STEP_READ_OPPORTUNITY: (
         'Reading existing shifts for opportunity {subject}'
     )
 }
 
-# Where the readable part of an event's payload is, in the order the
-# first one found is used.  An event carrying none of them says only
-# what it is, which is all several of them have to say.
+# The fields that can have an event's text. The first field in the
+# event is used.
 EVENT_DETAIL_FIELDS = (
     'title',
     'status',
@@ -137,26 +111,26 @@ EVENT_DETAIL_FIELDS = (
 )
 
 BLOCKER_PHRASES = {
-    BLOCKER_NO_OPPORTUNITY: 'No opportunity assigned.',
+    BLOCKER_NO_OPPORTUNITY: 'No opportunity.',
     BLOCKER_ENDS_BEFORE_START: (
-        'Shift end time is before the shift start time.'
+        'The shift ends before it starts.'
     ),
-    BLOCKER_NO_SLOTS: 'Volunteer count is 0.'
+    BLOCKER_NO_SLOTS: 'There are no volunteer slots.'
 }
 
 
 def preview_row(
         row: Dict[str, Any]
 ) -> List[str]:
-    """ Return what one opportunity would receive, as a row.
+    """ Return an opportunity in a preview as a row.
 
         Args:
             row (Dict[str, Any]):
-                A preview row from an answer.
+                A preview row from a response.
 
         Returns:
             row (List[str]):
-                One value per column in 'PREVIEW_HEADERS'.
+                A value for each column in 'PREVIEW_HEADERS'.
     """
 
     return [
@@ -173,15 +147,15 @@ def preview_row(
 def skipped_row(
         shift: Dict[str, Any]
 ) -> List[str]:
-    """ Return one shift Amplify already has, as a row.
+    """ Return a shift that is already in Amplify as a row.
 
         Args:
             shift (Dict[str, Any]):
-                A skipped shift from an answer.
+                A skipped shift from a response.
 
         Returns:
             row (List[str]):
-                One value per column in 'SKIPPED_HEADERS'.
+                A value for each column in 'SKIPPED_HEADERS'.
     """
 
     return [
@@ -195,19 +169,17 @@ def skipped_row(
 def blocker_row(
         blocker: Dict[str, Any]
 ) -> List[str]:
-    """ Return one reason an event cannot be sent, as a row.
+    """ Return a reason an event cannot be sent, as a row.
 
-        The reason is worded rather than shown as the identifier the
-        contract publishes, which is written for a program to branch
-        on.
+        Uses the text for the reason.
 
         Args:
             blocker (Dict[str, Any]):
-                A blocker from an answer.
+                A blocker from a response.
 
         Returns:
             row (List[str]):
-                One value per column in 'BLOCKER_HEADERS'.
+                A value for each column in 'BLOCKER_HEADERS'.
     """
 
     reason = blocker['reason']
@@ -221,7 +193,7 @@ def blocker_row(
 def preview_totals(
         totals: Dict[str, Any]
 ) -> str:
-    """ Return what a send would do, in numbers.
+    """ Return a preview's totals.
 
         Args:
             totals (Dict[str, Any]):
@@ -229,7 +201,7 @@ def preview_totals(
 
         Returns:
             text (str):
-                The totals, one to a line.
+                The totals, with one on each line.
     """
 
     return labelled(
@@ -245,17 +217,16 @@ def preview_totals(
 def preview_text(
         answer: Dict[str, Any]
 ) -> str:
-    """ Return what sending a run's current revision would create.
+    """ Return the text for a preview of a send.
 
         Args:
             answer (Dict[str, Any]):
-                The preview a client answered with.
+                The preview from a response.
 
         Returns:
             text (str):
-                The totals, what each opportunity would receive, the
-                shifts Amplify already has, and every reason an event
-                cannot be sent.
+                The totals, each opportunity's new shifts, the shifts
+                already in Amplify, and the events that block the send.
     """
 
     parts = [preview_totals(totals=answer['totals'])]
@@ -279,7 +250,7 @@ def preview_text(
                 skipped_row(shift=shift)
                 for shift in answer['skipped']
             ],
-            empty='Amplify has none of these shifts yet.'
+            empty='None of these shifts are in Amplify.'
         )
     )
     parts.append(
@@ -290,7 +261,7 @@ def preview_text(
                 blocker_row(blocker=blocker)
                 for blocker in answer['blockers']
             ],
-            empty='No blocking events.'
+            empty='There are no blocking events.'
         )
     )
 
@@ -300,15 +271,15 @@ def preview_text(
 def job_text(
         answer: Dict[str, Any]
 ) -> str:
-    """ Return where a job has got to.
+    """ Return a job's progress.
 
         Args:
             answer (Dict[str, Any]):
-                The job a client answered with.
+                The job from a response.
 
         Returns:
             text (str):
-                The job's values, one to a line.
+                The job's values, with one on each line.
     """
 
     return labelled(
@@ -329,26 +300,22 @@ def step_text(
         step: str,
         subject: str = ''
 ) -> str:
-    """ Return what to call one step, in the present participle.
+    """ Return the text for a step, such as 'Filtering events'.
 
-        Read by both things that show a step: the terminal reporter,
-        which watches a run in this process, and 'event_line', which
-        reads the same steps back off a job.  A step with no wording
-        shows as its identifier, which is what a step added to the
-        core and not to this map should do: name itself rather than
-        vanish.
+        Used for local runs and job events. A step with no text uses
+        its name.
 
         Args:
             step (str):
-                The identifier the core reported, from 'STEPS'.
+                The step's name, from 'STEPS'.
 
             subject (str, optional):
-                What the step is working on, where its wording asks
-                for one.  Defaults to an empty string.
+                The item for the step's message, if it needs one.
+                Defaults to an empty string.
 
         Returns:
             text (str):
-                What to call it.
+                The step's text.
     """
 
     return STEP_PHRASES.get(step, step).replace('{subject}', subject)
@@ -357,16 +324,15 @@ def step_text(
 def event_detail(
         payload: Dict[str, Any]
 ) -> str:
-    """ Return the readable part of one event's payload.
+    """ Return the text from an event's data.
 
         Args:
             payload (Dict[str, Any]):
-                What the event carried.
+                The event's data.
 
         Returns:
             detail (str):
-                What it was about, or an empty string when it carried
-                nothing a reader wants.
+                The event's text, or an empty string when it has none.
     """
 
     if 'step' in payload:
@@ -388,22 +354,17 @@ def event_detail(
 def event_line(
         answer: Any
 ) -> str:
-    """ Return one thing a job reported, as a line to read.
+    """ Return the text for a job event.
 
-        The kinds are named by the reporting methods that produced
-        them, which is right for something a program branches on and
-        wrong for something a person reads, so they are worded here --
-        the module that decides how things are shown.  A kind with no
-        wording shows as itself, which is what a kind added to the core
-        and not to this list should do: name itself rather than vanish.
+        An event with no text uses its kind.
 
         Args:
             answer (Any):
-                One 'StreamEvent' from a job's stream.
+                An event from a job's stream.
 
         Returns:
             line (str):
-                What happened, and what it was about.
+                The event's text and its details.
     """
 
     said = EVENT_PHRASES.get(answer.kind, answer.kind)
@@ -415,19 +376,17 @@ def send_restatement(
         run: Dict[str, Any],
         preview: Dict[str, Any]
 ) -> str:
-    """ Return what a send is about to do, for somebody to read.
+    """ Return the description of a send, for the user to confirm.
 
-        The three things a confirmation restates: how many shifts,
-        over which days, and to which opportunities.  Built from the
-        same row renderer 'runs preview' uses, so what somebody
-        confirms is what they were shown.
+        Includes the number of shifts, the dates, and the opportunities.
+        Uses the same rows as 'runs preview'.
 
         Args:
             run (Dict[str, Any]):
-                The run, which names the calendar and the window.
+                The run, which has the calendar and the date range.
 
             preview (Dict[str, Any]):
-                What sending it would create.
+                The preview of the send.
 
         Returns:
             text (str):
@@ -465,15 +424,15 @@ def send_restatement(
 def sent_row(
         shift: Dict[str, Any]
 ) -> List[str]:
-    """ Return one shift a run created in Amplify, as a row.
+    """ Return a sent shift as a row.
 
         Args:
             shift (Dict[str, Any]):
-                A sent shift from an answer.
+                A sent shift from a response.
 
         Returns:
             row (List[str]):
-                One value per column in 'SENT_HEADERS'.
+                A value for each column in 'SENT_HEADERS'.
     """
 
     return [
@@ -489,18 +448,18 @@ def sent_row(
 def sent_text(
         answer: Sequence[Dict[str, Any]]
 ) -> str:
-    """ Return what a run created in Amplify.
+    """ Return the shifts a run created in Amplify.
 
-        One table per opportunity, under its title and need ID.
+        Each opportunity has a table, below its title and need ID.
 
         Args:
             answer (Sequence[Dict[str, Any]]):
-                The groups a client answered with.
+                The groups from a response.
 
         Returns:
             text (str):
-                A headed table per opportunity, or a sentence when the
-                run has created nothing in Amplify.
+                A table for each opportunity, or a message when the run
+                has not created any shifts in Amplify.
     """
 
     if not answer:

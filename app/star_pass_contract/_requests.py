@@ -1,15 +1,10 @@
 #!/usr/bin/env python3
-""" The shapes a caller sends.
+""" The models for API requests.
 
-    Separate from the shapes the service answers with, which are in
-    '_schemas'.  The two are read at different moments and for
-    different reasons -- a request is checked on the way in and a view
-    is built on the way out -- and neither reads the other, so the one
-    module they shared was one that only ever grew.
+    The response models are in '_schemas'.
 
-    Every one of these inherits 'RequestModel' below, so a caller may
-    send either spelling of a field name and a field the service does
-    not know is refused rather than dropped.
+    Every request model inherits from 'RequestModel', which accepts
+    camel case or snake case field names and refuses unknown fields.
 """
 
 # Imports - Python Standard Library
@@ -23,25 +18,19 @@ from ._schemas import ApiModel
 
 
 class RequestModel(ApiModel):
-    """ The base every shape a caller sends is built on.
+    """ The base model for API requests.
 
-        Unknown fields are refused rather than dropped.  A misspelled
-        one is otherwise answered with a success and no sign that what
-        was asked for did not happen, and the vocabulary is camel-cased
-        on the way in, which is where a spelling is easiest to get
-        wrong.
+        Refuses unknown fields, so that a misspelled field returns an
+        error.
 
-        The views in '_schemas' deliberately do not do this.  Changes
-        within a version are additive, so a response may grow a field,
-        and a schema published as closed would be a promise this
-        service is not making.
+        Response models allow unknown fields, because an API version may
+        add fields to a response.
     """
 
     model_config = ConfigDict(extra='forbid')
 
 
-# What a request may carry.  Every bound is well above what the page
-# sends, and none of them is absent.
+# The maximum lengths and counts in a request.
 MAX_NAME_LENGTH = 64
 MAX_IDENTIFIER_LENGTH = 128
 MAX_TIME_LENGTH = 16
@@ -50,7 +39,7 @@ MAX_TITLE_LENGTH = 1024
 MAX_EVENT_IDS = 1000
 MAX_OPERATIONS = 100
 
-# An identifier, bounded wherever one appears in a list.
+# An ID in a list, with a maximum length.
 Identifier = Annotated[
     str,
     StringConstraints(max_length=MAX_IDENTIFIER_LENGTH)
@@ -58,24 +47,24 @@ Identifier = Annotated[
 
 
 class WindowRequest(RequestModel):
-    """ The days a collection covers. The service reads the dates in its
-        own time zone.
+    """ A date range to collect. The dates are in the service's time
+        zone.
     """
 
     start: str = Field(
         max_length=MAX_DATE_LENGTH,
         description=(
-            'First day to cover, as an ISO date. Read in the '
-            'server\'s time zone.'
+            'The first day of the date range, as an ISO date, in the '
+            "service's time zone."
         ),
         examples=['2026-09-01']
     )
     end: str = Field(
         max_length=MAX_DATE_LENGTH,
         description=(
-            'Day after the last day to cover, as an ISO date. A '
-            'one-day date range is two consecutive dates. The date '
-            'range has no length limit.'
+            'The day after the last day of the date range, as an ISO '
+            'date. A one-day date range is two consecutive dates. The '
+            'date range has no length limit.'
         ),
         examples=['2026-10-01']
     )
@@ -87,30 +76,31 @@ class CollectRequest(RequestModel):
     calendar: str = Field(
         max_length=MAX_NAME_LENGTH,
         description=(
-            'The configured calendar to read. `GET /v1/config` lists '
-            'the configured calendars. A calendar that is not '
-            'configured is refused, and the refusal lists the '
-            'configured calendars.'
+            'The configured calendar to read. `GET /v1/config` lists the '
+            'configured calendars. Other calendars are refused, and the '
+            'error lists the configured calendars.'
         ),
         examples=['events']
     )
     window: WindowRequest = Field(
-        description='The days to cover.'
+        description='The date range to collect.'
     )
 
 
 class RecollectRequest(RequestModel):
-    """ The number of changes collecting the run again discards. """
+    """ The number of changes in the current revision. """
 
     expected_change_count: int = Field(
         ge=0,
         description=(
-            'The number of changes collecting the run again discards, '
-            'as `GET /v1/runs/{run_id}/revisions` reports for the '
-            'current revision. Collecting a run again discards any '
-            'changes made to it since it was collected.\n\nIf the '
-            'number does not match, the run is not collected again. '
-            'Read the revisions again, then send the current number.'
+            'The number of changes `GET /v1/runs/{run_id}/revisions` '
+            'reports for the current revision. Collecting a run again '
+            'adds a new revision that does not include these changes. '
+            'Earlier revisions do not change, and you may revert to one.\n'
+            '\n'
+            'If the number does not match, the run is not collected '
+            'again. Read the revisions again, then send the current '
+            'number.'
         ),
         examples=[0]
     )
@@ -132,7 +122,7 @@ class UnmatchedTitleRequest(RequestModel):
     title: str = Field(
         min_length=1,
         max_length=MAX_TITLE_LENGTH,
-        description='The title, exactly as the calendar gave it.',
+        description='The title, exactly as it is in the League Calendar.',
         examples=['Jet City vs Cherry City']
     )
     run_id: Optional[str] = Field(
@@ -148,7 +138,7 @@ class UnmatchedTitleRequest(RequestModel):
 
 
 class SendRequest(RequestModel):
-    """ The number of shifts the preview reported a send would create. """
+    """ The number of shifts in the preview. """
 
     expected_shift_count: int = Field(
         ge=0,
@@ -163,39 +153,37 @@ class SendRequest(RequestModel):
     )
 
     def fingerprint(self) -> str:
-        """ Return what this request asks for, as a key remembers it.
+        """ Return a fingerprint of the request.
 
-            Compared when a request arrives on a key already in use.
-            Built here rather than by each half, so that one of them
-            cannot decide two requests are the same while the other
-            decides they differ.
+            Used to check whether a request that reuses an idempotency
+            key matches the first request.
 
             Args:
                 None.
 
             Returns:
                 fingerprint (str):
-                    What the request asked for.
+                    The fingerprint.
         """
 
         return f'expected_shift_count={self.expected_shift_count}'
 
 
 class EventOperationRequest(RequestModel):
-    """ One operation, applied to one or more events. """
+    """ An operation for one or more events. """
 
     op: str = Field(
         max_length=MAX_NAME_LENGTH,
         description=(
             'The operation. One of: `set_category`, `unassign`, '
-            '`set_start`, `set_end`, `set_slots`, `nudge`, '
-            '`reset_slots`, `remove`, `undo`.\n\n`set_start` and '
-            '`set_end` set the **shift** times sent to Amplify. `undo` '
-            'restores an event\'s collected opportunity, shift times, '
-            'and volunteer count.\n\n`unassign` removes an event\'s '
-            'opportunity, and is refused for an event whose '
-            '`mayUnassign` is false. To create no shift for a matched '
-            'event, use `remove`.'
+            '`set_start`, `set_end`, `set_slots`, `nudge`, `reset_slots`, '
+            '`remove`, `undo`.\n\n'
+            '`set_start` and `set_end` set the **shift** times sent to '
+            "Amplify. `undo` restores an event's collected opportunity, "
+            'shift times, and volunteer slots.\n\n'
+            "`unassign` removes an event's opportunity, and is refused "
+            'for an event whose `mayUnassign` is false. To create no '
+            'shift for a matched event, use `remove`.'
         ),
         examples=['nudge']
     )
@@ -211,15 +199,15 @@ class EventOperationRequest(RequestModel):
     category: Optional[str] = Field(
         default=None,
         max_length=MAX_NAME_LENGTH,
-        description='Category to set, for `set_category`.',
+        description='The category to set, for `set_category`.',
         examples=['adult_game']
     )
     time: Optional[str] = Field(
         default=None,
         max_length=MAX_TIME_LENGTH,
         description=(
-            'Time of day to set, for `set_start` and `set_end`, as '
-            '`HH:MM` in the league\'s own zone.'
+            'The time to set, for `set_start` and `set_end`, as `HH:MM` '
+            "in the league's time zone."
         ),
         examples=['18:15']
     )
@@ -227,55 +215,54 @@ class EventOperationRequest(RequestModel):
         default=None,
         max_length=MAX_IDENTIFIER_LENGTH,
         description=(
-            'The need ID of the role to set, for `set_slots`. Each '
-            'role of an event has its own volunteer count.'
+            'The need ID to set the volunteer slots for, for `set_slots`. '
+            'Each opportunity of an event has its own volunteer slots.'
         ),
         examples=['879609']
     )
     slots: Optional[int] = Field(
         default=None,
         ge=0,
-        description='Volunteers wanted, for `set_slots`.',
+        description='The number of volunteer slots, for `set_slots`.',
         examples=[4]
     )
     minutes: Optional[int] = Field(
         default=None,
         description=(
-            'How far to move both shift times, for `nudge`. Negative '
-            'moves the shift earlier.'
+            'The number of minutes to move both shift times, for `nudge`. '
+            'A negative number moves the shift earlier.'
         ),
         examples=[-15]
     )
 
 
 class EditRequest(RequestModel):
-    """ One user action, as a list of operations. """
+    """ A user action, as a list of operations. """
 
     operations: List[EventOperationRequest] = Field(
         min_length=1,
         max_length=MAX_OPERATIONS,
         description=(
-            'The operations, in order. Each sees the result of the '
-            'previous operation.\n\nThe service applies the entire '
-            'list or none of it. If an operation would leave an event '
-            'unable to become a correct shift, the service refuses the '
-            'request and writes no changes.'
+            'The operations, in order. Each operation uses the result of '
+            'the one before it.\n\n'
+            'The service applies all of the operations or none of them. '
+            'If an operation would leave an event unable to become a '
+            'correct shift, the service refuses the request and writes no '
+            'changes.'
         )
     )
 
     def fingerprint(self) -> str:
-        """ Return the operations this request asks for.
+        """ Return a fingerprint of the request's operations.
 
-            An edit is claimed on what it does, field by field, so a
-            retry carrying a different nudge is a different request
-            rather than a replay of the first one.
+            Includes every field of each operation.
 
             Args:
                 None.
 
             Returns:
                 fingerprint (str):
-                    Every operation, in order, as name and value pairs.
+                    Each operation, in order, with its names and values.
         """
 
         return '|'.join(
@@ -296,9 +283,8 @@ class AddEventRequest(RequestModel):
         min_length=1,
         max_length=MAX_IDENTIFIER_LENGTH,
         description=(
-            'Identifier of the event to add, from the run\'s '
-            'uncollected list. Only an event whose `addable` is true '
-            'may be added.'
+            "The ID of the event to add, from the run's uncollected list. "
+            'You may only add an event whose `addable` is true.'
         ),
         examples=['1a2b3c4d5e6f7g8h9i0j']
     )

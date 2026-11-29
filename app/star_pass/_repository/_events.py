@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-""" The events in one revision of a run, and their roles. """
+""" Store a revision's events and their roles. """
 
 # Imports - Python Standard Library
 import sqlite3
@@ -25,7 +25,7 @@ logger = get_logger(__name__)
 def _to_event_role(
         row: sqlite3.Row
 ) -> EventRole:
-    """ Build an event role record from a row.
+    """ Create an event role from a row.
 
         Args:
             row (sqlite3.Row):
@@ -33,7 +33,7 @@ def _to_event_role(
 
         Returns:
             role (EventRole):
-                The role the row describes.
+                The event role.
     """
 
     return EventRole(
@@ -51,19 +51,19 @@ def _to_event(
         row: sqlite3.Row,
         roles: Tuple[EventRole, ...]
 ) -> Event:
-    """ Build an event record from a row and the roles read with it.
+    """ Create an event from its row and roles.
 
         Args:
             row (sqlite3.Row):
                 A row from the events table.
 
             roles (Tuple[EventRole, ...]):
-                The event's roles, read separately so that a revision
-                costs two queries rather than one per event.
+                The event's roles, from a separate query for the
+                revision.
 
         Returns:
             event (Event):
-                The event the row describes.
+                The row's event.
     """
 
     match = None
@@ -96,21 +96,21 @@ def _event_values(
         revision: int,
         event: Event
 ) -> Tuple:
-    """ Return an event's column values in 'EVENT_COLUMNS' order.
+    """ Return an event's values, in the order of 'EVENT_COLUMNS'.
 
         Args:
             run_id (str):
-                Run the event belongs to.
+                The run's ID.
 
             revision (int):
-                Revision the event belongs to.
+                The revision's number.
 
             event (Event):
                 The event to write.
 
         Returns:
             values (Tuple):
-                One value per column, ready to bind.
+                A value for each column.
     """
 
     match = event.match
@@ -140,21 +140,22 @@ def _role_values(
         revision: int,
         events: Iterable[Event]
 ) -> List[Tuple]:
-    """ Return every role's column values for a group of events.
+    """ Return the values for the roles of a group of events.
 
         Args:
             run_id (str):
-                Run the events belong to.
+                The run's ID.
 
             revision (int):
-                Revision the events belong to.
+                The revision's number.
 
             events (Iterable[Event]):
-                The events whose roles are being written.
+                The events to write the roles of.
 
         Returns:
             values (List[Tuple]):
-                One tuple per role, in 'EVENT_ROLE_COLUMNS' order.
+                A tuple for each role, in the order of
+                'EVENT_ROLE_COLUMNS'.
     """
 
     return [
@@ -176,11 +177,9 @@ def _role_values(
 
 
 class EventRepository(Repository):
-    """ The events in one revision of a run.
+    """ Stores the events in a revision.
 
-        An event is read and written with its roles, because an event
-        without them creates no shift and a role without its event
-        belongs to nothing.
+        Always read and write an event with its roles.
     """
 
     def add_all(
@@ -193,18 +192,18 @@ class EventRepository(Repository):
 
             Args:
                 run_id (str):
-                    Run the revision belongs to.
+                    The run's ID.
 
                 revision (int):
-                    Revision to add the events to.
+                    The revision to add the events to.
 
                 events (Sequence[Event]):
                     The events to add.
 
             Raises:
                 ValidationError:
-                    If the revision does not exist, or an event ID is
-                    already used in it.
+                    If there is no such revision, or it already has an
+                    event with one of the IDs.
 
                 UpstreamError:
                     If the events cannot be written.
@@ -250,22 +249,22 @@ class EventRepository(Repository):
             revision: int,
             event: Event
     ) -> None:
-        """ Add one event and its roles to a revision.
+        """ Add an event and its roles to a revision.
 
             Args:
                 run_id (str):
-                    Run the revision belongs to.
+                    The run's ID.
 
                 revision (int):
-                    Revision to add the event to.
+                    The revision to add the event to.
 
                 event (Event):
                     The event to add.
 
             Raises:
                 ValidationError:
-                    If the revision does not exist, or the event ID is
-                    already used in it.
+                    If there is no such revision, or it already has an
+                    event with that ID.
 
                 UpstreamError:
                     If the event cannot be written.
@@ -286,26 +285,23 @@ class EventRepository(Repository):
             revision: int,
             event: Event
     ) -> None:
-        """ Replace an event, and its roles, with an edited version.
+        """ Replace an event and its roles.
 
-            Written whole rather than column by column: an edit can
-            change the times, the category and the roles together, and
-            applying those separately would leave a moment where the
-            stored event is a mixture of the two.
+            Replaces the event and its roles together.
 
             Args:
                 run_id (str):
-                    Run the revision belongs to.
+                    The run's ID.
 
                 revision (int):
-                    Revision holding the event.
+                    The event's revision.
 
                 event (Event):
-                    The event as it should now be, under the same ID.
+                    The new version of the event, with the same ID.
 
             Raises:
                 ValidationError:
-                    If the revision holds no event with that ID.
+                    If the revision has no event with that ID.
 
                 UpstreamError:
                     If the event cannot be written.
@@ -334,21 +330,21 @@ class EventRepository(Repository):
             revision: int,
             event_id: str
     ) -> None:
-        """ Remove an event, and its roles, from a revision.
+        """ Remove an event and its roles from a revision.
 
             Args:
                 run_id (str):
-                    Run the revision belongs to.
+                    The run's ID.
 
                 revision (int):
-                    Revision holding the event.
+                    The event's revision.
 
                 event_id (str):
-                    Identifier of the event to remove.
+                    The event's ID.
 
             Raises:
                 ValidationError:
-                    If the revision holds no event with that ID.
+                    If the revision has no event with that ID.
 
                 UpstreamError:
                     If the event cannot be removed.
@@ -369,7 +365,7 @@ class EventRepository(Repository):
         require_row(
             cursor=cursor,
             message=(
-                f'Revision {revision} of run "{run_id}" has no event '
+                f'Revision {revision} of run ID {run_id} has no event '
                 f'"{event_id}".'
             )
         )
@@ -382,17 +378,17 @@ class EventRepository(Repository):
             revision: int,
             event_id: str
     ) -> Optional[Event]:
-        """ Return one event, with its roles.
+        """ Return an event and its roles.
 
             Args:
                 run_id (str):
-                    Run the revision belongs to.
+                    The run's ID.
 
                 revision (int):
-                    Revision holding the event.
+                    The event's revision.
 
                 event_id (str):
-                    Identifier of the event to read.
+                    The event's ID.
 
             Raises:
                 UpstreamError:
@@ -400,7 +396,7 @@ class EventRepository(Repository):
 
             Returns:
                 event (Event | None):
-                    The event, or None when there is no such one.
+                    The event, or None when there is no such event.
         """
 
         row = query_one(
@@ -429,18 +425,16 @@ class EventRepository(Repository):
             run_id: str,
             revision: int
     ) -> List[Event]:
-        """ Return a revision's events, in the order they happen.
+        """ Return a revision's events, earliest first.
 
-            The roles are read in one further query and matched up
-            here, so that a revision costs two queries however many
-            events it holds.
+            Uses two queries, for any number of events.
 
             Args:
                 run_id (str):
-                    Run the revision belongs to.
+                    The run's ID.
 
                 revision (int):
-                    Revision to read.
+                    The revision's number.
 
             Raises:
                 UpstreamError:
@@ -448,7 +442,7 @@ class EventRepository(Repository):
 
             Returns:
                 events (List[Event]):
-                    Every event in the revision, by date and start
+                    The revision's events, ordered by date and start
                     time.
         """
 
@@ -479,18 +473,18 @@ class EventRepository(Repository):
             revision: int,
             event_id: Optional[str] = None
     ) -> Dict[str, Tuple[EventRole, ...]]:
-        """ Return a revision's roles, keyed on the event they belong to.
+        """ Return a revision's roles, grouped by event ID.
 
             Args:
                 run_id (str):
-                    Run the revision belongs to.
+                    The run's ID.
 
                 revision (int):
-                    Revision to read.
+                    The revision's number.
 
                 event_id (str, optional):
-                    Read only this event's roles.  Defaults to None,
-                    which reads every event's.
+                    The event whose roles to read. Defaults to None,
+                    which reads the roles of every event.
 
             Raises:
                 UpstreamError:
@@ -498,7 +492,7 @@ class EventRepository(Repository):
 
             Returns:
                 roles (Dict[str, Tuple[EventRole, ...]]):
-                    Event ID mapped to that event's roles, by need ID.
+                    Each event ID and its roles, in order of need ID.
         """
 
         statement = (

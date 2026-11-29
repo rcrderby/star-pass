@@ -1,12 +1,8 @@
 #!/usr/bin/env python3
-""" Asking the service to edit a run's current revision.
+""" Tests for editing a run with the API.
 
-    What an edit does is pinned in 'test_editing.py'.  These tests ask
-    a narrower question: that the endpoint claims the idempotency key
-    before it writes, answers a request arriving on a used key from
-    what the first one recorded, refuses one carrying different
-    operations, and turns an operation the core will not apply into a
-    refusal rather than a traceback.
+    'test_editing.py' tests the edits. These tests check the
+    idempotency keys and the refusals.
 """
 
 # pylint: disable=missing-function-docstring,missing-class-docstring
@@ -30,19 +26,18 @@ from star_pass_contract import IDEMPOTENCY_KEY_HEADER
 RUNS_PATH = f'{_defaults.API_VERSION_PREFIX}/runs'
 PROBLEM_MEDIA_TYPE = 'application/problem+json'
 
-# What one action is claimed under.  Named rather than called a key: a
-# constant whose name reads as a credential is one gitleaks stops on.
+# Idempotency keys. Gitleaks flags names that look like credentials.
 EDIT_ATTEMPT = 'edit-attempt-one'
 SECOND_ATTEMPT = 'edit-attempt-two'
 
 
 def events_path(run_id: str) -> str:
-    """ Return the address a run's events are edited at. """
+    """ Return the URL for editing a run's events. """
     return f'{RUNS_PATH}/{run_id}/events'
 
 
 def a_nudge(minutes: int = -15) -> Dict[str, Any]:
-    """ Return one operation moving the fixture's event. """
+    """ Return an operation that moves the test event. """
     return {
         'op': 'nudge',
         'eventIds': ['event-1'],
@@ -51,14 +46,14 @@ def a_nudge(minutes: int = -15) -> Dict[str, Any]:
 
 
 def an_unassign(event_id: str = 'event-2') -> Dict[str, Any]:
-    """ Return one operation putting a row back to unassigned. """
+    """ Return an operation that removes an event's opportunity. """
     return {'op': 'unassign', 'eventIds': [event_id]}
 
 
 def a_category_change(
     category: str = 'junior_scrimmage'
 ) -> Dict[str, Any]:
-    """ Return one operation putting the fixture's event elsewhere. """
+    """ Return an operation that changes the test event's category. """
     return {
         'op': 'set_category',
         'eventIds': ['event-1'],
@@ -68,12 +63,7 @@ def a_category_change(
 
 @pytest.fixture(name='two_categories')
 def fixture_two_categories(shift_model: Callable[..., None]) -> None:
-    """ Install a model holding the collected category and another.
-
-        A category change needs somewhere to change to, and the model
-        the other tests arrange defines only the one the fixture event
-        was collected under.
-    """
+    """ Set a data model with two categories. """
     shift_model(
         categories={
             'scrimmage': a_category(
@@ -102,7 +92,7 @@ def fixture_edit(
     authenticated_client: TestClient,
     service_database: Path
 ) -> Callable[..., Any]:
-    """ Return a way to send one edit. """
+    """ Return a function that sends an edit. """
     del service_database
 
     def send(
@@ -127,8 +117,6 @@ class TestWhatAnEditAnswers:
         assert answer.json()['events'][0]['shiftStart'] == '19:00'
 
     def test_the_entry_records_who_made_the_edit(self, edit, collected):
-        # Every write records the principal, even while there is one
-        # of them and it is a static token.
         answer = edit(run_id=collected, operations=[a_nudge()])
 
         assert answer.json()['log'][0]['principalId'] == (
@@ -138,8 +126,6 @@ class TestWhatAnEditAnswers:
     def test_every_event_comes_back_not_only_the_changed_ones(
         self, edit, collected, events, make_event
     ):
-        # A reviewer's screen is redrawn from this, and the figures
-        # beside a row are answers about the revision as a whole.
         events.add(
             run_id=collected,
             revision=1,
@@ -153,9 +139,6 @@ class TestWhatAnEditAnswers:
     def test_a_moved_event_comes_back_edited(
         self, edit, collected, matching_model
     ):
-        # The screen is redrawn from this answer, so the undo it
-        # offers on a row follows from what the edit produced rather
-        # than from a reading of the run afterwards.
         del matching_model
 
         answer = edit(run_id=collected, operations=[a_nudge()])
@@ -179,9 +162,6 @@ class TestWhatAnEditAnswers:
     def test_a_changed_category_comes_back_edited(
         self, edit, collected, two_categories
     ):
-        # The most common edit on the review screen, and the one the
-        # screen could not offer an undo on while an event held only
-        # the category it is under now.
         del two_categories
 
         answer = edit(
@@ -210,8 +190,7 @@ class TestWhatAnEditAnswers:
     def test_a_matched_row_is_published_as_not_unassignable(
         self, edit, collected, matching_model
     ):
-        # It has an opportunity to go back to, so the chooser draws it
-        # no way to have none.
+        # This event matched a category, so it cannot be unassigned.
         del matching_model
 
         answer = edit(run_id=collected, operations=[a_nudge()])
@@ -246,9 +225,6 @@ class TestWhatAnEditAnswers:
     def test_unassigning_a_matched_row_is_a_conflict(
         self, edit, collected, matching_model
     ):
-        # The rule the chooser draws by, refused by the service as
-        # well: a client the screen is not cannot do what the screen
-        # forbids.
         del matching_model
 
         answer = edit(
@@ -289,8 +265,6 @@ class TestWhatAnEditAnswers:
     def test_the_principal_is_recorded(
         self, edit, collected, connection
     ):
-        # Every write records who asked, while there is still only one
-        # principal, so the column is populated before it matters.
         edit(run_id=collected, operations=[a_nudge()])
 
         stored = ChangeLogRepository(connection=connection).list_all(
@@ -313,8 +287,7 @@ class TestTheIdempotencyKey:
     def test_a_replay_does_not_move_the_shift_again(
         self, edit, collected
     ):
-        # The point of the key: a nudge applied twice moves a shift
-        # twice, so a retry after a lost answer must not be carried out.
+        # A repeated nudge must not move the shift twice.
         edit(run_id=collected, operations=[a_nudge()])
         edit(run_id=collected, operations=[a_nudge()])
 
@@ -352,8 +325,7 @@ class TestTheIdempotencyKey:
     def test_the_key_is_recorded_against_the_edit_operation(
         self, edit, collected, connection
     ):
-        # Not against a job kind: an edit starts no job, which is why
-        # the vocabulary a key is checked against is wider than
+        # An edit does not have a job, so its operation is not in
         # 'JOB_KINDS'.
         edit(run_id=collected, operations=[a_nudge()])
 

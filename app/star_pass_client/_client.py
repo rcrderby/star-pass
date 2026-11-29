@@ -1,16 +1,8 @@
 #!/usr/bin/env python3
-""" How the generated client reaches the service.
+""" The client that uses the API service.
 
-    Everything here is written by hand.  The operations -- one method
-    per endpoint -- are generated from the committed specification
-    into '_operations.py', so the surface cannot drift from the
-    contract, while the parts worth reading and testing stay ordinary
-    code.
-
-    The split is what makes generation cheap.  A generator that also
-    emitted the session handling, the credential and the failure
-    mapping would have to be reviewed every time it changed; this way
-    the generated file holds nothing but the shape of the API.
+    The operations in '_operations.py' are generated from the API
+    specification. Do not edit that file.
 """
 
 # Imports - Python Standard Library
@@ -26,55 +18,43 @@ from ._operations import Operations
 from ._stream import events, StreamEvent
 
 # Constants
-# What the service returns when something went wrong (RFC 9457).
+# The content type of an error (RFC 9457).
 PROBLEM_MEDIA_TYPE = 'application/problem+json'
 
-# The answer with no body.  Named rather than written as a number at
-# the one place it is read, because what it means there is "there is
-# nothing to decode" and not "the status was 204".
+# The status code for a response with no body.
 NO_CONTENT = 204
 
-# How long to wait for a response.  Set rather than left unbounded: a
-# client that waits for ever on a service that has stopped answering
-# looks identical to one doing careful work.  The stream reads use
-# their own, because a job can be quiet for minutes and a heartbeat is
-# the only traffic between reports.
+# The timeout for a response. Streams have a separate timeout, because
+# a job can be idle for several minutes.
 REQUEST_TIMEOUT_SECONDS = 30
 STREAM_TIMEOUT_SECONDS = 300
 
-# What a stream is decoded as.  Server-sent events are UTF-8 by
-# specification, so it is fixed here rather than taken from the
-# response: a stream arriving without a charset would otherwise be
-# handed back as bytes by a method that says it returns text, and the
-# service declaring one today is not a reason for the client to need
-# it to.
+# The encoding for event streams, which are always UTF-8.
 STREAM_ENCODING = 'utf-8'
 
 
 class ApiProblem(Exception):
-    """ A failure the service described.
+    """ An error that the service returned.
 
-        Carries the problem document rather than only its text,
-        because the reference is what correlates with the service log
-        and is the one part of a 5xx that a person can act on: the
-        reason is deliberately not in the response.
+        Includes the problem document, because its reference identifies
+        the error in the service's log.
 
         Attributes:
             status (int):
-                The response status.
+                The response's status code.
 
             title (str):
-                What went wrong, in a few words.
+                The error's title.
 
             detail (str, optional):
-                Why, when the service says.  A response of 500 or
-                above never carries one.
+                The reason, if the response has one. A server error
+                does not include its reason.
 
             reference (str, optional):
-                The identifier the same failure is logged against.
+                The error's reference ID, which is also in the log.
 
             document (Dict[str, Any]):
-                The problem document as it arrived.
+                The problem document.
     """
 
     def __init__(
@@ -82,14 +62,15 @@ class ApiProblem(Exception):
             status: int,
             document: Dict[str, Any]
     ) -> None:
-        """ Build the failure from the document the service returned.
+        """ Create the error from a problem document.
 
             Args:
                 status (int):
-                    The response status.
+                    The response's status code.
 
                 document (Dict[str, Any]):
-                    The problem document, or what could be read of it.
+                    The problem document, or the parts that could be
+                    read.
 
             Returns:
                 None.
@@ -111,9 +92,7 @@ class ApiProblem(Exception):
 class Client(OperationCaller, Operations):
     """ A client for the star-pass API.
 
-        The operations are inherited from the generated half, so this
-        class holds only what they call: where the service is, what
-        credential to present, and what to do with a response.
+        Sends requests for the generated operations.
     """
 
     def __init__(
@@ -122,20 +101,20 @@ class Client(OperationCaller, Operations):
             token: str,
             session: Optional[Session] = None
     ) -> None:
-        """ Point the client at a service and give it a credential.
+        """ Set the API address and token.
 
             Args:
                 base_url (str):
-                    Where the service is, without a trailing path.
+                    The API address, without a path.
 
                 token (str):
-                    The bearer token to present.  Sent in the
-                    Authorization header and never in a query string,
-                    which lands in access logs.
+                    The bearer token. Send it only in the Authorization
+                    header, because access logs can include query
+                    strings.
 
                 session (Session, optional):
-                    A session to send through.  Defaults to None,
-                    which builds one.
+                    The HTTP session. Defaults to None, which creates
+                    one.
 
             Returns:
                 None.
@@ -150,23 +129,22 @@ class Client(OperationCaller, Operations):
             path: str,
             **parameters: Any
     ) -> str:
-        """ Return the address of one operation.
+        """ Return an operation's URL.
 
-            Path values are escaped rather than interpolated as they
-            arrive: an identifier is a value, and a value that could
-            introduce a path segment would let a caller address
-            something they did not ask for.
+            Escapes the path values, so that they cannot change the
+            request's path.
 
             Args:
                 path (str):
-                    The templated path from the specification.
+                    The path from the specification, with its
+                    placeholders.
 
                 **parameters (Any):
-                    Values for the template's placeholders.
+                    The values for the placeholders.
 
             Returns:
                 url (str):
-                    The full address.
+                    The full URL.
         """
 
         filled = path.format(
@@ -182,7 +160,7 @@ class Client(OperationCaller, Operations):
             self,
             response: Response
     ) -> None:
-        """ Turn a failed response into a failure a caller can catch.
+        """ Raise an error for a response that was not successful.
 
             Args:
                 response (Response):
@@ -203,8 +181,8 @@ class Client(OperationCaller, Operations):
             document = response.json()
 
         except ValueError:
-            # A failure from something in front of the service, which
-            # does not answer in problem documents.
+            # The response is not a problem document, so it may be from
+            # a proxy.
             document = {}
 
         raise ApiProblem(
@@ -216,14 +194,14 @@ class Client(OperationCaller, Operations):
             self,
             operation: Operation
     ) -> Any:
-        """ Send one request and return what the service answered.
+        """ Send a request, and return the response.
 
-            The headers are sent with this request and no other, so a
-            key never outlives the request that carried it.
+            Sends the headers only with this request, so that a later
+            request does not reuse an idempotency key.
 
             Args:
                 operation (Operation):
-                    The call a generated method made.
+                    The operation's request.
 
             Raises:
                 ApiProblem:
@@ -231,8 +209,8 @@ class Client(OperationCaller, Operations):
 
             Returns:
                 answer (Any):
-                    The decoded response body, or None where there is
-                    no body to decode.
+                    The decoded response, or None for a response with no
+                    body.
         """
 
         response = self._session.request(
@@ -248,10 +226,7 @@ class Client(OperationCaller, Operations):
 
         self._raise_for_problem(response=response)
 
-        # A no-content answer has no body to decode, and asking for one
-        # raises rather than returning nothing.  The operation that
-        # gives one is the deletion, which has nothing to say beyond
-        # having happened.
+        # A response with no body cannot be decoded.
         if response.status_code == NO_CONTENT:
             return None
 
@@ -263,34 +238,31 @@ class Client(OperationCaller, Operations):
             path: str,
             **parameters: Any
     ) -> Iterator[StreamEvent]:
-        """ Hold a request open and yield what arrives on it.
+        """ Open a stream, and yield its events.
 
-            The lines are parsed here rather than handed on, because
-            the other half of this client answers the same operation
-            from the database and has no wire syntax to hand on.
-            Parsing on the side that receives it is what lets a caller
-            work with one record either way.
+            Returns parsed events, to match the local client.
 
             Args:
                 method (str):
                     The HTTP method.
 
                 path (str):
-                    The templated path from the specification.
+                    The path from the specification, with its
+                    placeholders.
 
                 **parameters (Any):
-                    Values for the template's placeholders.
+                    The values for the placeholders.
 
             Raises:
                 ApiProblem:
                     If the service reported a failure.
 
                 StreamProtocolError:
-                    If a frame is not what the contract says it is.
+                    If an event's format is invalid.
 
             Yields:
                 event (StreamEvent):
-                    One event, in the order they arrive.
+                    The events, in order.
         """
 
         with self._session.request(

@@ -1,20 +1,13 @@
 #!/usr/bin/env python3
-""" Running an interrupted job again.
+""" Resume an interrupted job.
 
-    A job left queued or running when a process stopped is marked
-    interrupted and never resumed on its own: a send that resumed
-    itself would write to a live volunteer system from state rebuilt
-    after a crash.  Somebody asks, and this is what their asking runs.
+    Never resume a job automatically. A resumed send writes to Amplify,
+    so a user must request it.
 
-    A resume is the ordinary work pointed at a job that already
-    exists.  A resumed collection collects the run's window again, and
-    a resumed send sends what is still missing, so nothing has to
-    record how far the interrupted attempt got: every opportunity is
-    read immediately before it is written to, and Amplify answers what
-    is missing.
+    A resumed collection reads the date range again. A resumed send
+    reads each opportunity and creates only its missing shifts.
 
-    Which work a job runs is decided here, below the service and the
-    command line, so both resume the same way.
+    The API and the command line resume jobs in the same way.
 """
 
 # Imports - Python Standard Library
@@ -28,9 +21,8 @@ from ._records import Job, JOB_KIND_SEND
 from ._reporting import Reporter
 from ._send import send
 
-# What the rows a resumed send creates are labelled with.  The key is
-# built from the job rather than a fresh value, so the record of what
-# was sent says which resume put it there.
+# The start of a resumed send's idempotency key. The rest is from the
+# job, so sent shifts show which job was resumed.
 RESUME_KEY_PREFIX = 'resume'
 
 # Module logger
@@ -40,15 +32,15 @@ logger = get_logger(__name__)
 def resume_key(
         job: Job
 ) -> str:
-    """ Return what a resumed send records its rows under.
+    """ Return the idempotency key for a resumed send.
 
         Args:
             job (Job):
-                The job being resumed.
+                The job to resume.
 
         Returns:
             key (str):
-                The idempotency key the rows carry.
+                The idempotency key for the sent shifts.
     """
 
     return f'{RESUME_KEY_PREFIX}-{job.id}'
@@ -58,25 +50,21 @@ def work_for(
         job: Job,
         principal_id: str
 ) -> Callable[[sqlite3.Connection, Reporter], None]:
-    """ Return what resuming one job runs.
+    """ Return the function that runs a resumed job.
 
         Args:
             job (Job):
-                The job being resumed, which names the run and what was
-                being done to it.
+                The job to resume, which has its run and kind.
 
             principal_id (str):
-                Who asked for the resume.  Recorded against what
-                the resumed work writes, because they are the person
-                who caused it, not whoever asked for the attempt that
-                was interrupted.
+                Who requested the resume, to record with its changes.
 
         Returns:
             work (Callable[[sqlite3.Connection, Reporter], None]):
-                What to run, on a connection of its own.
+                The function to run, which uses its own connection.
     """
 
-    message = f'Resuming the {job.kind} of run {job.run_id}'
+    message = f'Resuming the {job.kind} job for run ID {job.run_id}'
     logger.info(message)
 
     if job.kind == JOB_KIND_SEND:
@@ -86,7 +74,9 @@ def work_for(
                 connection: sqlite3.Connection,
                 reporter: Reporter
         ) -> None:
-            """ Send what the interrupted attempt did not. """
+            """ Send the shifts that the interrupted send did not
+                create.
+            """
             send(
                 connection=connection,
                 run_id=job.run_id,
@@ -101,7 +91,7 @@ def work_for(
             connection: sqlite3.Connection,
             reporter: Reporter
     ) -> None:
-        """ Collect the run's window again. """
+        """ Collect the run's date range again. """
         collect(
             connection=connection,
             run_id=job.run_id,

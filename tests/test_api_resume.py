@@ -1,12 +1,9 @@
 #!/usr/bin/env python3
-""" Asking the service to run an interrupted job again.
+""" Tests for resuming a job with the API.
 
-    What resuming runs is pinned in 'test_job_repository.py' and in the
-    tests of the work itself, and it is replaced here.  These tests ask
-    a narrower question: that only an interrupted job is resumed, that a
-    second ask does not start a second worker, and that the job keeps
-    its identifier and loses what the interrupted attempt said about
-    itself.
+    The job's work is replaced, because other tests cover it. These
+    tests check that only an interrupted job can be resumed, that it
+    runs once, and that it keeps its ID and clears its previous result.
 """
 
 # pylint: disable=missing-function-docstring,missing-class-docstring
@@ -33,7 +30,7 @@ PROBLEM_MEDIA_TYPE = 'application/problem+json'
 
 
 def resume_path(job_id: str) -> str:
-    """ Return the address a job is resumed from. """
+    """ Return the URL for resuming a job. """
     return f'{_defaults.API_VERSION_PREFIX}/jobs/{job_id}/resume'
 
 
@@ -42,7 +39,7 @@ def fixture_interrupted(
     jobs: JobRepository,
     collected: str
 ) -> str:
-    """ Return a job left interrupted by a process that stopped. """
+    """ Return a job that was interrupted when its process stopped. """
     job = jobs.create(
         run_id=collected,
         kind=JOB_KIND_COLLECT,
@@ -60,16 +57,14 @@ def fixture_resuming(
     finish_jobs: Callable[[], None],
     monkeypatch: pytest.MonkeyPatch
 ) -> Callable[..., Any]:
-    """ Return a way to ask for a resume and wait for it.
+    """ Return a function that resumes a job, and waits for it.
 
-        The work itself is replaced.  What it does is pinned where that
-        work is tested; this asks whether the endpoint queues the job
-        again and hands it over.
+        Replaces the job's work.
     """
     ran: List[Any] = []
 
     def chosen(job: Any, principal_id: str) -> Callable[..., None]:
-        """ Stand in for the work, recording what was resumed. """
+        """ Replace the job's function, and record the resumed job. """
         ran.append((job.id, job.kind, principal_id))
 
         return lambda _connection, _reporter: None
@@ -77,7 +72,7 @@ def fixture_resuming(
     monkeypatch.setattr('star_pass_api._jobs.work_for', chosen)
 
     def ask(job_id: str) -> Any:
-        """ Ask for a resume, and wait for the job it started. """
+        """ Resume a job, and wait for it. """
         response = started_client.post(resume_path(job_id=job_id))
         finish_jobs()
 
@@ -102,8 +97,6 @@ class TestResumingAJob:
         resuming: Callable[..., Any],
         interrupted: str
     ) -> None:
-        # A resumed collection collects and a resumed send sends; the
-        # job is what says which.
         _response, ran = resuming(interrupted)
 
         assert [(job_id, kind) for job_id, kind, _who in ran] == [
@@ -116,8 +109,7 @@ class TestResumingAJob:
         job_principal: str,
         interrupted: str
     ) -> None:
-        # They caused this work, not whoever asked for the attempt that
-        # was interrupted.
+        # Record the user who resumed the job.
         _response, ran = resuming(interrupted)
 
         assert ran[0][2] == job_principal
@@ -158,8 +150,6 @@ class TestWhatIsRefused:
         resuming: Callable[..., Any],
         interrupted: str
     ) -> None:
-        # The job is no longer interrupted after the first ask, which
-        # is what makes a second click harmless.
         resuming(interrupted)
 
         response, ran = resuming(interrupted)
@@ -174,8 +164,6 @@ class TestWhatIsRefused:
         collected: str,
         interrupted: str
     ) -> None:
-        # Two workers would write the same revisions, or two sends
-        # would write into Amplify at once.
         working = working_on(collected)
 
         response, ran = resuming(interrupted)

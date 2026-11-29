@@ -20,7 +20,7 @@ command generates.
 ![Browser to Caddy to frontend to API, on two networks, with the database and the Amplify token on the API only](architecture/topology.svg)
 
 - **Caddy is the only service that publishes a port.** The frontend and
-  the API are not reachable from the host. You may not open the API
+  the API are not reachable from the host. You cannot open the API
   documentation at `/docs` and `/redoc` from outside a deployment.
 - **There are two networks, and Caddy is not on the second.** The
   frontend is the only service on both networks. Every request to the
@@ -44,7 +44,7 @@ A run's four steps happen in order. Each step is a request the web UI
 makes through Caddy and the frontend.
 
 - **Collecting** reads the events in a date range from the League
-  Calendar, reads the Amplify opportunities their categories name, and
+  Calendar, reads the Amplify opportunities for their categories, and
   writes a revision.
 - **Reviewing** only reads and writes the database. Every edit adds an
   entry to `change_log`.

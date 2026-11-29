@@ -1,10 +1,6 @@
-/* The controls the screens are assembled from.
+/* The controls that the screens use.
  *
- * Nocturne's components at the handoff's interface density.  They live
- * here rather than beside the screen that first needed one, because
- * the second screen to want a button should not be the moment a second
- * button appears -- that is how two things that must look identical
- * start to differ.
+ * Shared components. Use these on every screen.
  */
 
 .btn {
@@ -13,9 +9,8 @@
   align-items: center;
   justify-content: center;
 
-  /* A label of two words breaks across two lines the moment the row
-   * it sits in runs short of width, which makes the control twice as
-   * tall as the ones beside it. The row wraps instead. */
+  /* Keep the label on one line. The buttons move to another line if
+   * there is not enough space. */
   white-space: nowrap;
   padding: var(--space-2) calc(var(--space-3) * 1.2);
   border: 1px solid transparent;
@@ -48,10 +43,7 @@
   background: color-mix(in srgb, var(--color-accent) 22%, transparent);
 }
 
-/* The one button that destroys something. Its own colour, because
- * the two things it is used for -- a deletion here, nothing else yet
- * -- are the ones where reading the label matters more than reaching
- * the button quickly. */
+/* For buttons that delete or remove something. */
 .btn-danger {
   border-color: var(--color-alert);
   color: var(--color-alert);
@@ -125,9 +117,7 @@
   color: color-mix(in srgb, var(--color-text) 45%, transparent);
 }
 
-/* After the two above, because it is the more specific of the three
- * and a rule that outranks one it precedes is a rule whose order
- * nobody can reason about. */
+/* Keep this after the previous two rules, because it is more specific. */
 .input:hover:not(:disabled, [readonly]) {
   border-color: color-mix(in srgb, var(--color-text) 45%, transparent);
 }
@@ -137,11 +127,8 @@ select.input {
   appearance: none;
 }
 
-/* 'appearance: none' above drops the native arrow, and the padding
- * beside it is the room that arrow stood in. 'chooser' puts one back
- * from the sprite; without it every select on these screens is a
- * bordered box with 26 pixels of nothing on its right, reading as a
- * text field that refuses to be typed in. */
+/* 'appearance: none' removes the browser's arrow. 'chooser' adds an
+ * arrow icon in its space. */
 .chooser {
   position: relative;
   display: flex;
@@ -194,9 +181,8 @@ select.input {
   cursor: not-allowed;
 }
 
-/* After the rule above, for the reason `.input:hover` states: it is the
- * more specific of the two, and the guard is what keeps a refused
- * option from lighting up under the pointer as a live one does. */
+/* Keep this after the previous rule, because it is more specific.
+ * Disabled options do not change on hover. */
 .seg-opt[aria-pressed="false"]:hover:not(:disabled) {
   background: color-mix(in srgb, var(--color-text) 7%, transparent);
 }
@@ -205,7 +191,7 @@ select.input {
   outline-offset: -2px;
 }
 
-/* — surfaces — */
+/* — cards — */
 
 .card {
   display: flex;
@@ -228,12 +214,9 @@ select.input {
   box-shadow: var(--shadow-lg);
 }
 
-/* A row of a list, as both screens that have one draw it: a surface
- * with a hairline edge and a 3px border down its leading side, which
- * the row recolours to say what state it is in.  Here rather than in
- * either screen's file, because the review table's rows and the send's
- * rows are the same object and two copies would drift -- which is what
- * the duplicate check reported when the second one appeared. */
+/* A row with a thin border and a 3px left border. The color of the left
+ * border shows the row's state. The review and send screens both use
+ * this style. */
 .row-card {
   border-left: 3px solid var(--color-accent-800);
   border-radius: var(--radius-md);
@@ -280,19 +263,10 @@ select.input {
   flex: none;
 }
 
-/* Fixed rather than absolute, and placed by measurement.
+/* Use fixed positioning. 'place' sets the position.
  *
- * An absolute panel is laid out against its anchor, which puts it
- * inside whatever clips that anchor -- and every popover on the
- * review screen sits inside '.table-scroll', which asks for
- * 'overflow-x: auto'.  A box that is not visible on one axis is not
- * visible on the other either, whatever the other says, so the panel
- * was cut off at the container's edge.  With many rows the container
- * is tall enough to hide that; with one row it is not.
- *
- * Fixed takes it out of every clipping box on the way up, and the
- * position it loses is given back in 'place'.  'left' and 'top' are
- * both set there. */
+ * With absolute positioning, '.table-scroll' would hide part of the
+ * panel, because 'overflow-x: auto' also affects vertical overflow. */
 .popover {
   position: fixed;
   z-index: 40;
@@ -311,18 +285,12 @@ select.input {
   text-transform: uppercase;
 }
 
-/* — a run's identifier, and what opens it —
+/* — the run ID and its button —
  *
- * Offered on the run picker's rows and on the runs list, from one
- * module, so what it says and how it closes cannot come to differ
- * between the two.  The callout opens inside its row rather than over
- * the page, which is why it is not a '.popover': an identifier is
- * something to read and copy, and a row that grows says which run it
- * belongs to without an arrow having to.
+ * Used in the run picker and the runs list. It opens inside its row, so
+ * it is not a '.popover'.
  *
- * It is only as wide as what it holds.  Stretched to the width of a
- * row on the runs list it read as a second card rather than as a note
- * about the row above it, which is the whole of what it is. */
+ * It is only as wide as its contents. */
 
 .run-id-callout {
   display: flex;
@@ -337,9 +305,7 @@ select.input {
   background: color-mix(in srgb, var(--color-text) 5%, transparent);
 }
 
-/* The display above outranks the browser's own rule for the `hidden`
- * attribute, so a closed callout has to say this for itself -- the
- * same thing `.table-hint` says, for the same reason. */
+/* Hide the closed panel, because `display` overrides `hidden`. */
 .run-id-callout[hidden] {
   display: none;
 }
@@ -349,21 +315,17 @@ select.input {
   overflow-wrap: anywhere;
 }
 
-/* Above an identifier, wherever one is shown with a name: here and on
- * the collecting screen.  Stated once because two screens draw the
- * same label, and jscpd reports the second copy of it. */
+/* The label above an ID. The collection screen also uses this. */
 .run-id-label {
   font-size: 11px;
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
 
-/* — a panel over a scrim —
+/* — panels over the page —
  *
- * The backdrop both the send confirmation and the collect drawer are
- * put on. Where the panel sits is the modifier's: a dialog is centred
- * and a drawer is against an edge, and that is the whole difference
- * between them here. */
+ * The backdrop for dialogs and drawers. Another class sets the position
+ * of the panel. */
 
 .scrim {
   position: fixed;

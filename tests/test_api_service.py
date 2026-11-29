@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-""" Tests for the service skeleton: health, and the shape of the API. """
+""" Tests for the API service's health check and application. """
 
 # pylint: disable=missing-function-docstring,missing-class-docstring
 
@@ -37,8 +37,7 @@ class TestHealth:
         self,
         client: TestClient
     ) -> None:
-        # What asks is a container runtime or a proxy, and neither
-        # holds one.
+        # Container health checks and proxies do not have a token.
         response = client.get(HEALTH_PATH)
 
         assert 'authorization' not in {
@@ -59,7 +58,7 @@ class TestTheGeneratedSpecification:
         self,
         client: TestClient
     ) -> None:
-        # 3.1 is the version that reads JSON Schema as JSON Schema.
+        # OpenAPI 3.1 supports the full JSON Schema format.
         specification = client.get(_defaults.API_OPENAPI_PATH).json()
 
         assert specification['openapi'].startswith('3.1')
@@ -99,16 +98,12 @@ class TestTheGeneratedSpecification:
         self,
         client: TestClient
     ) -> None:
-        # The shape of an API is not a secret, and every endpoint still
-        # requires authentication.
         assert client.get(_defaults.API_DOCS_PATH).status_code == 200
         assert client.get(_defaults.API_REDOC_PATH).status_code == 200
 
 
 class TestTheFactory:
     def test_each_call_builds_a_separate_service(self) -> None:
-        # Configuration is read when a server starts, not when a module
-        # is imported, so a test can build one per test.
         first = create_app()
         second = create_app()
 
@@ -124,10 +119,8 @@ class TestWhatStartingUpDoes:
         monkeypatch: pytest.MonkeyPatch,
         start_service: Callable[[], Any]
     ) -> None:
-        # At startup as well as on the interval, because a service
-        # restarted often would otherwise never reach its first sweep
-        # -- and before it answers, so nothing reads what is about to
-        # be removed.
+        # The service applies the retention policy before it accepts
+        # requests.
         monkeypatch.setattr(core_defaults, 'RETENTION_JOB_LOG_DAYS', -1)
 
         with start_service():
@@ -140,11 +133,9 @@ class TestWhatStartingUpDoes:
         monkeypatch: pytest.MonkeyPatch,
         start_service: Callable[[], Any]
     ) -> None:
-        # Retention falling behind is a thing to fix. It is not a
-        # reason to refuse to serve, and a deployment that would not
-        # start is harder to diagnose than a logged failure.
+        # A failure must not stop the service.
         def refuse(*_args: Any, **_kwargs: Any) -> None:
-            """ Fail the way a locked database does. """
+            """ Raise the error for a locked database. """
             raise RuntimeError('the database is locked')
 
         monkeypatch.setattr('star_pass_api._app.sweep', refuse)
@@ -157,16 +148,13 @@ class TestWhatStartingUpDoes:
         monkeypatch: pytest.MonkeyPatch,
         start_service: Callable[[], Any]
     ) -> None:
-        # A task that exists and is cancelled at the end is not the
-        # same claim as a task that sweeps again: the first is also
-        # true of a task that only sleeps. The interval is shortened
-        # rather than waited out, and the second call is what says the
-        # loop came round -- the first is the one at startup.
+        # The first call is at startup. Wait for the second, which
+        # shows that the task repeats.
         swept = Event()
         calls = []
 
         async def record() -> None:
-            """ Count a sweep, and say when a second one happened. """
+            """ Count each retention check, and report the second one. """
             calls.append(1)
 
             if len(calls) > 1:
@@ -185,8 +173,7 @@ class TestWhatStartingUpDoes:
         self,
         start_service: Callable[[], Any]
     ) -> None:
-        # Left running, it would hold the process open after the
-        # service had shut down.
+        # The task must stop with the service.
         with start_service() as client:
             sweeping = client.app.state.sweeping
 

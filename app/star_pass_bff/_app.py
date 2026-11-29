@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-""" Building the front-end service.
+""" Create the frontend service.
 
     'create_app' is a factory, so a test can build an application with
     its own settings.
@@ -50,7 +50,7 @@ async def _lifespan(
 
         Yields:
             None:
-                While the service is running.
+                Runs the service until it stops.
     """
 
     send_server_logs_the_same_way()
@@ -67,9 +67,9 @@ async def _lifespan(
 def _answer_the_screens_with_the_page(
         api: FastAPI
 ) -> None:
-    """ Answer each of the page's own paths with the page.
+    """ Return the web UI for each path in 'SCREEN_PATHS'.
 
-        Every path in 'SCREEN_PATHS' returns the same file.  The web UI
+        Every path in 'SCREEN_PATHS' returns the same file. The web UI
         selects the screen to show.
 
         Args:
@@ -81,7 +81,7 @@ def _answer_the_screens_with_the_page(
     """
 
     async def page() -> FileResponse:
-        """ Answer with the page. """
+        """ Return the web UI's page. """
         return FileResponse(_defaults.WEB_ROOT / _defaults.WEB_INDEX)
 
     for path in _defaults.SCREEN_PATHS:
@@ -100,7 +100,7 @@ def _send_the_slashed_form_to_this_one(
         api: FastAPI,
         path: str
 ) -> None:
-    """ Send a screen's trailing-slash address to the screen.
+    """ Redirect a screen's path that ends with a slash.
 
         Redirects a path such as '/runs/' to '/runs'.
 
@@ -115,19 +115,18 @@ def _send_the_slashed_form_to_this_one(
                 The application to add it to.
 
             path (str):
-                The screen's own path.
+                The screen's path.
 
         Returns:
             None.
     """
 
-    # The root's slashed form is the root, and a route answering
-    # itself with a redirect to itself is a loop.
+    # Redirecting the root path to itself would cause a loop.
     if path == '/':
         return
 
     async def to_the_screen(request: Request) -> RedirectResponse:
-        """ Answer with the address without the slash. """
+        """ Redirect to the path without its trailing slash. """
 
         # Uses the request's URL, which includes the run ID and any
         # query string.
@@ -147,14 +146,14 @@ def _send_the_slashed_form_to_this_one(
 
 
 def create_app() -> FastAPI:
-    """ Return the front-end service, ready to serve.
+    """ Create the frontend service.
 
         Args:
             None.
 
         Raises:
             ConfigurationError:
-                If the service was not given what it needs.
+                If a required setting is missing or invalid.
 
         Returns:
             api (FastAPI):
@@ -164,7 +163,7 @@ def create_app() -> FastAPI:
     check_configuration()
 
     api = FastAPI(
-        title='star-pass front end',
+        title='star-pass frontend',
         # This service does not publish an API specification.
         openapi_url=None,
         lifespan=_lifespan
@@ -189,7 +188,7 @@ def create_app() -> FastAPI:
             request: Request,
             call_next: Callable[[Request], Awaitable[Response]]
     ) -> Response:
-        """ Give a browser without a session one, on the way out. """
+        """ Create a session for a browser that does not have one. """
         response = await call_next(request)
 
         if session_of(request=request) is None:

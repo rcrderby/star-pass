@@ -123,8 +123,8 @@ that resolves publicly.
 
 HSTS is off by default. To turn it on once the site's name is final,
 copy `deploy/caddy/conf.d/hsts.caddy.example` to `hsts.caddy` in the
-same directory, and restart Caddy. Browsers remember HSTS, and you may
-not turn it off for them afterward.
+same directory, and restart Caddy. Browsers remember HSTS, and you cannot
+turn it off for them afterward.
 
 ### The Credential File and the Database
 
@@ -147,7 +147,8 @@ the volume's ownership to UID 1000, or remove the volume with
 
 `web/` contains the web UI. It has no build step. The browser receives
 the JavaScript modules and the CSS in that directory as they are. To
-serve a different copy, set `STAR_PASS_WEB_ROOT`.
+serve a different copy, set `STAR_PASS_WEB_ROOT` in the frontend's
+`environment` in `compose.yaml`.
 
 The Inter font and the Phosphor icons are served from `web/assets/`,
 with their licenses. The Content-Security-Policy is
@@ -159,8 +160,9 @@ Every screen has its own address:
 | Path | Screen |
 | --- | --- |
 | `/`, `/runs` | **Runs**, with every run's date range, counts, and status |
-| `/runs/{id}` | One run's **Shifts to Create** tab |
+| `/runs/{id}` | One run's **Shifts to Create** tab, or its **Events** tab after it sends shifts |
 | `/runs/{id}/uncollected` | One run's **Not Collected** tab |
+| `/runs/{id}/sent` | One run's **Sent** tab, after it sends shifts |
 | `/runs/{id}/preview` | **Preview**, the shifts that sending the run would create |
 | `/settings` | **Settings** |
 

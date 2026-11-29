@@ -1,15 +1,10 @@
 #!/usr/bin/env python3
-""" Whether a person has changed an event.
+""" Tests for checking whether an event was edited.
 
-    The same arithmetic 'undo' runs, asked as a question rather than
-    applied, which is the 'edited' an event is published with and what
-    the review screen offers an undo on.  Beside 'test_editing' rather
-    than in it: that module is about what an operation does, this one
-    is about a reading of an event, and together they are longer than
-    pylint allows a module to be.
+    An event was edited if an undo would change it. The review screen
+    uses this to show the undo button.
 
-    The shift data model is replaced here too, because what a category
-    asks for is the input the question is answered from.
+    These tests replace the data model.
 """
 
 # pylint: disable=missing-function-docstring,missing-class-docstring
@@ -21,9 +16,7 @@ from typing import Any, Callable, Dict, Optional
 import pytest
 
 # Imports - Local
-# 'fixture_edit' is imported rather than defined here: pytest finds a
-# fixture by its presence in this module's namespace, and the module
-# beside this one applies operations the same way.
+# Pytest finds fixtures that are imported here.
 # pylint: disable-next=unused-import
 from _editing_events import (  # noqa: F401
     a_role,
@@ -51,7 +44,7 @@ from star_pass._records import Event
 def fixture_ask_if_edited(
     shift_model: Callable[..., None]
 ) -> Callable[..., bool]:
-    """ Return a way to ask whether an event has been edited. """
+    """ Return a function that checks whether an event was edited. """
 
     def ask(
         event: Event,
@@ -69,27 +62,19 @@ def fixture_ask_if_edited(
 
 
 class TestWhetherAnEventHasBeenEdited:
-    # The same arithmetic 'undo' runs, asked as a question.  Nothing
-    # stored says whether a person changed an event, because the
-    # calendar times never move: what says so is that the shift times
-    # no longer follow from them.
 
     def test_an_event_as_collection_left_it_is_not_edited(
         self,
         ask_if_edited
     ):
-        # 19:00 to 21:00 with offsets of 15 and 30 is 19:15 to 21:30,
-        # which is what the event holds.
+        # The offsets (15 and 30) change 19:00-21:00 to 19:15-21:30.
         assert ask_if_edited(an_event()) is False
 
     def test_a_note_the_calendar_wrote_is_not_an_edit(
         self,
         ask_if_edited
     ):
-        # The note is truth about the calendar, in the same way and
-        # for the same reason the calendar times are.  A row
-        # whose note counted as an edit would be a row a reviewer
-        # could not have changed and could not put back.
+        # Edits do not change the note.
         assert ask_if_edited(
             an_event(calendar_note='Doors at 6 PM, Game at 7 PM')
         ) is False
@@ -104,8 +89,7 @@ class TestWhetherAnEventHasBeenEdited:
         self,
         ask_if_edited
     ):
-        # Undo resets the volunteers as well as the times, so a row
-        # whose count somebody set is a row undo would change.
+        # An undo also resets the volunteer slots.
         assert ask_if_edited(
             an_event(roles=(a_role(need_id=NEED_ID, slots=6),))
         ) is True
@@ -115,9 +99,7 @@ class TestWhetherAnEventHasBeenEdited:
         edit,
         ask_if_edited
     ):
-        # What makes this the right question to ask of the times
-        # rather than of a stored flag: the event has been through two
-        # operations and is what collection would produce.
+        # Two edits that cancel each other leave the event unedited.
         moved = edit([
             Operation(op=OP_NUDGE, event_ids=('gcal-1',), minutes=15),
             Operation(op=OP_NUDGE, event_ids=('gcal-1',), minutes=-15)
@@ -130,8 +112,7 @@ class TestWhetherAnEventHasBeenEdited:
         self,
         ask_if_edited
     ):
-        # Nothing says what its shift times should be, so the calendar
-        # times and no roles are what collection leaves it as.
+        # An event with no category has its calendar times and no roles.
         assert ask_if_edited(
             an_event(
                 shift_start='19:00',
@@ -158,9 +139,7 @@ class TestWhetherAnEventHasBeenEdited:
         self,
         ask_if_edited
     ):
-        # Which order the roles are in follows the data model, so a
-        # model whose need IDs were reordered after a run was
-        # collected would otherwise put an undo on every row in it.
+        # The order of the roles can change when the data model does.
         both = [a_need(), a_need(identifier=OTHER_NEED_ID)]
         reversed_roles = (
             a_role(need_id=OTHER_NEED_ID, slots=12),
@@ -176,8 +155,7 @@ class TestWhetherAnEventHasBeenEdited:
         self,
         ask_if_edited
     ):
-        # Sorting is how the order is set aside; it must not set aside
-        # which opportunities the event serves.
+        # Check that different opportunities are still different.
         assert ask_if_edited(
             an_event(
                 roles=(a_role(need_id=OTHER_NEED_ID, slots=12),)
@@ -185,11 +163,7 @@ class TestWhetherAnEventHasBeenEdited:
         ) is True
 
     def test_a_changed_category_is_edited(self, ask_if_edited):
-        # The most common edit on the review screen, and the one that
-        # said nothing about itself while an event held only the
-        # category it is under now.  The times and the volunteers
-        # agree with the category it is under, so nothing but the
-        # collected category can say the row was changed.
+        # Only the collected category shows that this event was edited.
         assert ask_if_edited(
             a_row_under_another_category(),
             categories=two_categories(
@@ -203,16 +177,11 @@ class TestWhetherAnEventHasBeenEdited:
         self,
         ask_if_edited
     ):
-        # Undo would put the row back to unassigned, so it is a row
-        # with something to put back and a row offered the control.
         assert ask_if_edited(
             an_event(collected_category=None)
         ) is True
 
     def test_a_row_still_unassigned_is_not_edited(self, ask_if_edited):
-        # Nothing has been done to it: unassigned holding the
-        # calendar's own times and no roles is what the collection
-        # produced.
         assert ask_if_edited(
             an_event(
                 category=None,
@@ -226,9 +195,7 @@ class TestWhetherAnEventHasBeenEdited:
         self,
         ask_if_edited
     ):
-        # Undo would be refused for the same reason this cannot be
-        # worked out, and a row said to be edited is a row offered a
-        # control that fails.
+        # An undo would fail, so do not show the undo button.
         assert ask_if_edited(
             an_event(shift_start='18:45'),
             categories={'other_game': a_category(need_ids=[a_need()])}

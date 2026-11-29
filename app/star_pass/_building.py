@@ -1,17 +1,10 @@
 #!/usr/bin/env python3
-""" What a run stores about an event, and about the opportunity it names.
+""" Creates a run's events and opportunities.
 
-    Below both callers.  A collection builds these for every event a
-    calendar window held, and pulling an event in by hand builds one
-    for the event nobody searched for -- and the two have to produce
-    the same thing.  A hand-added event that reached its shift times a
-    second way would be a row the reviewer could not tell from a
-    collected one until Amplify received a different shift.
+    Collecting events and adding an event both use these functions, so
+    that they create the same shifts.
 
-    Nothing here reads a calendar or a database.  It is given what the
-    calendar said and the category the title reached, and returns the
-    records a revision holds; the caller decides where those came from
-    and when they become durable.
+    These functions do not read a calendar or the database.
 """
 
 # Imports - Python Standard Library
@@ -38,30 +31,28 @@ def event_from(
         *,
         added_by_hand: bool = False
 ) -> Event:
-    """ Return one event as a revision holds it.
+    """ Create an event.
 
         Args:
             identifier (str):
-                The calendar's identifier for the event, which is what
-                a revision addresses it by.
+                The event's calendar ID.
 
             title (str):
-                Event title, as the calendar gave it.
+                The event's title, exactly as it is in the League
+                Calendar.
 
             start (datetime):
-                When the event starts, in the zone the calendar is
-                read in.
+                The event's start time, in the calendar's time zone.
 
             end (datetime):
-                When it ends, in the same zone.
+                When the event ends, in the same time zone.
 
             matched (CategoryMatch):
-                The category its title reached.
+                The category that matches the title.
 
             added_by_hand (bool):
-                Whether a person pulled it in rather than the search
-                finding it.  Defaults to False, which is every event a
-                collection builds.
+                Whether a user added the event. Defaults to False, for
+                a collected event.
 
         Raises:
             ValidationError:
@@ -69,16 +60,14 @@ def event_from(
 
         Returns:
             event (Event):
-                The event, with a role per need ID it serves, and a
-                record of the category it was matched to -- which is
-                where an undo puts it back.
+                The event, with a role for each need ID, and its
+                collected category for use by an undo.
     """
 
     timings = role_timings(matched=matched, title=title)
 
-    # An event serving no opportunity has no shift to time.  It is
-    # stored with the calendar's own times, and blocks the run for
-    # having no role at all.
+    # An event with no opportunity uses its calendar times. It has no
+    # roles, so it blocks the run.
     shift_start, shift_end = (
         shift_times(
             start=start,
@@ -113,26 +102,18 @@ def opportunity_read(
         helpers: Helpers,
         need_id: str
 ) -> Opportunity:
-    """ Return the opportunity a need ID names, as Amplify calls it.
+    """ Return an opportunity, with its title from Amplify.
 
-        The read and the record are one function because both callers
-        want both: a collection labels every need ID its events
-        reached, and a hand-added event labels the ones the run has
-        never read.  Split, the reading would be written twice and one
-        of them would eventually store a run's own guess at a title.
+        Collecting events and adding an event both use this function.
 
-        What the data model says about the need ID is not asked for
-        here and is not stored here: how a shift is timed under a
-        listing belongs to the role that creates the shift, because
-        one listing can be named by categories that time it
-        differently.
+        Does not include shift timing, which is part of each role.
 
         Args:
             helpers (Helpers):
-                What the read is sent through.
+                Sends the request to Amplify.
 
             need_id (str):
-                Amplify need ID.
+                The Amplify need ID.
 
         Raises:
             UpstreamError:
@@ -140,7 +121,7 @@ def opportunity_read(
 
         Returns:
             opportunity (Opportunity):
-                The opportunity as the run stores it.
+                The opportunity to store.
     """
 
     return Opportunity(

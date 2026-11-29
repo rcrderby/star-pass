@@ -1,19 +1,10 @@
 #!/usr/bin/env python3
-""" What the deployment was configured with.
+""" The endpoint for the service's configuration.
 
-    Read only, and there is no write beside it: a value here is
-    changed by changing the environment and restarting, which is what
-    keeps the service unable to rewrite the settings it is running
-    on.
+    Read-only. To change a setting, change the environment and restart
+    the service.
 
-    Nothing secret is published.  What a caller is shown is the zone
-    dates are read in, the threshold a title match has to clear, the
-    terms a title is never collected under, and which calendars a
-    collection may name -- every one of them a fact about how a run
-    will be collected, and the question they answer is "why did this
-    event not become a shift".  The calendar identifiers, the
-    credentials and the addresses of the upstream services are not
-    part of that answer.
+    Do not return credentials, calendar IDs, or upstream addresses.
 """
 
 # Imports - Third-Party
@@ -33,28 +24,27 @@ router = APIRouter(tags=[_defaults.API_TAG_SERVICE])
 
 @router.get(
     '/config',
-    summary='Report what the service was configured with',
+    summary="Show the service's configuration",
     description=(
-        'The settings collections use, as the service read them at '
-        'startup. To change a setting or a credential, edit its value '
-        'in your `.env` file and restart `star-pass`.\n\nLists the '
-        'calendars a collection request may name.'
+        'The settings for collecting runs, which the service read at '
+        'startup. To change a setting or a credential, edit its value in '
+        'your `.env` file and restart `star-pass`.\n\n'
+        'Includes the calendars you may collect a run from.'
     ),
     response_model=ConfigView
 )
 async def get_config(
         principal: Principal = requires(SCOPE_CONFIG_READ)
 ) -> ConfigView:
-    """ Return the settings the service is running on.
+    """ Return the service's settings.
 
         Args:
             principal (Principal):
-                The authenticated caller, which the dependency supplies
-                after checking the scope.
+                The authenticated caller.
 
         Returns:
             config (ConfigView):
-                What the deployment was configured with.
+                The service's configuration.
     """
 
     del principal

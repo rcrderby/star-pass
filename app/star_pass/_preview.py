@@ -1,19 +1,14 @@
 #!/usr/bin/env python3
-""" What sending a revision would create, worked out before it does.
+""" Creates a preview of the shifts in a send.
 
-    Grouped by opportunity, because several categories can share one
-    Amplify listing.  Counted by shift identity - need ID, date, start
-    and end - because two events that would send the same row create
-    one shift.
+    Groups shifts by opportunity. Counts two events with the same need
+    ID, date, start time, and end time as one shift.
 
-    What Amplify already holds is subtracted rather than mentioned:
-    the shifts an opportunity holds are read live and passed in, and a
-    row already there is reported as skipped.  The live answer is a
-    parameter rather than read here, so this module stays pure and no
-    caller is given a figure without having asked Amplify first.
+    Does not count shifts that are already in Amplify. Read those
+    shifts from Amplify, and use them as an argument.
 
-    The send works from the same two answers, 'asked_for' and
-    'split_by_existing', so a preview reports what a send creates.
+    A send also uses 'asked_for' and 'split_by_existing', so that it
+    creates the shifts in the preview.
 """
 
 # Imports - Python Standard Library
@@ -34,10 +29,8 @@ from typing import (
 from ._derived import shift_identity, shift_length
 from ._records import Event, Opportunity, ShiftIdentity
 
-# Why an event cannot become a shift.  Each is a thing the person
-# reviewing the run has to fix; the run stops rather than dropping the
-# event, because a missing shift is invisible until volunteers cannot
-# sign up.
+# The reasons an event cannot create a shift. Any of these blocks the
+# send.
 BLOCKER_NO_OPPORTUNITY = 'no_opportunity'
 BLOCKER_ENDS_BEFORE_START = 'ends_before_start'
 BLOCKER_NO_SLOTS = 'no_slots'
@@ -50,11 +43,11 @@ BLOCKER_REASONS = (
 
 @dataclass(frozen=True)
 class Blocker:
-    """ One reason one event cannot become a shift.
+    """ A reason an event cannot become a shift.
 
         Attributes:
             event_id (str):
-                Event that cannot be sent.
+                The event that cannot be sent.
 
             reason (str):
                 One of 'BLOCKER_REASONS'.
@@ -66,25 +59,20 @@ class Blocker:
 
 @dataclass(frozen=True)
 class SkippedShift:
-    """ One shift the revision asks for that Amplify already has.
-
-        Named per shift and never only counted.  A count says how
-        many rows will not arrive; it does not say which, and the
-        reader deciding whether that is right is deciding about
-        particular days and times.
+    """ A shift that is already in Amplify.
 
         Attributes:
             need_id (str):
-                Opportunity the shift would have been created under.
+                The shift's need ID.
 
             date (str):
-                Day it falls on, as an ISO date.
+                The shift's date, as an ISO date.
 
             shift_start (str):
-                Time of day it starts.
+                The shift's start time.
 
             shift_end (str):
-                Time of day it ends.
+                The shift's end time.
     """
 
     need_id: str
@@ -95,18 +83,17 @@ class SkippedShift:
 
 @dataclass(frozen=True)
 class PlannedShift:
-    """ One shift a revision asks for, and what it asks Amplify for.
+    """ A shift to send to Amplify.
 
-        The first four fields are exactly a 'ShiftIdentity', so
-        'identity' is what decides whether Amplify already has this
-        row.  The fifth is the only thing a send adds to it.
+        'identity' uses every field except 'slots' to check whether the
+        shift is already in Amplify.
 
         Attributes:
             need_id, date, shift_start, shift_end (str):
-                The row, as '_derived.shift_identity' builds one.
+                The identity, from '_derived.shift_identity'.
 
             slots (int):
-                Volunteers wanted.
+                The number of volunteer slots.
     """
 
     need_id: str
@@ -117,14 +104,14 @@ class PlannedShift:
 
     @property
     def identity(self) -> ShiftIdentity:
-        """ Return the row this shift is, for comparing with another.
+        """ Return the shift's identity, for comparisons.
 
             Args:
                 None.
 
             Returns:
                 identity (ShiftIdentity):
-                    Need ID, date, start and end.
+                    The need ID, date, start time, and end time.
         """
 
         return (
@@ -137,25 +124,23 @@ class PlannedShift:
 
 @dataclass(frozen=True)
 class Asked:
-    """ What a revision asks for, before Amplify has been consulted.
+    """ A revision's shifts, before checking for existing shifts.
 
         Attributes:
             by_opportunity (Dict[str, Tuple[PlannedShift, ...]]):
-                The distinct shifts asked for, by need ID, in the order
-                the events were read.  An opportunity nothing sendable
-                names is absent rather than empty.
+                The shifts for each need ID, without duplicates and in
+                order. Includes only opportunities with shifts.
 
             blockers (Tuple[Blocker, ...]):
-                Every reason an event cannot be sent, in the order the
-                events were given.
+                The reasons events cannot be sent, in the order of the
+                events.
 
             blocking_events (int):
-                How many events cannot be sent.  Not the length of
-                'blockers': one event with two things wrong with it is
-                two reasons and one event.
+                The number of events that cannot be sent. An event can
+                have more than one reason in 'blockers'.
 
             repeated_rows (int):
-                How many shifts the revision asks for more than once.
+                The number of repeated shifts.
     """
 
     by_opportunity: Dict[str, Tuple[PlannedShift, ...]]
@@ -166,41 +151,31 @@ class Asked:
 
 @dataclass(frozen=True)
 class PreviewRow:
-    """ What one Amplify opportunity would receive.
+    """ The preview for one opportunity.
 
         Attributes:
             need_id (str):
-                Amplify need ID the shifts would be created under.
+                The opportunity's need ID.
 
             title (str, optional):
-                The opportunity's title, or None when the run stored
-                no opportunity for this need ID, which means
-                collection did not resolve one.
+                The opportunity's title, or None if the run does not
+                have the opportunity.
 
             will_create (int):
-                How many shifts would be created, counted by identity,
-                so two events sending the same row count once, and
-                without the ones Amplify already holds.
+                The number of new shifts, without duplicates or shifts
+                already in Amplify.
 
             already_in_amplify (int):
-                How many of the shifts this opportunity is asked for
-                are already there, and so would be skipped.
+                The number of shifts already in Amplify.
 
             slots (int):
-                Volunteers wanted across the shifts that would be
-                created.  A shift that is skipped asks for nobody: it
-                exists already, with whatever it was created wanting.
+                The total number of volunteer slots for the new shifts.
 
             first_date (str, optional):
-                Earliest day a shift would be created on, or None when
-                none would be.
+                The date of the first new shift, or None.
 
             last_date (str, optional):
-                Latest day a shift would be created on, or None when
-                none would be.  Of the shifts that would be created,
-                not of every event under this opportunity: a reader
-                checking these dates against Amplify is checking what
-                is about to arrive.
+                The date of the last new shift, or None.
     """
 
     need_id: str
@@ -214,41 +189,36 @@ class PreviewRow:
 
 @dataclass(frozen=True)
 class Preview:
-    """ What sending a revision would do.
+    """ A preview of a send.
 
         Attributes:
             will_create (int):
-                Shifts that would be created in total, without the ones
-                Amplify already holds.
+                The number of new shifts, without the shifts already in
+                Amplify.
 
             already_in_amplify (int):
-                Shifts the revision asks for that Amplify already has.
-                They are skipped rather than sent again, and 'skipped'
-                names them.
+                The number of shifts already in Amplify. 'skipped'
+                lists them.
 
             repeated_rows (int):
-                How many shifts the revision asks for more than once.
-                They create one shift, not several, and the figure is
-                here so a reader is told rather than left to wonder
-                why the total is below the number of rows.
+                The number of repeated shifts. Each group of repeats
+                creates one shift.
 
             blocking_events (int):
-                Events that cannot be sent.  Above zero means nothing
-                can be sent at all.
+                The number of events that cannot be sent. If this is
+                more than 0, nothing can be sent.
 
             rows (Tuple[PreviewRow, ...]):
-                One per opportunity the revision asks for a shift
-                under, by need ID.  An opportunity every one of whose
-                shifts already exists keeps its row, saying so.
+                A row for each opportunity, including opportunities
+                whose shifts are all in Amplify.
 
             skipped (Tuple[SkippedShift, ...]):
-                Every shift Amplify already has, by need ID and then by
-                when it falls.
+                The shifts already in Amplify, ordered by need ID and
+                time.
 
             blockers (Tuple[Blocker, ...]):
-                Every reason an event cannot be sent, in the order the
-                events were given.  One event with two things wrong
-                with it appears twice.
+                The reasons events cannot be sent, in the order of the
+                events. An event can have more than one reason.
     """
 
     will_create: int
@@ -263,14 +233,13 @@ class Preview:
 def blockers(
         event: Event
 ) -> Tuple[str, ...]:
-    """ Return every reason an event cannot become a shift.
+    """ Return each reason an event cannot become a shift.
 
-        All of them rather than the first, because a person fixing one
-        and finding another would be back where they started.
+        Returns every reason.
 
         Args:
             event (Event):
-                The event to examine.
+                The event to check.
 
         Raises:
             ValueError:
@@ -278,8 +247,8 @@ def blockers(
 
         Returns:
             reasons (Tuple[str, ...]):
-                Reasons from 'BLOCKER_REASONS', empty for an event
-                that can be sent.
+                Values from 'BLOCKER_REASONS'. Empty for an event that
+                can be sent.
     """
 
     found = []
@@ -288,8 +257,7 @@ def blockers(
         found.append(BLOCKER_NO_OPPORTUNITY)
 
     if shift_length(event=event) <= 0:
-        # Amplify is sent a start and a duration, so a shift ending
-        # when or before it starts is a row it would reject.
+        # A shift must end after it starts.
         found.append(BLOCKER_ENDS_BEFORE_START)
 
     if any(role.slots <= 0 for role in event.roles):
@@ -301,16 +269,16 @@ def blockers(
 def _dates(
         shifts: Iterable[PlannedShift]
 ) -> Tuple[Optional[str], Optional[str]]:
-    """ Return the first and last day a set of shifts falls on.
+    """ Return the first and last dates of a group of shifts.
 
         Args:
             shifts (Iterable[PlannedShift]):
-                The shifts to bound.
+                The shifts to check.
 
         Returns:
             bounds (Tuple[str | None, str | None]):
-                Earliest and latest day, or two Nones when there are no
-                shifts to bound.
+                The first and last dates, or two None values if there
+                are no shifts.
     """
 
     dates = sorted(shift.date for shift in shifts)
@@ -324,25 +292,24 @@ def _row(
         creating: Sequence[PlannedShift],
         already: Sequence[PlannedShift]
 ) -> PreviewRow:
-    """ Return what one opportunity would receive.
+    """ Return the preview row for an opportunity.
 
         Args:
             need_id (str):
                 The opportunity's need ID.
 
             opportunity (Opportunity, optional):
-                The stored opportunity, or None when the run has none
-                for this need ID.
+                The opportunity, or None if the run does not have it.
 
             creating (Sequence[PlannedShift]):
-                The distinct shifts that would be created under it.
+                The new shifts, without duplicates.
 
             already (Sequence[PlannedShift]):
-                The ones it is asked for that Amplify already has.
+                The shifts already in Amplify.
 
         Returns:
             row (PreviewRow):
-                What the opportunity would receive.
+                The preview row.
     """
 
     first_date, last_date = _dates(shifts=creating)
@@ -359,26 +326,23 @@ def _row(
 
 
 def _ordered(rows: Iterable[PreviewRow]) -> Tuple[PreviewRow, ...]:
-    """ Return the rows in the order a reader reads them.
+    """ Return the rows, ordered by title.
 
-        By the title, not by the need ID the split is keyed on: each
-        client draws the title, so a table ordered by the ID looks to
-        a reader like a table in no order at all.
+        Clients show the titles.
 
-        Sorted on the same fallback the clients draw, and folded:
-        unfolded, every capital sorts before every lower case letter.
+        Ignores case, and uses the same text as clients for a row with
+        no title.
 
-        Two opportunities Amplify gave one title stay in need ID
-        order, because the sort is stable.  The *skipped* list is left
-        alone; its order is published as by need ID.
+        Rows with the same title are in need ID order. The skipped
+        shifts are also in need ID order.
 
         Args:
             rows (Iterable[PreviewRow]):
-                The rows, in whatever order they were built.
+                The rows, in any order.
 
         Returns:
             ordered (Tuple[PreviewRow, ...]):
-                Them, by title.
+                The rows, in order of title.
     """
 
     return tuple(
@@ -392,25 +356,18 @@ def _ordered(rows: Iterable[PreviewRow]) -> Tuple[PreviewRow, ...]:
 def _skipped(
         shifts: Iterable[PlannedShift]
 ) -> Tuple[SkippedShift, ...]:
-    """ Return the shifts Amplify already has, in a settled order.
+    """ Return the shifts already in Amplify, in a consistent order.
 
-        Sorted rather than left in the order the opportunities were
-        read: a reader comparing two previews of one run is comparing
-        lists, and a list that reordered itself between readings would
-        look like a change.
-
-        The volunteers a skipped shift would have asked for are not
-        carried over.  It exists already, wanting whatever it was
-        created wanting, and a number here would read as a number
-        Amplify holds.
+        Does not include volunteer slots, because the slots in Amplify
+        can be different.
 
         Args:
             shifts (Iterable[PlannedShift]):
-                The shifts that would be skipped.
+                The shifts already in Amplify.
 
         Returns:
             skipped (Tuple[SkippedShift, ...]):
-                One per shift, by need ID and then by when it falls.
+                The shifts, in order of need ID and then time.
     """
 
     return tuple(
@@ -427,27 +384,22 @@ def _skipped(
 def asked_for(
         events: Iterable[Event]
 ) -> Asked:
-    """ Return what a revision asks for, before Amplify is consulted.
+    """ Return a revision's shifts, before checking for existing shifts.
 
-        The one place that decides which rows a revision means: which
-        events cannot become shifts at all, which of the rest repeat
-        each other, and which distinct shift each surviving role
-        describes.  The preview reports it and the send creates it, and
-        a second reading of the same events would let those two differ
-        about a row nobody would notice was missing.
+        Previews and sends must both use this function, so that a send
+        creates the shifts in the preview.
 
         Args:
             events (Iterable[Event]):
-                Every event in the revision, in the order they are
-                shown.
+                The revision's events, in order.
 
         Raises:
             ValueError:
-                If an event's shift times are not times.
+                If an event's shift times are not valid.
 
         Returns:
             asked (Asked):
-                What the revision asks for.
+                The shifts and the reasons events cannot be sent.
     """
 
     by_opportunity: Dict[str, List[PlannedShift]] = {}
@@ -460,8 +412,7 @@ def asked_for(
         reasons = blockers(event=event)
 
         if reasons:
-            # A blocked event creates nothing, so it is counted as a
-            # reason to stop rather than as a shift that would arrive.
+            # An event with a blocker does not create shifts.
             blocked += 1
             found.extend(
                 Blocker(event_id=event.id, reason=reason)
@@ -502,28 +453,22 @@ def split_by_existing(
         shifts: Iterable[PlannedShift],
         existing: AbstractSet[ShiftIdentity]
 ) -> Tuple[Tuple[PlannedShift, ...], Tuple[PlannedShift, ...]]:
-    """ Return which shifts would arrive and which are already there.
+    """ Separate the new shifts from the shifts already in Amplify.
 
-        The one place that decides it, for the same reason 'asked_for'
-        is the one place that decides what is asked for.  The preview
-        reports the second group as skipped and the send declines to
-        create it, and a send that split them differently would create
-        a row a person was told would not arrive.
+        Previews and sends must both use this function, so that a send
+        creates the shifts in the preview.
 
         Args:
             shifts (Iterable[PlannedShift]):
-                The shifts to split, as 'asked_for' groups them.
+                The shifts to check, grouped by 'asked_for'.
 
             existing (AbstractSet[ShiftIdentity]):
-                The shifts Amplify already holds, as
-                '_opportunities.shifts_in_amplify' reads them.  Empty
-                is a real answer -- the opportunities hold nothing yet
-                -- and is never a stand-in for not having asked.
+                The existing shifts, from Amplify. Do not use an empty
+                set unless Amplify has no shifts.
 
         Returns:
             split (Tuple[Tuple[PlannedShift, ...], ...]):
-                The shifts that would be created, and the ones Amplify
-                already has, in that order.
+                The new shifts, and then the shifts already in Amplify.
     """
 
     creating = []
@@ -543,28 +488,26 @@ def preview(
         opportunities: Mapping[str, Opportunity],
         existing: AbstractSet[ShiftIdentity]
 ) -> Preview:
-    """ Return what sending a revision would create.
+    """ Return a preview of sending a revision.
 
         Args:
             events (Iterable[Event]):
-                Every event in the revision, in the order they are
-                shown.
+                The revision's events, in order.
 
             opportunities (Mapping[str, Opportunity]):
-                The run's opportunities, by need ID, which label the
-                rows.
+                The run's opportunities, by need ID.
 
             existing (AbstractSet[ShiftIdentity]):
-                The shifts Amplify already holds, as
-                '_opportunities.shifts_in_amplify' reads them.
+                The existing shifts, from
+                '_opportunities.shifts_in_amplify'.
 
         Raises:
             ValueError:
-                If an event's shift times are not times.
+                If an event's shift times are not valid.
 
         Returns:
             preview (Preview):
-                What a send would do.
+                The preview.
     """
 
     asked = asked_for(events=events)

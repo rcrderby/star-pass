@@ -1,48 +1,33 @@
-/** The control that shows a run's identifier, and what it opens.
+/** The button that shows a run's ID.
  *
- * Two screens offer it -- the run picker on the review screen and the
- * runs list -- and neither is below the other, so it lives here
- * rather than in either.  Two copies would also be two answers to
- * what the callout says and how it closes, which is the thing that
- * drifts.
+ * Used by the run picker and the runs list.
  *
- * Not a 'Popover': that places a panel over the page beside its
- * trigger, and this opens inside the row it belongs to, pushing what
- * is under it down.  A run identifier is something to read and copy
- * rather than a menu to pick from, and a row that grows says which
- * run it belongs to without an arrow having to.
+ * Opens below the row, and not over the page like a 'Popover'.
  */
 
 // Imports - Local
 import { copyText } from './clipboard.js';
 import { el, icon } from './dom.js';
 
-/* What the label above the identifier says.  Written as a word and
- * drawn in capitals by the CSS, which is what the collecting screen
- * does with the same label -- they share the class, so there is one
- * answer to what it looks like. */
+/* The label for the run ID. CSS shows it in capital letters. */
 const RUN_ID = 'Run ID';
 
-/* On the control that copies, and what it says once it has. */
+/* The copy button's labels, before and after copying. */
 const COPY = 'Copy';
 const COPIED = 'Copied';
 
-/* On the control that opens it, and the one that shuts it again. */
-const OPEN = 'The run id';
+/* The labels of the buttons that show and hide the run ID. */
+const OPEN = 'Show the run ID';
 const CLOSE = 'Close';
 
-/** Return the control that opens a run's identifier, and the callout.
+/** Return the button that shows a run's ID, and the panel it opens.
  *
- * The two are returned together rather than as one element because
- * the caller puts them in different places: the control belongs
- * beside the row's other controls, and the callout below the whole
- * row, where it has the width to hold an identifier without wrapping
- * it.
+ * Returns the button and the panel separately, so that the panel can be
+ * below the row.
  *
- * @param {Object} run A run, as the contract lists it.
- * @param {string} named What to call the run in the label a screen
- *     reader reads, so that a page of these says which is which.
- * @returns {Object} The 'info' control and the 'callout' it opens.
+ * @param {Object} run A run from the API.
+ * @param {string} named The run's name for screen readers.
+ * @returns {Object} The 'info' button and its 'callout' panel.
  */
 export function runIdCallout(run, named) {
   const copy = el(
@@ -75,12 +60,8 @@ export function runIdCallout(run, named) {
     icon('x')
   );
 
-  /* One line, in the order somebody reads it: what the value is, the
-   * value, and the two things to do with it.  The close control is
-   * last and in the flow rather than in a corner, because the box is
-   * only as wide as its contents now and a corner would sit over
-   * them. Where the row is too narrow to hold all of it -- the run
-   * picker's 372px panel -- it wraps rather than being cut. */
+  /* The ID, the copy button, and the close button, in that order. The
+   * contents wrap if the row is too narrow. */
   const callout = el(
     'div',
     { class: 'run-id-callout', hidden: true },
@@ -103,13 +84,11 @@ export function runIdCallout(run, named) {
     icon('info')
   );
 
-  /** Open it or shut it, from either control.
+  /** Open or close the panel, from either button.
    *
-   * Stated once because two controls change the same thing, and the
-   * attribute a screen reader reads has to move with the panel it
-   * describes whichever of them was pressed.
+   * Update 'aria-expanded' each time the panel opens or closes.
    *
-   * @param {boolean} opening Whether it is being opened.
+   * @param {boolean} opening Whether to open the panel.
    * @returns {void}
    */
   function show(opening) {

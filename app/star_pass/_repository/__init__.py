@@ -1,22 +1,15 @@
 #!/usr/bin/env python3
-""" Stored state, reached only through these classes.
+""" Repositories for the database.
 
-    Every statement that touches the database is in this package.  A
-    caller asks for records and passes records back; it never builds a
-    query, and no SQL appears outside these modules.
+    All SQL for stored records is in this package. Callers use records,
+    and not SQL.
 
-    One repository per thing with a lifetime of its own, and a module
-    each.  The sent record and the idempotency reservations are two
-    rather than one: they answer which rows a run has put into Amplify
-    and what an already-made request answered, and a key covers many
-    shifts, so neither is a column of the other.
+    Each type of record has its own repository.
 
-    A run owns the opportunities it resolved, a revision owns its
-    events, and an event owns its roles, so each is read and written
-    whole.
+    Read and write a run's opportunities, a revision's events, and an
+    event's roles as complete sets.
 
-    Times recorded here are ISO-8601 UTC.  A caller converts to the
-    league's zone for display.
+    Stored times are in ISO 8601 UTC format.
 """
 
 # Imports - Local

@@ -1,21 +1,12 @@
 #!/usr/bin/env python3
-""" The service, assembled.
+""" Create the API service.
 
-    A factory rather than a module level application object, so a test
-    builds one per test and configuration is read when a server starts
-    rather than when something imports this module.  The command line
-    client imports the core the same way and does not acquire a server
-    by doing so.
+    'create_app' is a factory, so a test can build its own application.
 
-    The routes carry no domain logic.  They call the core and turn what
-    it returns into a response, which keeps the command line client and
-    this service able to do the same things.
+    Routes call the core or the contract package, and return the result.
 
-    What happens when the service starts is here too, because it is
-    part of what the application is: a job the last process was holding
-    is ended, the one that runs new work is created and shut down with
-    the service, and the retention policy is applied and goes on being
-    applied.
+    At startup, the service ends jobs that did not finish, starts the
+    job runner, and applies the retention policy.
 """
 
 # Imports - Python Standard Library
@@ -57,34 +48,27 @@ logger = get_logger(__name__)
 async def lifespan(
         api: FastAPI
 ) -> AsyncIterator[None]:
-    """ End what the last process was holding, and run what comes next.
+    """ End unfinished jobs, and start the job runner.
 
-        A job left queued or running belongs to a process that no
-        longer exists.  They are ended before the service answers
-        anything, so nobody reads a status that is about to change.
+        Ends queued and running jobs from an earlier process before the
+        service accepts requests.
 
-        Nothing is resumed.  An interrupted job is picked up again
-        only when somebody asks, because a send that resumed itself
-        would write to a live volunteer system from state rebuilt
-        after a crash.
+        Do not resume jobs automatically. A resumed send writes to
+        Amplify, so a user must request it.
 
-        Retention is applied here as well and then on an interval.
-        Both halves are needed: a process can stand for a year, and a
-        service restarted often would never reach an interval sweep.
+        Applies the retention policy at startup, and then at a regular
+        interval.
 
         Args:
             api (FastAPI):
-                The application starting up.
+                The application that is starting.
 
         Yields:
             None:
-                While the service is running.
+                Runs the service until it stops.
     """
 
-    # The server has finished configuring its own logging by now, so
-    # this is the moment its lines can be sent the same way as the
-    # application's.  Done at import it would be undone as uvicorn
-    # booted.
+    # Uvicorn configures its loggers before this point.
     send_server_logs_the_same_way()
 
     interrupted = in_database(
@@ -96,18 +80,15 @@ async def lifespan(
     if interrupted:
         jobs, them = ('job', 'it') if interrupted == 1 else ('jobs', 'them')
         message = (
-            f'Ended {interrupted} interrupted {jobs} at startup. You may '
-            f'resume {them} from the web interface.'
+            f'Marked {interrupted} {jobs} as interrupted at startup. You '
+            f'may resume {them} from the web UI.'
         )
         logger.warning(message)
 
     await _sweep_once()
 
     api.state.runner = JobRunner(connect=open_connection)
-    # Held on the application beside the runner, for the same reason:
-    # both outlive a request and both have to be stopped when the
-    # service is, so whatever shuts them down has to be able to find
-    # them.
+    # Stored on the application, so that shutdown can stop it.
     api.state.sweeping = asyncio.create_task(_sweeping())
 
     try:
@@ -116,27 +97,20 @@ async def lifespan(
     finally:
         api.state.sweeping.cancel()
 
-        # Awaited rather than left cancelled, so the process does not
-        # exit with a sweep half written.
+        # Wait for the sweep to stop.
         with suppress(asyncio.CancelledError):
             await api.state.sweeping
 
-        # Waits, so a job in hand records how it ended rather than
-        # being left for the next start to sweep.
+        # Wait for the active job to record its result.
         api.state.runner.shutdown()
 
 
 async def _sweep_once() -> None:
-    """ Apply the retention policy, and carry on whatever it did.
+    """ Apply the retention policy, and log any failure.
 
-        On a thread, because the sweep opens a connection and works
-        against SQLite: run on the event loop it would hold up every
-        request for as long as it took.
+        Uses a worker thread, because SQLite calls block the event loop.
 
-        A sweep that fails is logged and nothing else happens.
-        Retention falling behind is a thing to fix; it is not a reason
-        to refuse to start, and it is not a reason for a service that
-        has been running for months to stop.
+        A failure does not stop the service.
 
         Args:
             None.
@@ -155,10 +129,10 @@ async def _sweep_once() -> None:
 
 
 async def _sweeping() -> None:
-    """ Apply the retention policy again, on the interval.
+    """ Apply the retention policy at each interval.
 
-        The first one has already happened by the time this starts, so
-        this waits before sweeping rather than after.
+        Waits before each sweep, because the first sweep runs at
+        startup.
 
         Args:
             None.
@@ -175,62 +149,47 @@ async def _sweeping() -> None:
 def operation_id(
         route: APIRoute
 ) -> str:
-    """ Return the name an operation is published under.
+    """ Return an operation's ID for the specification.
 
-        The name of the function serving the route, rather than the
-        default built from its method and path.  The identifier is
-        what a generated client names its methods after, so 'get_run'
-        reads as a method and
-        'get_run_v1_runs__run_id__get' does not.
+        Uses the route's function name. Generated clients use the
+        operation ID as a method name.
 
         Args:
             route (APIRoute):
-                The route being published.
+                The route to name.
 
         Returns:
             identifier (str):
-                What to call the operation in the specification.
+                The operation's ID in the specification.
     """
 
     return route.name
 
 
 def create_app() -> FastAPI:
-    """ Build the service.
+    """ Create the API service.
 
         Args:
             None.
 
         Raises:
             ConfigurationError:
-                If the service is not configured to authenticate
-                anyone, or holds no credential for the services it
-                calls.  Raised here rather than at the first request,
-                so a deployment missing a value fails at startup
-                instead of when someone tries to use it.
+                If a required setting is missing or invalid.
 
         Returns:
             api (FastAPI):
-                The application, with its routes and error handling in
-                place.
+                The application, with its routes and error handlers.
     """
 
     check_configuration()
 
-    # The upstream credentials, checked beside the service's own and
-    # through the core's gate rather than '_security', which decides
-    # who is calling and holds nothing about who is being called.
-    # Without this the service starts, answers, and fails inside a
-    # job: a collect after minting a run, and a send partway through,
-    # leaving it 'partly_sent'.
+    # Check the upstream credentials at startup. A missing credential
+    # can stop a send after it creates some shifts.
     require_env_vars(
         'AMPLIFY_TOKEN',
         'GCAL_TOKEN',
 
-        # Beside the credentials because the failure is the same
-        # shape: without these a collection reads a calendar this
-        # deployment does not own, or none at all.  They carry no
-        # default for that reason.
+        # The calendar IDs have no default values.
         'GCAL_EVENTS_CAL_ID',
         'GCAL_PRACTICES_CAL_ID'
     )
@@ -245,8 +204,7 @@ def create_app() -> FastAPI:
         redoc_url=_defaults.API_REDOC_PATH,
         openapi_url=_defaults.API_OPENAPI_PATH,
         generate_unique_id_function=operation_id,
-        # Every failure is a problem document, so the generated
-        # specification says so once here rather than on each route.
+        # All errors are problem documents.
         responses={
             'default': {
                 'description': 'A problem document (RFC 9457).',

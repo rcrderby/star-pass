@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-""" What the front-end service raises when it cannot run.
+""" The frontend service's exceptions.
 
     Separate from the core's exceptions, because this package must not
     import the core.
@@ -7,4 +7,4 @@
 
 
 class ConfigurationError(Exception):
-    """ The service cannot run on what it was given. """
+    """ A required setting is missing or invalid. """

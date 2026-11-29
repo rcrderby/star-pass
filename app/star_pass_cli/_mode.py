@@ -1,15 +1,11 @@
 #!/usr/bin/env python3
-""" Which of the two modes a command runs in.
+""" Choose the local database or the API for a command.
 
-    Local by default and remote only when told.  The command line
-    client must not acquire a server as a dependency, so nothing here
-    reaches for one unless an address was supplied -- and the default
-    path opens a database rather than a socket.
+    The default is local mode, which uses the database. Remote mode
+    requires the API service's address.
 
-    The address may come from a flag or from the environment, and the
-    flag wins.  A flag is what somebody types for one command; the
-    environment is what a shell carries for a session, and the more
-    specific of the two is the one they meant.
+    The command line option for the address overrides the environment
+    variable.
 """
 
 # Imports - Python Standard Library
@@ -22,12 +18,10 @@ from star_pass._logging import get_logger
 from star_pass_client import Client, LocalClient
 
 # Constants
-# Where a service is, when one is being used at all.
+# The variable with the API address, which is optional.
 API_URL_VARIABLE = 'STAR_PASS_API_URL'
 
-# What the client presents to it.  The same value the service checks
-# against: one principal holds every scope while the credential is a
-# static token, so there is no second value to carry.
+# The API token, which the API service also reads.
 API_TOKEN_VARIABLE = 'STAR_PASS_API_TOKEN'  # nosec B105
 
 # Module logger
@@ -37,16 +31,16 @@ logger = get_logger(__name__)
 def service_url(
         supplied: Optional[str] = None
 ) -> Optional[str]:
-    """ Return the address of the service to use, if any.
+    """ Return the API address, if it is set.
 
         Args:
             supplied (str, optional):
-                What the command line asked for.  Defaults to None,
-                which falls back to the environment.
+                The address from the command line. Defaults to None,
+                which uses the environment variable.
 
         Returns:
             url (str | None):
-                Where the service is, or None to work locally.
+                The API address, or None to use the local database.
     """
 
     return supplied or getenv(API_URL_VARIABLE) or None
@@ -55,22 +49,21 @@ def service_url(
 def client_for(
         api_url: Optional[str] = None
 ) -> Union[Client, LocalClient]:
-    """ Return the client a command should ask.
+    """ Return the client for a command.
 
         Args:
             api_url (str, optional):
-                Where the service is.  Defaults to None, which falls
-                back to the environment and then to working locally.
+                The API service's address. Defaults to None, which uses
+                the environment variable, or local mode if it is not
+                set.
 
         Raises:
             ConfigurationError:
-                If a service was named and no credential is set.  The
-                alternative is a request that fails with a 401 after
-                the command looked like it was working.
+                If there is an address but no API token.
 
         Returns:
             client (Client | LocalClient):
-                Something answering the contract's operations.
+                The remote or local client.
     """
 
     url = service_url(supplied=api_url)
@@ -82,9 +75,8 @@ def client_for(
 
     if not token:
         message = (
-            f'{API_TOKEN_VARIABLE} is not set, and {url} will not '
-            'answer without it. Set it, or leave the service address '
-            'unset to read the local database instead.'
+            f'{API_TOKEN_VARIABLE} is not set, and {url} requires it. Set '
+            'it, or remove the API address to use the local database.'
         )
         logger.error(message)
         raise ConfigurationError(message)

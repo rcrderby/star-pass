@@ -1,13 +1,8 @@
 #!/usr/bin/env python3
-""" The command line client's reading of a run's change log.
+""" Tests for showing a run's change log in the command line interface.
 
-    Its own module rather than a class in 'test_cli_commands.py',
-    which is near the thousand-line cap the linter holds a module to.
-
-    What it is mostly about is the wording: the contract publishes
-    what was done and the values it carried, and this client puts them
-    into a sentence.  A test binding that map to the core's own tuple
-    is what stops an action reaching a table as 'set_category'.
+    The API returns each action and its values, and the command line has
+    their text. These tests check that every action has text.
 """
 
 # pylint: disable=missing-function-docstring,missing-class-docstring
@@ -27,10 +22,8 @@ from star_pass._records import (
 )
 from star_pass_cli import _render
 
-# What each action carries beyond the events it was done to.  A
-# wording asking for a value its action never has leaves the
-# placeholder in the line; one that does not ask for the value its
-# action does have throws it away.
+# Each action's values, in addition to its events. The text must use
+# all of these values, and no others.
 CARRIED = {
     OP_SET_CATEGORY: {'category'},
     OP_SET_START: {'time'},
@@ -41,7 +34,7 @@ CARRIED = {
 
 
 def an_entry(**values: Any) -> Dict[str, Any]:
-    """ Return one entry as an answer carries it. """
+    """ Return an entry from a response. """
     entry: Dict[str, Any] = {
         'id': 1,
         'revision': 1,
@@ -63,16 +56,12 @@ def an_entry(**values: Any) -> Dict[str, Any]:
 
 class TestTheWordings:
     def test_every_action_the_core_publishes_is_worded(self) -> None:
-        # An action with no wording reaches the table as its
-        # identifier, which is written for a program to branch on.
         assert set(_render.LOG_ACTION_PHRASES) == set(LOG_ACTIONS)
 
     def test_no_wording_is_for_an_action_that_does_not_exist(
         self
     ) -> None:
-        # The direction that catches an action being renamed rather
-        # than added: the wording would survive and nothing would say
-        # it is now unreachable.
+        # There must not be any text for an action that does not exist.
         for action in _render.LOG_ACTION_PHRASES:
             assert action in LOG_ACTIONS
 
@@ -81,8 +70,6 @@ class TestTheWordings:
             assert wording != action
 
     def test_every_wording_names_what_it_was_done_to(self) -> None:
-        # Every action is done to an event, and a line that did not
-        # say which reads as a change to nothing in particular.
         for wording in _render.LOG_ACTION_PHRASES.values():
             assert '{subject}' in wording
 
@@ -100,7 +87,6 @@ class TestWhatALineSays:
         assert line == 'Removed "Adult Scrimmages".'
 
     def test_a_selection_is_counted(self) -> None:
-        # A line listing thirty titles is one nobody reads.
         line = _render.log_words(
             entry=an_entry(subject=None, subjectCount=30)
         )
@@ -108,13 +94,15 @@ class TestWhatALineSays:
         assert line == 'Removed 30 events.'
 
     def test_a_nudge_later_says_later(self) -> None:
-        # The entry carries signed minutes, and the direction is a
-        # word this client chooses.
+        # The entry has positive or negative minutes. The text has the
+        # direction.
         line = _render.log_words(
             entry=an_entry(action=OP_NUDGE, minutes=30)
         )
 
-        assert line == 'Moved "Adult Scrimmages" 30 minutes later.'
+        assert line == (
+            'Moved the shift times for "Adult Scrimmages" 30 minutes later.'
+        )
 
     def test_a_nudge_earlier_says_earlier_and_drops_the_sign(
         self
@@ -123,20 +111,23 @@ class TestWhatALineSays:
             entry=an_entry(action=OP_NUDGE, minutes=-15)
         )
 
-        assert line == 'Moved "Adult Scrimmages" 15 minutes earlier.'
+        assert line == (
+            'Moved the shift times for "Adult Scrimmages" 15 minutes earlier.'
+        )
 
     def test_a_nudge_of_one_minute_says_minute(self) -> None:
         line = _render.log_words(
             entry=an_entry(action=OP_NUDGE, minutes=1)
         )
 
-        assert line == 'Moved "Adult Scrimmages" 1 minute later.'
+        assert line == (
+            'Moved the shift times for "Adult Scrimmages" 1 minute later.'
+        )
 
     def test_a_category_is_shown_by_the_key_the_run_names_it_by(
         self
     ) -> None:
-        # The same identifier the EVENTS table shows in its own
-        # category column, so a reader matches the two by eye.
+        # The EVENTS table also shows this ID.
         line = _render.log_words(
             entry=an_entry(
                 action=OP_SET_CATEGORY,
@@ -147,8 +138,7 @@ class TestWhatALineSays:
         assert 'junior_scrimmage' in line
 
     def test_slots_are_shown_against_the_need_id(self) -> None:
-        # The identifier the OPPORTUNITIES table lists beside its
-        # title, for the same reason.
+        # The OPPORTUNITIES table also shows this ID.
         line = _render.log_words(
             entry=an_entry(
                 action=OP_SET_SLOTS,
@@ -158,7 +148,7 @@ class TestWhatALineSays:
         )
 
         assert line == (
-            'Set 4 volunteers wanted on "Adult Scrimmages" for '
+            'Set 4 volunteer slots for "Adult Scrimmages" in '
             'opportunity 905196.'
         )
 
@@ -168,14 +158,12 @@ class TestWhatALineSays:
         )
 
         assert line == (
-            'Set 1 volunteer wanted on "Adult Scrimmages" for '
+            'Set 1 volunteer slot for "Adult Scrimmages" in '
             'opportunity 905196.'
         )
 
     def test_an_action_with_no_wording_is_shown_as_itself(self) -> None:
-        # A line with a gap in it is more use than a line that cannot
-        # be written, which is what an entry from before the actions
-        # were recorded would otherwise produce.
+        # Use the action's name if it has no text.
         line = _render.log_words(entry=an_entry(action=''))
 
         assert line == ''
@@ -192,4 +180,6 @@ class TestARunShowsItsLog:
         shown = capsys.readouterr().out
 
         assert 'CHANGE LOG' in shown
-        assert 'Moved "Adult Scrimmages" 30 minutes later.' in shown
+        assert (
+            'Moved the shift times for "Adult Scrimmages" 30 minutes later.'
+        ) in shown

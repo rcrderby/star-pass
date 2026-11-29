@@ -1,40 +1,27 @@
 #!/usr/bin/env python3
-""" How a diagram is drawn, with no opinion about what is in one.
+""" Draw a diagram as an SVG file.
 
-    The shapes below say what a picture is made of - a box, a network
-    frame, an arrow, a note - and 'render' turns one into SVG. What
-    goes where is 'generate_architecture.py' beside this, which is
-    also the command that writes the files.
+    A diagram has boxes, frames, arrows, and notes, and 'render' creates
+    its SVG. 'generate_architecture.py' contains the diagrams and writes
+    the files.
 
-    Split from it because the two change on different occasions: this
-    half is stable, and the half naming the boxes moves whenever the
-    deployment does. Together they came to twenty lines short of the
-    thousand-line cap, which is a poor place to be when the thing that
-    grows is a list of boxes.
-
-    Nothing here parses SVG or builds it through a document tree: the
-    output is written a line at a time so that it diffs a line at a
-    time, which is most of what makes a generated picture reviewable.
+    Each SVG element is on its own line, so that changes are easy to
+    review.
 """
 
 # Imports - Python Standard Library
 from html import escape
 from typing import Dict, NamedTuple, Tuple
 
-# The ink.  A light ground is painted explicitly rather than left
-# transparent: these files are read on a page whose theme is the
-# reader's, and text with no ground of its own disappears against a
-# dark one.
+# The background and text colors. The background is always light, so
+# that the text can be read on a page with a dark theme.
 GROUND = '#ffffff'
 INK = '#0f172a'
 MUTED = '#475569'
 LINE = '#334155'
 FRAME_INK = '#64748b'
 
-# Fill and stroke per kind of box.  A kind is a role in the drawing,
-# not a technology: what matters to a reader is which boxes are
-# processes this repository ships, which are somebody else's service,
-# and which one is the state that outlives a container.
+# The fill and border colors for each kind of box.
 KINDS: Dict[str, Tuple[str, str]] = {
     'actor': ('#fff7ed', '#f97316'),
     'service': ('#eef2ff', '#6366f1'),
@@ -43,9 +30,7 @@ KINDS: Dict[str, Tuple[str, str]] = {
     'flow': ('#f8fafc', '#6366f1')
 }
 
-# Size, weight, colour and alignment per named style.  One table
-# rather than an argument list, so a text element is placed by saying
-# what it is.
+# The size, weight, color, and alignment of each text style.
 STYLES: Dict[str, Tuple[int, str, str, str]] = {
     'title': (15, '700', INK, 'start'),
     'section': (12, '700', INK, 'start'),
@@ -56,17 +41,14 @@ STYLES: Dict[str, Tuple[int, str, str, str]] = {
     'note': (11, '400', MUTED, 'start')
 }
 
-# What a character costs, as a fraction of the font size.  An estimate,
-# because measuring text needs the font and the standard library has
-# no way to ask.  Deliberately generous: the cost of guessing high is a
-# box wider than it had to be, and the cost of guessing low is a label
-# that runs out past its own border in the picture.
+# The estimated width of a character, as a fraction of the font size. It
+# is larger than most characters, so that labels fit inside their boxes.
 ADVANCE = 0.58
 
-# Room left between a label and the border of the box it sits in.
+# The space between a label and its box's border.
 PADDING = 12
 
-# The gap between two lines of text inside a box.
+# The space between lines of text in a box.
 LEADING = 16
 
 FONT = (
@@ -76,38 +58,28 @@ FONT = (
 
 
 class LabelTooWide(Exception):
-    """ A label does not fit the box it was given.
-
-        Raised while generating rather than reported afterwards: a
-        picture whose text has escaped its border is not worth
-        committing, and the number to change is in this file.
-    """
+    """ A label is too wide for its box. """
 
 
 class NoSuchAnchor(Exception):
-    """ An arrow names a box or a side the diagram does not hold.
-
-        Refused by name for the reason 'LabelTooWide' is: the mistake
-        is a typo in this file, and a message naming the arrow says so
-        where a lookup failure would only say a key was missing.
-    """
+    """ An arrow uses a box or a side that does not exist. """
 
 
 class Box(NamedTuple):
-    """ A labelled rectangle, and where it sits.
+    """ A box with a label.
 
         Attributes:
             name (str):
-                What an edge calls this box.  Not drawn.
+                The name that arrows use for this box. It is not drawn.
 
             kind (str):
-                A key of 'KINDS', which decides the colours.
+                A key of 'KINDS', which sets the colors.
 
             at (Tuple[int, int, int, int]):
-                Left, top, width and height.
+                The left position, top position, width, and height.
 
             lines (Tuple[str, ...]):
-                The heading, then whatever qualifies it.
+                The heading, and any other lines.
     """
 
     name: str
@@ -117,14 +89,14 @@ class Box(NamedTuple):
 
 
 class Frame(NamedTuple):
-    """ A dashed rectangle drawn behind boxes, naming what holds them.
+    """ A dashed rectangle drawn behind a group of boxes.
 
         Attributes:
             label (str):
-                Drawn inside the bottom left corner.
+                The text in the bottom left corner.
 
             at (Tuple[int, int, int, int]):
-                Left, top, width and height.
+                The left position, top position, width, and height.
     """
 
     label: str
@@ -132,28 +104,28 @@ class Frame(NamedTuple):
 
 
 class Edge(NamedTuple):
-    """ An arrow from the side of one box to the side of another.
+    """ An arrow between the sides of two boxes.
 
         Attributes:
             start (str):
-                'box:side', where a side is left, right, top or bottom.
+                'box:side', where the side is left, right, top, or
+                bottom.
 
             end (str):
-                The same, for the box the arrow points at.
+                The end of the arrow, in the same format.
 
             label (str):
-                Drawn beside the middle of the arrow.  May be empty.
+                The text next to the middle of the arrow. May be empty.
 
             dashed (bool):
-                True for a path something is watched over rather than
-                driven by.
+                True for a path that is only watched.
 
             both_ways (bool):
-                True where the arrow has a head at each end.
+                True if the arrow has a head at each end.
 
             shift (Tuple[int, int]):
-                How far to slide each end along its own side, which is
-                what keeps two arrows meeting one box apart.
+                How far to move each end along its side. This separates
+                two arrows that use the same side.
     """
 
     start: str
@@ -165,14 +137,14 @@ class Edge(NamedTuple):
 
 
 class Note(NamedTuple):
-    """ A line of text placed on its own.
+    """ A line of text that is not in a box.
 
         Attributes:
             at (Tuple[int, int]):
-                Where the text starts.
+                The text's position.
 
             text (str):
-                What it says.
+                The note's text.
 
             style (str):
                 A key of 'STYLES'.
@@ -184,36 +156,36 @@ class Note(NamedTuple):
 
 
 class Diagram(NamedTuple):
-    """ Everything one picture is made of.
+    """ A diagram and everything in it.
 
         Attributes:
             name (str):
-                The file's name, without a suffix.
+                The file's name, without its extension.
 
             title (str):
-                Drawn at the top, and the accessible name of the file.
+                The text at the top, and the file's accessible name.
 
             description (str):
-                What the picture shows, for a reader who cannot see it.
+                A description of the diagram for screen readers.
 
             size (Tuple[int, int]):
-                Width and height.
+                The width and height.
 
             frames (Tuple[Frame, ...]):
-                Drawn first, behind everything.
+                The frames, which are drawn first.
 
             boxes (Tuple[Box, ...]):
-                Drawn over the frames.
+                The boxes, which are drawn over the frames.
 
             edges (Tuple[Edge, ...]):
-                Drawn over the boxes.
+                The arrows, which are drawn over the boxes.
 
             notes (Tuple[Note, ...]):
-                Text belonging to no box.
+                The text that is not in a box.
 
             rules (Tuple[int, ...]):
-                Heights of the full width lines that divide the
-                picture into sections.
+                The heights of the lines that divide the diagram into
+                sections.
     """
 
     name: str
@@ -231,7 +203,7 @@ def _width_of(
         text: str,
         style: str
 ) -> float:
-    """ Estimate how wide a line of text will be drawn.
+    """ Estimate the width of a line of text.
 
         Args:
             text (str):
@@ -242,7 +214,7 @@ def _width_of(
 
         Returns:
             width (float):
-                The estimate, in the same units as the drawing.
+                The estimated width, in the diagram's units.
     """
 
     size = STYLES[style][0]
@@ -253,18 +225,18 @@ def _width_of(
 def _check_fit(
         box: Box
 ) -> None:
-    """ Refuse a box whose own text does not fit inside it.
+    """ Raise an error if a box's text does not fit.
 
         Args:
             box (Box):
-                The box to measure.
+                The box to check.
 
         Returns:
             None.
 
         Raises:
             LabelTooWide:
-                When a line needs more room than the box leaves it.
+                When a line is too wide for its box.
     """
 
     _, _, width, _ = box.at
@@ -288,22 +260,22 @@ def _text(
         content: str,
         style: str
 ) -> str:
-    """ Draw one line of text.
+    """ Draw a line of text.
 
         Args:
             at (Tuple[int, int]):
-                Where the line sits.  What the coordinate means depends
-                on the style's own alignment.
+                The text's position, which depends on the style's
+                alignment.
 
             content (str):
-                What it says.
+                The text to draw.
 
             style (str):
                 A key of 'STYLES'.
 
         Returns:
             element (str):
-                One SVG element.
+                An SVG element.
     """
 
     size, weight, fill, anchor = STYLES[style]
@@ -319,20 +291,18 @@ def _text(
 def _draw_frame(
         frame: Frame
 ) -> Tuple[str, ...]:
-    """ Draw a network's dashed border and its name.
+    """ Draw a network's border and name.
 
-        The name goes inside the bottom left corner.  Along the top is
-        where a reader looks for it, and it is also where the boxes
-        are: a frame drawn snugly enough to say what it holds has no
-        room up there, and the label ends up written over a box.
+        The label is in the bottom left corner, because the boxes are
+        near the top.
 
         Args:
             frame (Frame):
-                What to draw.
+                The item to draw.
 
         Returns:
             elements (Tuple[str, ...]):
-                The rectangle and its label.
+                The border and the name.
     """
 
     x, y, width, height = frame.at
@@ -352,15 +322,15 @@ def _draw_frame(
 def _draw_box(
         box: Box
 ) -> Tuple[str, ...]:
-    """ Draw a box and the lines of text inside it.
+    """ Draw a box and its text.
 
         Args:
             box (Box):
-                What to draw.  Measured first.
+                The box, which is checked first.
 
         Returns:
             elements (Tuple[str, ...]):
-                The rectangle, then one element per line.
+                The box, and an element for each line of text.
     """
 
     _check_fit(box=box)
@@ -393,32 +363,32 @@ def _anchor(
         spec: str,
         shift: int
 ) -> Tuple[int, int]:
-    """ Work out where on a box an arrow meets it.
+    """ Return the position where an arrow meets a box.
 
         Args:
             boxes (Dict[str, Box]):
-                Every box in the diagram, by name.
+                The diagram's boxes, by name.
 
             spec (str):
-                'box:side', where a side is left, right, top or bottom.
+                'box:side', where the side is left, right, top, or
+                bottom.
 
             shift (int):
-                How far to slide the point along that side.
+                How far to move the position along the side.
 
         Raises:
             NoSuchAnchor:
-                When the spec names a box the diagram does not hold,
-                or a side a box does not have.
+                If the box or the side does not exist.
 
         Returns:
             point (Tuple[int, int]):
-                Where the arrow starts or ends.
+                The start or end of the arrow.
     """
 
     name, side = spec.split(':')
 
     if name not in boxes:
-        raise NoSuchAnchor(f'"{spec}" names no box in this diagram.')
+        raise NoSuchAnchor(f'"{spec}" uses a box that is not in this diagram.')
 
     x, y, width, height = boxes[name].at
     middles = {
@@ -430,8 +400,8 @@ def _anchor(
 
     if side not in middles:
         raise NoSuchAnchor(
-            f'"{spec}" names no side of a box. A side is one of '
-            f'{", ".join(sorted(middles))}.'
+            f'"{spec}" uses a side that does not exist. Use one of: '
+            f"{', '.join(sorted(middles))}."
         )
 
     return middles[side]
@@ -441,18 +411,18 @@ def _draw_edge(
         boxes: Dict[str, Box],
         edge: Edge
 ) -> Tuple[str, ...]:
-    """ Draw an arrow, and its label if it carries one.
+    """ Draw an arrow and its label.
 
         Args:
             boxes (Dict[str, Box]):
-                Every box in the diagram, by name.
+                The diagram's boxes, by name.
 
             edge (Edge):
-                What to draw.
+                The item to draw.
 
         Returns:
             elements (Tuple[str, ...]):
-                The line, and the label where there is one.
+                The arrow, and its label if it has one.
     """
 
     start_shift, end_shift = edge.shift
@@ -482,22 +452,21 @@ def _draw_label(
         at: Tuple[int, int],
         text: str
 ) -> Tuple[str, str]:
-    """ Draw an arrow's label on a ground of its own.
+    """ Draw an arrow's label on a background.
 
-        A network's border runs between the two boxes an arrow joins,
-        which is exactly where the label goes, so the label is drawn
-        over a patch of the background rather than over the dashes.
+        The label has a background, because a frame's border can be
+        behind it.
 
         Args:
             at (Tuple[int, int]):
-                Where the text sits, horizontally centred.
+                The horizontal center of the text.
 
             text (str):
-                What the label says.
+                The label's text.
 
         Returns:
             elements (Tuple[str, str]):
-                The patch, then the text.
+                The background and the text.
     """
 
     x, y = at
@@ -513,15 +482,16 @@ def _draw_label(
 def render(
         diagram: Diagram
 ) -> str:
-    """ Draw a whole diagram.
+    """ Draw a diagram.
 
         Args:
             diagram (Diagram):
-                What to draw.
+                The item to draw.
 
         Returns:
             document (str):
-                The SVG, one element to a line, ending in a newline.
+                The SVG, with one element on each line and a newline at
+                the end.
     """
 
     width, height = diagram.size

@@ -1,21 +1,18 @@
 #!/usr/bin/env python3
-""" Putting a revision's shifts into Amplify.
+""" Send a revision's shifts to Amplify.
 
-    The only thing star-pass does that cannot be undone.  Amplify has
-    no way to take a shift back, so everything here is arranged around
-    one question: does this row already exist?
+    A send cannot be undone. Always check for existing shifts before
+    creating any.
 
-    **One request per opportunity, not per shift.**  Idempotency is
-    unaffected: the record is per shift, keyed by the run and the four
-    columns a row is identified by, and so is the decision to skip.
+    **Sends one request for each opportunity.** Each shift has its own
+    record, and existing shifts are skipped.
 
-    **A batch cannot record a partial success.**  A request whose
-    answer never arrives leaves the run not knowing whether those rows
-    landed, so nothing is recorded, the run is left 'partly_sent', and
-    the next attempt sends the difference.
+    **Records a batch only after its request succeeds.** If there is no
+    response, the run is 'partly_sent', and the next send creates the
+    missing shifts.
 
-    **Each opportunity is read in the step that sends to it**, not all
-    at the start: minutes can pass between batches.
+    **Reads each opportunity immediately before creating its shifts.**
+    Another user may create shifts during a send.
 """
 
 # Imports - Python Standard Library
@@ -69,15 +66,15 @@ logger = get_logger(__name__)
 def shifts_url(
         need_id: str
 ) -> str:
-    """ Return where an opportunity's shifts are created.
+    """ Return the URL for creating an opportunity's shifts.
 
         Args:
             need_id (str):
-                Amplify need ID.
+                The Amplify need ID.
 
         Returns:
             url (str):
-                The address a create request is sent to.
+                The URL for the request.
     """
 
     return f'{BASE_AMPLIFY_URL}/needs/{need_id}/shifts'
@@ -86,16 +83,12 @@ def shifts_url(
 def _shift_body(
         shift: PlannedShift
 ) -> Dict[str, str]:
-    """ Return one shift as Amplify is asked for it.
+    """ Return a shift for a request to Amplify.
 
-        Amplify takes a start and a length rather than a start and an
-        end, so the length is worked out here from the two times the
-        revision stores -- by the same function that tells a reader how
-        long the shift is, so the number that arrives is the number
-        they were shown.
+        Amplify uses a start time and a duration. Uses the same
+        function as the length shown to users.
 
-        Every value is a string, which is what the published schema
-        asks for.
+        Amplify requires every value to be a string.
 
         Args:
             shift (PlannedShift):
@@ -107,7 +100,7 @@ def _shift_body(
 
         Returns:
             body (Dict[str, str]):
-                The shift, as one item of a create request.
+                The shift's data, for the request.
     """
 
     return {
@@ -125,15 +118,15 @@ def _shift_body(
 def payload_for(
         shifts: Sequence[PlannedShift]
 ) -> Dict[str, Any]:
-    """ Return the body one opportunity's create request carries.
+    """ Return the request body for an opportunity's shifts.
 
         Args:
             shifts (Sequence[PlannedShift]):
-                The shifts to create under it.
+                The shifts to create for the opportunity.
 
         Raises:
             ValueError:
-                If a shift's times are not times.
+                If a shift's times are not valid.
 
         Returns:
             payload (Dict[str, Any]):
@@ -150,7 +143,7 @@ def payload_for(
 def _titles(
         opportunities: Sequence[Opportunity]
 ) -> Dict[str, str]:
-    """ Return what each opportunity is called, by need ID.
+    """ Return each opportunity's title, by need ID.
 
         Args:
             opportunities (Sequence[Opportunity]):
@@ -158,7 +151,7 @@ def _titles(
 
         Returns:
             titles (Dict[str, str]):
-                Titles by need ID.
+                Each need ID and its title.
     """
 
     return {
@@ -173,33 +166,32 @@ def _create(
         shifts: Sequence[PlannedShift],
         timeout: int = HTTP_TIMEOUT
 ) -> Dict[str, Any]:
-    """ Ask Amplify to create one opportunity's shifts.
+    """ Create an opportunity's shifts in Amplify.
 
         Args:
             helpers (Helpers):
-                What the request is sent through.
+                Sends the request to Amplify.
 
             need_id (str):
-                Opportunity to create them under.
+                The need ID of the opportunity.
 
             shifts (Sequence[PlannedShift]):
                 The shifts to create.
 
             timeout (int, optional):
-                HTTP timeout.  Defaults to the configured value.
+                The HTTP timeout. Defaults to the configured value.
 
         Raises:
             UpstreamError:
-                If Amplify cannot be reached or refuses the request.
-                Nothing is recorded for a request that raised, because
-                what it did is exactly what is unknown.
+                If the request fails. Do not record the shifts, because
+                Amplify may not have created them.
 
             ValueError:
-                If a shift's times are not times.
+                If a shift's times are not valid.
 
         Returns:
             payload (Dict[str, Any]):
-                What was sent, for the reporter to describe.
+                The request body, for the reporter.
     """
 
     payload = payload_for(shifts=shifts)
@@ -225,32 +217,31 @@ def _record(
         principal_id: str,
         idempotency_key: str
 ) -> None:
-    """ Write down what one batch created, and that the run has sent.
+    """ Record a batch's shifts, and set the run's status.
 
-        Both in one transaction.  A run holding sent shifts and still
-        calling itself unsent would be one a recollection was willing
-        to replace, and Amplify cannot take those shifts back.
+        Use one transaction, so that a run with sent shifts is never
+        'unsent'. An 'unsent' run can be collected again, but its
+        shifts in Amplify cannot be deleted.
 
         Args:
             connection (sqlite3.Connection):
-                The database to write to.
+                The database connection to write to.
 
             run_id (str):
-                Run whose send created them.
+                The run's ID.
 
             shifts (Sequence[PlannedShift]):
-                The shifts Amplify has just been given.
+                The created shifts.
 
             principal_id (str):
-                Who sent them.
+                The ID of the user who sent the shifts.
 
             idempotency_key (str):
-                The key the send was made under.
+                The send's idempotency key.
 
         Raises:
             ValidationError:
-                If a shift is already recorded, which means the send
-                lost track of what it did.
+                If a shift is already recorded.
 
             UpstreamError:
                 If the record cannot be written.
@@ -278,15 +269,15 @@ def _record(
 def blocked_message(
         blocking: int
 ) -> str:
-    """ Return what to say about a revision that cannot be sent at all.
+    """ Return the error message for a revision that cannot be sent.
 
         Args:
             blocking (int):
-                How many of its events cannot become shifts.
+                The number of events that cannot become shifts.
 
         Returns:
             message (str):
-                What to tell the caller.
+                The message.
     """
 
     if blocking == 1:
@@ -304,17 +295,17 @@ def blocked_message(
 def finished_message(
         run_id: str
 ) -> str:
-    """ Return what to say about a run whose send already finished.
+    """ Return the message for a run that is already sent.
 
-        Shared by the send and the contract.
+        The core and the contract package both use this message.
 
         Args:
             run_id (str):
-                Run the caller asked to send.
+                The run's ID.
 
         Returns:
             message (str):
-                What to tell the caller.
+                The message.
     """
 
     return (
@@ -332,51 +323,46 @@ def claim(
         *,
         held_by: str = JOB_HOLDER_SERVICE
 ) -> Tuple[Optional[IdempotencyRecord], Optional[Job]]:
-    """ Claim a key for a send and record the job, or say who was first.
+    """ Reserve a key for a send and create the job, or return the first
+        one.
 
-        Both in one transaction.  A key reserved against a job that was
-        never written would refuse every later attempt to send that run
-        under it; a job written without the reservation would let a
-        second request start a second one.
+        Uses one transaction, so that each reserved key has a job.
+        Otherwise, the run could be sent twice, or could not be sent
+        with that key.
 
-        Below both callers.  The service claims a key before queuing a
-        job and the command line client claims one before running the
-        work in the call, and a half that reserved without
-        recording, or recorded without reserving, would be a mode where
-        a send could happen twice.
+        The API and the command line both use this function.
 
         Args:
             connection (sqlite3.Connection):
-                The database to write to.
+                The database connection to write to.
 
             run_id (str):
-                Run to send.
+                The ID of the run to send.
 
             key (str):
-                What the caller supplied.
+                The key from the request.
 
             fingerprint (str):
-                What the request asked for, as the caller summarized
-                it, for comparing against a replay.
+                The request's fingerprint.
 
             principal_id (str):
-                Who asked.
+                Who made the request.
 
             held_by (str, optional):
-                Which of 'JOB_HOLDERS' will run the job.  Defaults to
-                the service.
+                Which of 'JOB_HOLDERS' runs the job. Defaults to the
+                service.
 
         Raises:
             ValidationError:
-                If there is no such run, or neither can be written.
+                If there is no such run, or a record cannot be saved.
 
             UpstreamError:
                 If the database refuses the write.
 
         Returns:
             claimed (Tuple[IdempotencyRecord | None, Job | None]):
-                The reservation that was already there and no job, or
-                no reservation and the job this call started.
+                The existing reservation and no job, or no reservation
+                and the new job.
     """
 
     with transaction(connection=connection):
@@ -402,11 +388,11 @@ def claim(
 def _refuse(
         message: str
 ) -> None:
-    """ Log why the send will not happen, and stop it.
+    """ Log why a send is refused, and raise an error.
 
         Args:
             message (str):
-                What to tell the caller, written for a person.
+                The message for the user.
 
         Raises:
             ValidationError:
@@ -423,32 +409,26 @@ def _refuse(
 
 @dataclass(frozen=True)
 class _Sending:
-    """ What every batch of one send works from.
-
-        A record rather than five parameters repeated per batch: they
-        describe one send and always travel together, and a batch that
-        was given a different key or a different principal from the
-        batch beside it would be a send whose record disagreed with
-        itself.
+    """ The values that every batch in a send uses.
 
         Attributes:
             connection (sqlite3.Connection):
-                The database to write to.
+                The database connection to write to.
 
             helpers (Helpers):
-                What the Amplify requests are sent through.
+                Sends the requests to Amplify.
 
             run_id (str):
-                Run being sent.
+                The run's ID.
 
             titles (Dict[str, str]):
-                What each opportunity is called, by need ID.
+                Each need ID and its title.
 
             principal_id (str):
-                Who asked.
+                Who made the request.
 
             idempotency_key (str):
-                The key the send was made under.
+                The send's idempotency key.
     """
 
     connection: sqlite3.Connection
@@ -466,43 +446,39 @@ def _send_to(
         index: int,
         reporter: Reporter
 ) -> Sequence[PlannedShift]:
-    """ Read one opportunity, create what it is missing, record it.
+    """ Create an opportunity's missing shifts, and record them.
 
-        The read happens here rather than once for the whole run,
-        immediately before the request that acts on it.  Minutes can
-        pass between the first opportunity and the last, and a shift
-        created in that time by anything else would otherwise be
-        created twice.
+        Read the opportunity immediately before creating its shifts,
+        because another user may create them during the send.
 
         Args:
             sending (_Sending):
-                What the send works from.
+                The send's settings.
 
             need_id (str):
-                Opportunity to send to.
+                The need ID of the opportunity.
 
             wanted (Sequence[PlannedShift]):
-                The shifts the revision asks for under it.
+                The revision's shifts for the opportunity.
 
             index (int):
-                Position of this opportunity in the send, from one, for
-                the report.
+                The opportunity's position in the send, starting at 1.
 
             reporter (Reporter):
-                Where progress is described.
+                Reports the progress.
 
         Raises:
             UpstreamError:
-                If the opportunity cannot be read, or Amplify refuses
-                the create request.
+                If the opportunity cannot be read, or its shifts cannot
+                be created.
 
             ValidationError:
-                If a shift is already in this run's sent record.
+                If a shift is already recorded for the run.
 
         Returns:
             created (Sequence[PlannedShift]):
-                The shifts this batch created, which is empty when
-                Amplify already had all of them.
+                The created shifts. Empty if they were all already in
+                Amplify.
     """
 
     reporter.step_started(
@@ -519,9 +495,8 @@ def _send_to(
         shifts=wanted,
         existing=existing
     )
-    # An opportunity Amplify already holds every shift for is one this
-    # send finished with, so nothing is created and nothing recorded,
-    # and the report below is made all the same.
+    # If all of the shifts are already in Amplify, do not create or
+    # record any. Report the opportunity.
     payload = payload_for(shifts=())
 
     if creating:
@@ -560,38 +535,37 @@ def send(
         principal_id: str,
         idempotency_key: str
 ) -> Run:
-    """ Create a run's outstanding shifts in Amplify.
+    """ Create a run's missing shifts in Amplify.
 
         Args:
             connection (sqlite3.Connection):
-                The database to read and write.
+                The database connection to use.
 
             run_id (str):
-                Run to send.
+                The ID of the run to send.
 
             reporter (Reporter):
-                Where progress is described.
+                Reports the progress.
 
             principal_id (str):
-                Who asked.
+                Who made the request.
 
             idempotency_key (str):
-                The key the send was made under.
+                The send's idempotency key.
 
         Raises:
             ValidationError:
-                If there is no such run, its send already finished, or
-                an event in it cannot become a shift.
+                If there is no such run, it is already sent, or an event
+                cannot create a shift.
 
             UpstreamError:
-                If an opportunity cannot be read, or Amplify refuses a
-                create request.  The batches already created stay
-                created and stay recorded: what raised is unfinished,
-                not undone.
+                If an opportunity cannot be read, or its shifts cannot
+                be created. Shifts created before the failure stay in
+                Amplify and in the run's records.
 
         Returns:
             run (Run):
-                The run as it now stands.
+                The run.
     """
 
     run = RunRepository(connection=connection).get(run_id=run_id)
@@ -599,10 +573,10 @@ def send(
 
     if run is None or gathered is None:
         _refuse(
-            message=f'There is no run with the identifier "{run_id}".'
+            message=f'There is no run with the ID "{run_id}".'
         )
 
-    # Refuse a sent run before reading Amplify.  A partly sent run
+    # Refuse a sent run before reading Amplify. A partly sent run
     # continues, and creates only its missing shifts.
     if run.status == RUN_STATUS_SENT:
         _refuse(message=finished_message(run_id=run_id))
@@ -653,34 +627,29 @@ def _finished(
         created: int,
         asked_of: List[str]
 ) -> Run:
-    """ Record that the send reached the end, and report the run.
+    """ Update the run's status after a send, and return the run.
 
-        Reaching here means every opportunity was read and every batch
-        that had anything to create was answered, so everything the
-        revision asks for is in Amplify.  That is true of a send that
-        created nothing as well: it found each row already there.
+        All of the revision's shifts are now in Amplify.
 
-        A run asking for nothing at all is left where it was.  It has
-        not sent anything and saying it had would make a recollection
-        refuse to replace it.
+        Does not change a run with no shifts, so that it can be
+        collected again.
 
-        A run that found every row already there is 'sent' as well.
-            Nothing is left for it to do, which is what the status
-            says; it did not put them there, which is what its empty
-            sent record says.
+        A run is also 'sent' if all of its shifts were already in
+        Amplify.
+            That run has no sent shift records.
 
         Args:
             connection (sqlite3.Connection):
-                The database to write to.
+                The database connection to write to.
 
             run_id (str):
                 The run.
 
             created (int):
-                How many shifts this send created.
+                The number of shifts this send created.
 
             asked_of (List[str]):
-                The opportunities it had shifts for.
+                The need IDs of the opportunities in the send.
 
         Raises:
             ValidationError:
@@ -688,7 +657,7 @@ def _finished(
 
         Returns:
             run (Run):
-                The run as it now stands.
+                The run.
     """
 
     runs = RunRepository(connection=connection)

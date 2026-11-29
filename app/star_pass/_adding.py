@@ -1,23 +1,16 @@
 #!/usr/bin/env python3
-""" Pulling into a run an event the search missed.
+""" Add an uncollected event to a run.
 
-    The one thing a reviewer can add to a revision, and only a row the
-    collection already stored under the reason that means nobody
-    looked for the event.  The other three reasons describe events
-    that cannot become a correct shift -- an excluded title, an
-    all-day event, an untitled one -- and are refused here.
+    Adds a stored uncollected event to a revision. Adds only an event
+    with the 'search' reason, because events with other reasons cannot
+    create correct shifts.
 
-    In the core, not the service: it builds the event a collection
-    would have built, through the same '_building'.
+    Uses '_building', as a collection does.
 
-    The row it came from stays.  The event is added to the current
-    revision and the record of what the window left out is untouched,
-    so reverting to the first revision drops the hand-added events and
-    leaves the reviewer the list they started from.
+    Does not delete the uncollected event. Reverting to the first
+    revision removes the added event.
 
-    A pulled-in event may name an opportunity the run has never read,
-    so the run gains that opportunity before it can label the row.
-    That is the one upstream request this operation makes.
+    Reads an opportunity from Amplify if the run does not have it.
 """
 
 # Imports - Python Standard Library
@@ -57,18 +50,17 @@ logger = get_logger(__name__)
 def _refuse(
         message: str
 ) -> ValidationError:
-    """ Return the failure for something that will not be added.
+    """ Return the error for an event that cannot be added.
 
-        Logged where it is built rather than by each caller, so a
-        refusal reaches the service log whichever of them raised it.
+        Logs the error.
 
         Args:
             message (str):
-                What the caller is told.
+                The message.
 
         Returns:
             error (ValidationError):
-                The failure to raise.
+                The error to raise.
     """
 
     logger.error(message)
@@ -81,27 +73,26 @@ def _addable(
         run_id: str,
         event_id: str
 ) -> UncollectedEvent:
-    """ Return the row to pull in, or refuse to pull anything in.
+    """ Return the uncollected event, or raise an error if it cannot be
+        added.
 
         Args:
             uncollected (UncollectedEvent | None):
-                What the run left out under that identifier, if
-                anything.
+                The uncollected event, if there is one.
 
             run_id (str):
-                Run being added to, for the message.
+                The run's ID, for the message.
 
             event_id (str):
-                What was asked for, for the message.
+                The event's ID, for the message.
 
         Raises:
             ValidationError:
-                If there is no such row, or it is not one that may be
-                pulled in.
+                If there is no such event, or it cannot be added.
 
         Returns:
             uncollected (UncollectedEvent):
-                The row to build an event from.
+                The uncollected event.
     """
 
     if uncollected is None:
@@ -112,9 +103,9 @@ def _addable(
 
     if uncollected.reason != UNCOLLECTED_SEARCH:
         raise _refuse(
-            f'"{event_id}" was left out of run ID {run_id} because it '
-            f'is {uncollected.reason}. You may only add events that do '
-            'not match a search term.'
+            f'You may not add "{event_id}" to run ID {run_id} because its '
+            f'reason is "{uncollected.reason}". You may only add events '
+            'that do not match a search term.'
         )
 
     if not uncollected.title:
@@ -129,25 +120,22 @@ def _addable(
 def _moments(
         uncollected: UncollectedEvent
 ) -> Tuple[datetime, datetime]:
-    """ Return when a stored row says its event ran.
+    """ Return an uncollected event's start and end times.
 
-        Read without a zone.  The stored values are already in the
-        zone the calendar was read in, and everything done with them
-        -- adding the offsets, measuring the shift, reading its hour --
-        is arithmetic within one day, which a zone would only give a
-        second chance to be wrong about.
+        Returns times with no time zone, because the stored times are
+        already in the calendar's time zone.
 
         Args:
             uncollected (UncollectedEvent):
-                The row to read.
+                The uncollected event to read.
 
         Raises:
             ValidationError:
-                If it does not carry a day and both of its times.
+                If the date or a time is missing or invalid.
 
         Returns:
             moments (Tuple[datetime, datetime]):
-                When the event starts and ends.
+                The event's start and end times.
     """
 
     if not (
@@ -176,27 +164,21 @@ def _opportunities_for(
         held: Dict[str, Opportunity],
         helpers: Helpers
 ) -> List[Opportunity]:
-    """ Return the opportunities the run has to gain, if any.
+    """ Return the opportunities to add to the run.
 
-        Amplify is asked only about a need ID the run does not
-        already hold.  The titles it already has were read when it was
-        collected, and reading them again would spend a request to
-        learn what is stored.
+        Reads only the opportunities that the run does not have.
 
-        A need ID the run holds needs nothing else checked.  The event
-        arriving with its own timing is not a disagreement to refuse:
-        the timing is the role's, so an event added by hand may time a
-        listing differently from the events already in the run.
+        Does not compare timing, because each role has its own.
 
         Args:
             roles (List[EventRole]):
-                What the event's roles ask for.
+                The event's roles.
 
             held (Dict[str, Opportunity]):
-                What the run already records, by need ID.
+                The run's opportunities, by need ID.
 
             helpers (Helpers):
-                What the opportunity reads are sent through.
+                Sends the requests to Amplify.
 
         Raises:
             UpstreamError:
@@ -204,7 +186,7 @@ def _opportunities_for(
 
         Returns:
             gained (List[Opportunity]):
-                One per need ID the run does not hold yet.
+                The opportunities to add to the run.
     """
 
     return [
@@ -219,37 +201,31 @@ def _built(
         uncollected: UncollectedEvent,
         held: Dict[str, Opportunity]
 ) -> Tuple[Event, List[Opportunity]]:
-    """ Return what the row becomes and what the run gains for it.
+    """ Return the new event and the opportunities to add.
 
-        The two together, because both come from one match: the
-        category the title reached decides the event's roles and its
-        shift times, and the same categories name the opportunities
-        the run has to be able to label them with.
+        Uses the title's category for the roles, the shift times, and
+        the opportunities.
 
         Args:
             run (Run):
-                The run being added to, which names the calendar the
-                title is matched against.
+                The run, which has the calendar to use for the match.
 
             uncollected (UncollectedEvent):
-                The row to pull in, which has already been found
-                addable.
+                The uncollected event, which can be added.
 
             held (Dict[str, Opportunity]):
-                What the run already records, by need ID.
+                The run's opportunities, by need ID.
 
         Raises:
             ValidationError:
-                If the event cannot become a correct shift, or it
-                times an opportunity the run holds differently.
+                If the event cannot create a correct shift.
 
             UpstreamError:
-                If an opportunity it names cannot be read.
+                If an opportunity cannot be read.
 
         Returns:
             built (Tuple[Event, List[Opportunity]]):
-                The event as the revision will hold it, and the
-                opportunities the run does not hold yet.
+                The event, and the opportunities to add to the run.
     """
 
     helpers = Helpers()
@@ -260,9 +236,8 @@ def _built(
     start, end = _moments(uncollected=uncollected)
 
     return (
-        # The note comes off the stored row, which is the only place
-        # it could: adding never reads the calendar, so an event
-        # pulled in by hand carries what the collection saw.
+        # Use the stored note. Adding an event does not read the
+        # calendar.
         replace(
             event_from(
                 identifier=uncollected.id,
@@ -291,36 +266,33 @@ def add_event(
         event_id: str,
         principal_id: str
 ) -> Optional[Tuple[Event, LogEntry]]:
-    """ Pull an event nobody searched for into a run's revision.
+    """ Add an uncollected event to a run's current revision.
 
         Args:
             connection (sqlite3.Connection):
-                Connection to write on.
+                The database connection to write to.
 
             run_id (str):
-                Run whose current revision to add to.
+                The ID of the run to add the event to.
 
             event_id (str):
-                The calendar's identifier for the event, as the run's
-                record of what it left out carries it.
+                The event's calendar ID.
 
             principal_id (str):
-                Who pulled it in.
+                Who added the event.
 
         Raises:
             ValidationError:
-                If the run has collected nothing yet, if there is no
-                such row, if it is not one that may be pulled in, if
-                the revision already holds it, or if it cannot become
-                a correct shift.
+                If the run has no revisions, there is no such event, the
+                event cannot be added, or it is already in the revision.
 
             UpstreamError:
-                If an opportunity the event names cannot be read.
+                If an opportunity cannot be read.
 
         Returns:
             added (Tuple[Event, LogEntry] | None):
-                The event as the revision now holds it and the entry
-                written about it, or None when there is no such run.
+                The added event and its change log entry, or None when
+                there is no such run.
     """
 
     runs = RunRepository(connection=connection)
@@ -391,8 +363,7 @@ def add_event(
         )
 
     message = (
-        f'Pulled "{uncollected.id}" into revision {revision} of run '
-        f'{run_id}'
+        f'Added "{uncollected.id}" to revision {revision} of run ID {run_id}'
     )
     logger.info(message)
 

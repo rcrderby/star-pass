@@ -1,10 +1,7 @@
 #!/usr/bin/env python3
-""" A client for the star-pass API, generated from its contract.
+""" A client for the star-pass API, generated from its specification.
 
-    The operations are generated from 'docs/api/openapi.json', so the
-    command line client can reach everything the web interface can and
-    a missing endpoint is a failing test rather than something nobody
-    notices.
+    The operations are generated from 'docs/api/openapi.json'.
 """
 
 # Imports - Local

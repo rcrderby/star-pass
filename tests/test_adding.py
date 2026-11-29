@@ -1,12 +1,9 @@
 #!/usr/bin/env python3
-""" Pulling an event the search missed into a run.
+""" Tests for adding an uncollected event to a run.
 
-    What a shift's times are worked out from is pinned in
-    'test_shift_timing.py' and what a collection produces in
-    'tests/collecting'.  These tests ask a different question: that a
-    pulled-in event is the event the collection would have produced,
-    that only an event nobody looked for may be pulled in, and that a
-    refusal writes nothing.
+    Other tests cover shift times and collections. These tests check
+    that an added event matches a collected one, which events can be
+    added, and that a refusal makes no changes.
 """
 
 # pylint: disable=missing-function-docstring,missing-class-docstring
@@ -39,24 +36,22 @@ from star_pass._repository import (
 )
 
 # Constants
-# A title the "events" calendar's data model matches, so a test about
-# pulling one in exercises the real match rather than a stub.  Its
-# category takes fifteen minutes off the start and adds thirty to the
-# end, which is what makes the shift times worth asserting.
+# This title matches a category in the real data model, with offsets of
+# -15 and +30 minutes.
 MATCHING_TITLE = 'Petals Scrimmage'
 NEED_IDS = ('905196', '905197')
 
-# What the calendar said about the event nobody searched for.
+# The event's calendar ID, title, and times.
 EVENT_ID = 'gcal-missed'
 EVENT_DATE = '2026-09-11'
 EVENT_START = '18:00'
 EVENT_END = '19:00'
 
-# What its category makes of those times.
+# The shift times after the category's offsets.
 SHIFT_START = '17:45'
 SHIFT_END = '19:30'
 
-# Who pulled it in.
+# Who added the event.
 SOMEBODY = 'static-token'
 
 
@@ -72,11 +67,10 @@ def fixture_run(
     revisions: Any,
     other_run_id: str
 ) -> str:
-    """ Return a run on the calendar whose model matches the title.
+    """ Return a run for the calendar with a model that matches the
+        title.
 
-        The "events" calendar, because that is where the category
-        with offsets lives; a run on the other one would match
-        nothing and could not show the times being worked out.
+        Uses the "events" calendar, which has the category.
     """
     revisions.create(run_id=other_run_id, replacing=True)
 
@@ -88,10 +82,10 @@ def fixture_missed(
     uncollected: UncollectedRepository,
     run: str
 ) -> Callable[..., str]:
-    """ Return a way to record one thing the run's window left out. """
+    """ Return a function that adds an uncollected event. """
 
     def record(**overrides: Any) -> str:
-        """ Store the row, replacing any overridden field. """
+        """ Store an uncollected event with the fields in 'overrides'. """
         fields: dict = {
             'id': EVENT_ID,
             'reason': UNCOLLECTED_SEARCH,
@@ -117,16 +111,14 @@ def fixture_add(
     amplify_holds: Callable[..., list],
     run: str
 ) -> Callable[..., Any]:
-    """ Return a way to pull one event into the run.
+    """ Return a function that adds an event to the run.
 
-        Amplify answers every opportunity read, because a pulled-in
-        event may name one the run has never read and the run has to
-        be able to label it.
+        Amplify returns a title for every opportunity.
     """
     asked = amplify_holds()
 
     def pull(event_id: str = EVENT_ID, run_id: str = '') -> Any:
-        """ Pull the event in and return what was added. """
+        """ Add the event, and return the result. """
         return add_event(
             connection=connection,
             run_id=run_id or run,
@@ -160,10 +152,8 @@ class TestWhatIsPulledIn:
         add: Callable[..., Any],
         missed: Callable[..., str]
     ) -> None:
-        # Adding reads the stored row and never the calendar, so the
-        # note is kept on the row for this.  Without it, an
-        # event pulled in from Not collected would say the calendar
-        # wrote nothing about it while the calendar had.
+        # Adding an event uses the stored note, and does not read the
+        # calendar.
         missed(calendar_note='Doors at 6 PM, Game at 7 PM')
 
         event, _ = add()
@@ -175,8 +165,7 @@ class TestWhatIsPulledIn:
         add: Callable[..., Any],
         missed: Callable[..., str]
     ) -> None:
-        # Reverting to the first revision drops these, so they have to
-        # be distinguishable from what the calendar search found.
+        # Reverting to revision 1 removes these events.
         missed()
 
         event, _ = add()
@@ -188,10 +177,6 @@ class TestWhatIsPulledIn:
         add: Callable[..., Any],
         missed: Callable[..., str]
     ) -> None:
-        # The offsets are applied to the calendar's times the same way
-        # a collection applies them, because both go through one
-        # builder.  A hand-added event timed a second way would reach
-        # Amplify as a different shift.
         missed()
 
         event, _ = add()
@@ -241,9 +226,7 @@ class TestWhatIsPulledIn:
         run: str,
         uncollected: UncollectedRepository
     ) -> None:
-        # What keeps it off the Not collected list is the revision
-        # holding it, not the row being gone -- which is what lets
-        # reverting to the first revision give it back.
+        # The event is still in the list of uncollected events.
         missed()
 
         add()
@@ -261,9 +244,7 @@ class TestTheOpportunityItNames:
         run: str,
         runs: RunRepository
     ) -> None:
-        # Nobody searched for this event, so its category is not
-        # necessarily one the collection met, and a row the run cannot
-        # label is a row a reviewer cannot read.
+        # The run did not have this opportunity.
         missed()
 
         add()
@@ -297,9 +278,6 @@ class TestTheOpportunityItNames:
         run: str,
         runs: RunRepository
     ) -> None:
-        # The titles it already has were read when it was collected,
-        # and reading them again would spend a request to learn what
-        # is already stored.
         runs.set_opportunities(
             run_id=run,
             opportunities=[
@@ -322,9 +300,7 @@ class TestTheOpportunityItNames:
         run: str,
         runs: RunRepository
     ) -> None:
-        # A run records its opportunities as a set, so gaining one
-        # means writing the set again -- and a write that carried only
-        # what was gained would leave the collected events unlabelled.
+        # Adding an opportunity must keep the others.
         runs.set_opportunities(
             run_id=run,
             opportunities=[
@@ -355,8 +331,7 @@ class TestTheOpportunityItNames:
         run: str,
         runs: RunRepository
     ) -> None:
-        # The timing is the role's, so an event pulled in brings its
-        # own and nothing disagrees with the run's opportunities.
+        # Each role has its own timing.
         runs.set_opportunities(
             run_id=run,
             opportunities=[make_opportunity(need_id=NEED_IDS[0])]
@@ -381,8 +356,6 @@ class TestWhatMayNotBePulledIn:
         missed: Callable[..., str],
         reason: str
     ) -> None:
-        # Refused here rather than by a disabled button: a button and
-        # the operation behind it would eventually disagree.
         missed(reason=reason)
 
         with pytest.raises(ValidationError) as error:
@@ -408,9 +381,8 @@ class TestWhatMayNotBePulledIn:
         run_id: str,
         uncollected: UncollectedRepository
     ) -> None:
-        # The identifier is the calendar's, so two runs whose windows
-        # overlap hold rows for the same event. Pulling one in has to
-        # read the row belonging to the run being added to.
+        # Two runs can have an uncollected event with the same calendar
+        # ID.
         uncollected.replace(
             run_id=run_id,
             uncollected=[
@@ -435,8 +407,6 @@ class TestWhatMayNotBePulledIn:
         add: Callable[..., Any],
         missed: Callable[..., str]
     ) -> None:
-        # Which is what makes pulling one in twice a refusal rather
-        # than two rows for one event.
         missed()
         add()
 
@@ -475,9 +445,6 @@ class TestWhatMayNotBePulledIn:
         runs: RunRepository,
         uncollected: UncollectedRepository
     ) -> None:
-        # A run still collecting has no revision to add to, and a
-        # revision minted here would be one the collection then
-        # replaced.
         empty = runs.create(
             calendar='events',
             window_start='2026-09-01',
@@ -511,8 +478,6 @@ class TestWhatMayNotBePulledIn:
         self,
         add: Callable[..., Any]
     ) -> None:
-        # A run that is not there is the caller's to report, because
-        # what it means depends on how it was asked for.
         assert add(run_id='no-such-run') is None
 
 
@@ -523,7 +488,7 @@ class TestARefusalWritesNothing:
         add: Callable[..., Any],
         missed: Callable[..., str]
     ) -> None:
-        """ Refuse one event, for a test about what was left behind. """
+        """ Refuse an event. """
         missed(reason=UNCOLLECTED_EXCLUDED)
 
         with pytest.raises(ValidationError):
@@ -569,8 +534,6 @@ class TestWhatIsLogged:
         caplog: pytest.LogCaptureFixture,
         missed: Callable[..., str]
     ) -> None:
-        # The core logs its own cause before raising, which is what
-        # lets a caller show the reason once rather than twice.
         missed(reason=UNCOLLECTED_ALL_DAY)
 
         with pytest.raises(ValidationError):
@@ -602,8 +565,6 @@ class TestTheEventsAlreadyThere:
         missed: Callable[..., str],
         run: str
     ) -> None:
-        # Adding is not editing: the events the collection found are
-        # not touched, and the new one joins them.
         events.add(
             run_id=run,
             revision=1,
@@ -624,9 +585,7 @@ class TestTheEventsAlreadyThere:
         missed: Callable[..., str],
         run: str
     ) -> None:
-        # A revision reads back in the order its events happen, so an
-        # event pulled in for a later day comes after the ones the
-        # collection found.
+        # Events are ordered by date.
         events.add(
             run_id=run,
             revision=1,

@@ -1,11 +1,7 @@
 #!/usr/bin/env python3
-""" What a collected run holds.
+""" Tests for collected events.
 
-    The events the calendar window became, the times they are stored
-    with, the opportunities they name, and everything that stops a run
-    rather than being quietly dropped.  What the window held and the
-    run left out is asked in 'test_uncollected.py', off the same
-    arrangement.
+    'test_uncollected.py' tests the events that were not collected.
 """
 
 # pylint: disable=missing-function-docstring,missing-class-docstring
@@ -54,11 +50,7 @@ from star_pass._repository import (
     RunRepository
 )
 
-# The list the collecting screen draws its rows from.  Read as text
-# because there is no build step and no JavaScript test runner: the
-# module under 'web/js' is what a browser is given, and a screen
-# drawing four of five steps is a row that never appears, which
-# nothing else here would notice.
+# The collection screen's list of steps, which is read as text.
 COLLECT_STEPS_JS = (
     Path(__file__).parent.parent.parent / 'web' / 'js' / 'collect'
     / 'steps.js'
@@ -164,8 +156,7 @@ class TestTheTimesAnEventIsStoredWith:
         collecting: str,
         events: EventRepository
     ) -> None:
-        # The same instant, written with a different offset, is the
-        # same evening in the league's own zone.
+        # This is the same time, with a different UTC offset.
         collect_run(
             items=[
                 an_item(
@@ -183,9 +174,8 @@ class TestTheTimesAnEventIsStoredWith:
             '21:00'
         )
 
-    # The offsets move a 19:00-21:00 event to 19:15-21:30, which is
-    # 135 minutes.  A maximum below that is what decides the end
-    # instead, and one above it changes nothing.
+    # The offsets change the event (19:00-21:00) to a 135-minute shift
+    # (19:15-21:30).
     @pytest.mark.parametrize(
         'max_length, shift_end',
         [
@@ -251,8 +241,6 @@ class TestTheOpportunitiesARunResolves:
         collecting: str,
         runs: RunRepository
     ) -> None:
-        # Read while the run is collected, not when a preview is asked
-        # for: every review row is labelled with one.
         collect_run(
             items=[an_item()]
         )
@@ -269,7 +257,6 @@ class TestTheOpportunitiesARunResolves:
         collecting: str,
         runs: RunRepository
     ) -> None:
-        # A row labelled with nothing reads as a rendering fault.
         collect_run(items=[an_item()], titled=False)
 
         assert runs.get_opportunities(
@@ -296,8 +283,7 @@ class TestTheOpportunitiesARunResolves:
         collecting: str,
         events: EventRepository
     ) -> None:
-        # The role and not the opportunity: what a shift asks of its
-        # event is decided by the category the event matched.
+        # The event's category sets these values.
         collect_run(
             items=[an_item()]
         )
@@ -349,11 +335,7 @@ class TestWhatTheCalendarSaidAboutTheEvent:
     @pytest.mark.parametrize(
         'description, expected',
         [
-            # The events calendar puts the two times a volunteer needs
-            # in the description, and nothing else in the run carries
-            # them.  It arrives as plain text about as often as it
-            # arrives as the one-cell table a calendar editor makes,
-            # and both say the same sentence.
+            # The description can be text or an HTML table.
             (
                 'G2: Doors at 1 PM, Game at 1:30 PM',
                 'G2: Doors at 1 PM, Game at 1:30 PM'
@@ -363,8 +345,6 @@ class TestWhatTheCalendarSaidAboutTheEvent:
                 '</td></tr></tbody></table>',
                 'Doors at 6 PM, Game at 7 PM'
             ),
-            # Nothing written is nothing stored, which is what the
-            # screen has its own words for.
             (None, None),
         ]
     )
@@ -376,8 +356,6 @@ class TestWhatTheCalendarSaidAboutTheEvent:
         description: str,
         expected: str
     ) -> None:
-        # Converted once, here, which is what lets every reader show
-        # it without sanitizing it again.
         collect_run(items=[an_item(description=description)])
 
         event = events.list_all(run_id=collecting, revision=1)[0]
@@ -391,11 +369,8 @@ class TestWhatTheCalendarSaidAboutTheEvent:
         events: EventRepository,
         monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        # The description is there and is still not kept, because
-        # whether a calendar carries notes is the calendar's own
-        # setting.  Asserted on the stored event rather than on
-        # the screen: a note stored and then not drawn would still be
-        # a note this calendar was never meant to hold.
+        # The calendar's settings turn off notes, so this note is not
+        # stored.
         monkeypatch.setitem(
             _defaults.GCAL_CALENDARS[CALENDAR], 'notes', False
         )
@@ -416,9 +391,7 @@ class TestAnEventThatCannotBecomeAShift:
         collecting: str,
         events: EventRepository
     ) -> None:
-        # Stored rather than dropped: a missing shift is invisible
-        # until volunteers cannot sign up, and an event with no role
-        # is what stops the run being sent.
+        # An event with no roles blocks the run.
         collect_run(
             items=[an_item(summary='Quilting Circle Meetup')]
         )
@@ -435,7 +408,6 @@ class TestAnEventThatCannotBecomeAShift:
         collecting: str,
         events: EventRepository
     ) -> None:
-        # There is no opportunity to offset them by.
         collect_run(
             items=[an_item(summary='Quilting Circle Meetup')]
         )
@@ -454,13 +426,11 @@ class TestOneListingTimedTwoWays:
         self,
         collect_run: Callable[..., Any]
     ) -> None:
-        """ Collect a window two categories time one need in.
+        """ Collect events from two categories with the same need ID and
+            different times.
 
-            What used to stop the run, and is why the 'events'
-            calendar had never been collected: need 905196 is named by
-            three categories there, on three sets of offsets.  The
-            timing is the role's now, so this is a window the run can
-            store.
+            These categories use the same opportunity with different
+            offsets.
         """
         collect_run(
             items=[
@@ -505,9 +475,7 @@ class TestOneListingTimedTwoWays:
         runs: RunRepository,
         timed_two_ways: None
     ) -> None:
-        # One Amplify listing is one opportunity however many
-        # categories name it: what the run stores about it is what
-        # Amplify says, and Amplify says one thing.
+        # The run stores each opportunity once.
         del timed_two_ways
 
         assert [
@@ -539,8 +507,7 @@ class TestWhatStopsTheRun:
         self,
         collect_run: Callable[..., Any]
     ) -> None:
-        # An event records one pair of shift times for every role it
-        # serves, so these two describe shifts it cannot both hold.
+        # All of an event's roles must have the same offsets.
         with pytest.raises(ValidationError) as error:
             collect_run(
                 items=[an_item()],
@@ -563,8 +530,7 @@ class TestWhatStopsTheRun:
         self,
         collect_run: Callable[..., Any]
     ) -> None:
-        # An event stores its times as times of day, so a shift that
-        # ran past midnight could not be read back as the one stored.
+        # A shift must end on the same day.
         with pytest.raises(ValidationError) as error:
             collect_run(
                 items=[
@@ -614,9 +580,7 @@ class TestWhatStopsTheRun:
         collecting: str,
         runs: RunRepository
     ) -> None:
-        # 'failed' is where such a run comes to rest, not somewhere
-        # it is stuck: collecting the window again recovers it, and
-        # nothing about the failed attempt is in the way.
+        # A failed run can be collected again.
         with pytest.raises(ValidationError):
             collect_run(
                 items=[an_item()],
@@ -640,11 +604,7 @@ class TestWhatStopsTheRun:
         runs: RunRepository,
         revisions: RevisionRepository
     ) -> None:
-        # What the failed recollection was working over is complete
-        # and still sendable, so putting the run in a failure state
-        # would strand it -- and 'why_not_send' refuses a run that
-        # says it is collecting, so leaving it there made an otherwise
-        # sendable run permanently unsendable.
+        # The run has an earlier revision, so it can still be sent.
         collect_run(items=[an_item()])
 
         with pytest.raises(ValidationError):
@@ -669,10 +629,8 @@ class TestWhatStopsTheRun:
         revisions: RevisionRepository,
         monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        # The revision and its events are written before the
-        # opportunities.  A run left holding events that nothing
-        # labels reads the same as one whose opportunities Amplify
-        # forgot, so either all of it lands or none does.
+        # The events are saved before the opportunities, in the same
+        # transaction.
         def refuse(*_: Any, **__: Any) -> None:
             raise ValidationError('Amplify went away mid-write.')
 
@@ -703,19 +661,19 @@ class TestWhatStopsTheRun:
 
 
 class Steps(Reporter):
-    """ A reporter that keeps the steps it was told about. """
+    """ Records the steps of a collection. """
 
     def __init__(self) -> None:
-        """ Start with nothing recorded. """
+        """ Create an empty list of steps. """
         self.reported: list = []
 
     def step_started(self, step: str, subject: str = '') -> None:
-        """ Keep which step began. """
+        """ Record the start of a step. """
         del subject
         self.reported.append(step)
 
     def step_finished(self) -> None:
-        """ Keep that the step before it ended. """
+        """ Record the end of a step. """
         self.reported.append('finished')
 
 
@@ -724,10 +682,7 @@ class TestWhatACollectionReports:
         self,
         collect_run: Callable[..., Any]
     ) -> None:
-        # Five, not the four the design was drawn with: reading the
-        # calendar and reading the Amplify opportunities are separate
-        # upstream services, and an operator whose collection stopped
-        # needs to see which of them stopped it.
+        # The calendar and Amplify have separate steps.
         steps = Steps()
 
         collect_run(items=[an_item()], reporter=steps)
@@ -747,13 +702,7 @@ class TestWhatACollectionReports:
         self,
         collect_run: Callable[..., Any]
     ) -> None:
-        # The screen lists its five in a constant of its own, because
-        # a step is drawn pending before anything has been reported
-        # about it.  A list that fell behind the core would be a step
-        # nobody is told is running, or a row that stays pending for
-        # ever -- and the wordings test cannot see it, because that
-        # one holds 'phrases.json' to every step there is rather than
-        # to the ones a collection takes.
+        # The collection screen must list the same steps as the core.
         steps = Steps()
 
         collect_run(items=[an_item()], reporter=steps)
@@ -775,9 +724,7 @@ class TestWhatACollectionReports:
         self,
         collect_run: Callable[..., Any]
     ) -> None:
-        # The calendar read included, which was announced rather than
-        # opened before it became a step. A step nothing finishes
-        # leaves a screen with a row that never resolves.
+        # Every step must end.
         steps = Steps()
 
         collect_run(items=[an_item()], reporter=steps)
@@ -792,9 +739,8 @@ class TestReadingTheCalendarTwice:
         runs: RunRepository,
         events: EventRepository
     ) -> None:
-        # The calendar is searched once per configured query string
-        # and the results are concatenated, so an event matching two
-        # of them arrives twice.  It is one event.
+        # An event that matches both search terms is returned twice, but
+        # is collected once.
         run_id = runs.create(
             calendar=REPEATING_CALENDAR,
             window_start='2026-09-01',
@@ -827,8 +773,7 @@ class TestCollectingARunAgain:
         collecting: str,
         revisions: RevisionRepository
     ) -> None:
-        # Which of the two it is says whether anything was there
-        # before, which is the one thing a reader wants from it.
+        # A second collection has a different kind from the first.
         collect_run(items=[an_item()])
         collect_run(items=[an_item()])
 
@@ -843,8 +788,8 @@ class TestCollectingARunAgain:
         collecting: str,
         events: EventRepository
     ) -> None:
-        # Replacing, not continuing: an event the calendar no longer
-        # has must not be carried forward into the new revision.
+        # The new revision must not include events that are no longer in
+        # the calendar.
         collect_run(
             items=[an_item(), an_item(identifier='gcal-2')]
         )
@@ -877,8 +822,7 @@ class TestCollectingARunAgain:
         connection: sqlite3.Connection,
         add_log_entry: Callable[..., Any]
     ) -> None:
-        # Two revisions with different counts, so a reader taking the
-        # first one it finds gets the wrong number.
+        # The two revisions have different numbers of events.
         collect_run(items=[an_item()])
         add_log_entry(
             run_id=collecting,

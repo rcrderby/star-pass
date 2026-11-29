@@ -2,9 +2,9 @@
 # Turn on auto-merge for Dependabot minor and patch updates
 ## https://docs.github.com/code-security/dependabot/working-with-dependabot/automating-dependabot-with-github-actions
 
-# GitHub merges the pull request only after the required checks on
-# main pass, so this needs "Allow auto-merge" and a branch protection
-# rule (or ruleset) on main. Major updates are left for review.
+# GitHub merges the pull request after the required checks on main pass.
+# This requires "Allow auto-merge" and a branch protection rule or
+# ruleset on main. Major updates must be reviewed.
 
 # Name of the action
 name: Dependabot auto-merge

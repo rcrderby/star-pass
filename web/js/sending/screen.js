@@ -1,22 +1,17 @@
-/* Preview, confirm, send: the three screens the run leaves by.
+/* The preview, confirmation, and sending screens.
  *
- * One screen object rather than three, because they share what the
- * preview said: the confirmation restates it, the request carries its
- * `willCreate`, and the sending screen starts from its rows.
+ * Shows the preview, the confirmation dialog, and the send's progress.
+ * They all use the same preview.
  *
- * **The client decides nothing.**  What would be created, what
- * Amplify already holds, what blocks the run and how far the send has
- * got are all read.  An action is one call, its answer is what the
- * screen redraws from, and a refusal is a notice rather than a
- * screen-wide failure.
+ * **Use only data from the API.** Redraw the screen from each response,
+ * and show a message if a request is refused.
  *
- * The send is the exception: a call answering with a job, and a
- * stream saying what the job is doing.  Nothing waits for it, so this
- * screen can be closed and reopened against the same job.
+ * A send returns a job, and its event stream has the progress. The user
+ * can leave this screen and come back.
  *
- * **Both ways to the send go through the confirmation**, which is why
- * a retry reads the preview again first: the count it restates has to
- * be the count the request carries.
+ * **Always confirm before sending, including for a retry or a resume.**
+ * Load a new preview first, so that the user confirms the current
+ * number of shifts.
  */
 
 import {
@@ -45,39 +40,34 @@ import {
   sendingScreen
 } from './progress.js';
 
-/* The kind of job this screen follows. A run's active job may be a
- * collection, which is a different screen. */
+/* The kind of job to show on this screen. Collections have their own
+ * screen. */
 export const SEND_JOB = 'send';
 
-/* What the job says when it ended well, and what it says when the
- * service stopped while it was in hand. The second is not a failure:
- * nothing refused anything, and how far it got is a question for
- * Amplify rather than for the job. */
+/* The statuses of a job that succeeded or was interrupted. An
+ * interrupted job is not a failed one. Some of its shifts may be in
+ * Amplify. */
 const SUCCEEDED = 'succeeded';
 const INTERRUPTED = 'interrupted';
 
-/* The step whose subject names the opportunity being worked on. The
- * send reports it immediately before writing to that opportunity, so
- * it is what moves a row from waiting to sending. */
+/* The step that starts an opportunity. Its subject is the need ID, and
+ * it changes the row's state to sending. */
 const READ_OPPORTUNITY = 'read_opportunity';
 
-/* What the preview says while it has not arrived. Its own line rather
- * than an empty screen: the request reads every opportunity from
- * Amplify, so it is the slowest thing either screen does. */
-const READING = 'Reading what a send would create, and asking Amplify '
-  + 'what it already has.';
+/* The message while the preview loads. This is slow, because it reads
+ * every opportunity from Amplify. */
+const READING = 'Preparing the preview and checking Amplify for '
+  + 'existing shifts.';
 
-/* Said when a retry or a resume found nothing left to do. The run is
- * still readable and still sendable from the preview, which is the
- * way out of a job that stayed interrupted with nothing to finish. */
+/* The message when a retry or a resume has nothing to send. */
 const RETRY_NOTHING = (
-  'Amplify already has shifts for each line in this run.'
+  'Every shift in this run is already in Amplify.'
 );
 
-/** Return a row of the sending screen, before anything is known.
+/** Return a row that is waiting.
  *
- * @param {string} needId The opportunity.
- * @param {string} title What it is called.
+ * @param {string} needId The opportunity's need ID.
+ * @param {string} title The opportunity's title.
  * @returns {Object} The row.
  */
 function waitingRow(needId, title) {
@@ -92,27 +82,22 @@ function waitingRow(needId, title) {
 }
 
 /**
- * The preview, the confirmation and the send, in that order.
+ * The preview, the confirmation dialog, and the progress of a send.
  */
 export class SendingScreen {
-  /** Prepare to show what a send would do.
+  /** Set up the screen.
    *
-   * @param {Object} what What is being sent.
-   * @param {Object} what.run The run, in full.
-   * @param {Object} [what.job] A send already under way, when this
-   *     screen is picking one up rather than starting it.
-   * @param {Object} handlers Where the screen's exits go.
-   * @param {Function} handlers.onBack Return to the run.
+   * @param {Object} what The data to send.
+   * @param {Object} what.run The run and its details.
+   * @param {Object} [what.job] The active send to show.
+   * @param {Object} handlers The screen's navigation handlers.
+   * @param {Function} handlers.onBack Returns to the run.
    */
   constructor({ run, job = null }, handlers) {
     this.handlers = handlers;
 
-    /* What each opportunity is called, from the run rather than from
-     * the stream. A run stores the titles its collection resolved, so
-     * a browser that picks up a send it did not start can name a row
-     * before the send has finished with it -- which is the difference
-     * between a reattached screen showing "Junior Games: Skating
-     * Officials" and showing 905198. */
+    /* The run has the opportunities' titles, so a page that did not
+     * start the send can show them. */
     this.titles = new Map(
       run.opportunities.map((each) => [each.needId, each.title])
     );
@@ -128,9 +113,8 @@ export class SendingScreen {
       rows: [],
       running: false,
       interrupted: false,
-      /* How many attempts this stream has reported. A resumed job
-       * keeps its event log, so one stream can carry the attempt that
-       * was interrupted and the one that replaced it. */
+      /* The number of attempts in the stream. A resumed job's stream
+       * includes its earlier attempts. */
       attempts: 0,
       lost: false,
       copied: ''
@@ -145,9 +129,9 @@ export class SendingScreen {
     }
   }
 
-  /** Read the preview, and draw whatever that answers.
+  /** Load the preview and show it.
    *
-   * @returns {Promise<void>} When it is on screen.
+   * @returns {Promise<void>} Resolves after the screen displays.
    */
   async read() {
     this.state.reading = true;
@@ -164,10 +148,10 @@ export class SendingScreen {
     }
   }
 
-  /** Return an error as a screen can show one.
+  /** Convert an error to one that a screen can show.
    *
-   * @param {Error} error What went wrong.
-   * @returns {ApiError} The failure, shaped for a screen.
+   * @param {Error} error The error.
+   * @returns {ApiError} The error.
    */
   asApiError(error) {
     if (error instanceof ApiError) {
@@ -190,10 +174,7 @@ export class SendingScreen {
     const dialog = sendDialog(
       { run: this.state.run, preview: this.state.preview },
       {
-        /* Which write it gates is the only thing that differs. All
-         * three ways a run reaches Amplify come through here: the
-         * first send, a retry after a refusal, and a resume after the
-         * service stopped. */
+        /* Always confirm before a send, a retry, or a resume. */
         onConfirm: () => (
           this.state.interrupted
             ? this.resumeSend()
@@ -206,15 +187,14 @@ export class SendingScreen {
     dialog.open(this.element);
   }
 
-  /** Ask for the shifts to be created, and follow the job that does.
+  /** Send the shifts, and follow the job.
    *
-   * The key names this attempt. A retry of *this* request sends it
-   * again and is answered with the first answer rather than sending
-   * twice; asking again after a partial send is a different action
-   * and takes a new one.
+   * Use a new key for each attempt. Reuse a key only to retry the same
+   * request. Use a new key to send the remaining shifts.
    *
-   * @param {number} expected What the operator was shown.
-   * @returns {Promise<void>} When the job is being followed.
+   * @param {number} expected The number of shifts the user saw.
+   * @returns {Promise<void>} Resolves when the screen is following the
+   *     job.
    */
   async send(expected) {
     return this.write(() => sendRun(
@@ -224,39 +204,28 @@ export class SendingScreen {
     ));
   }
 
-  /** Ask for the interrupted job to be run again.
+  /** Resume the interrupted job.
    *
-   * The same movement as a send and deliberately so: the preview said
-   * what is left, the confirmation restated it, and this is the third
-   * way a write to Amplify starts. It carries no count, because the
-   * request takes none -- what it carries is that a person asked.
+   * The user must confirm this, as for a send. The request does not
+   * include a number of shifts.
    *
-   * @returns {Promise<void>} When the job is being followed.
+   * @returns {Promise<void>} Resolves when the screen is following the
+   *     job.
    */
   async resumeSend() {
     return this.write(() => resumeJob(this.state.jobId));
   }
 
-  /** Start a write to Amplify, and follow the job that does it.
+  /** Start a job that writes to Amplify, and follow it.
    *
-   * Below both callers, because what differs between a send and a
-   * resume is one request: everything about how the screen goes from
-   * a preview to a job being watched is the same, and two copies
-   * would drift into showing the two differently.
+   * Used to send and to resume.
    *
-   * The key names one attempt. A retry of *this* request sends it
-   * again and is answered with the first answer rather than sending
-   * twice; asking again after a partial send is a different action
-   * and takes a new one.
-   *
-   * @param {Function} ask What to call for the job.
-   * @returns {Promise<void>} When the job is being followed.
+   * @param {Function} ask Sends the request that returns the job.
+   * @returns {Promise<void>} Resolves when the screen is following the
+   *     job.
    */
   async write(ask) {
-    /* What is on screen now, because a refused request leaves it the
-     * truth. For a first send that is nothing; for a resume it is how
-     * far the interrupted attempt got, which is the whole of what
-     * this screen had to say about it. */
+    /* Save the current rows, to restore if the request is refused. */
     const before = this.state.rows;
 
     this.state.notice = '';
@@ -272,16 +241,13 @@ export class SendingScreen {
     try {
       const job = await ask();
 
-      /* Only now, because a refused request leaves the job exactly as
-       * it was. A screen that had already let go of "interrupted"
-       * would answer a refusal by saying the send was over. */
+      /* Change this only after the request succeeds. If it is refused,
+       * the job is still interrupted. */
       this.state.interrupted = false;
       this.follow(job);
     } catch (error) {
-      /* Refused before anything was written, so the preview is what
-       * to go back to -- most often because what was shown no longer
-       * matches what a send would create, which is the case the count
-       * exists to catch. */
+      /* Nothing was sent, so show the preview. The number of shifts may
+       * have changed. */
       this.state.running = false;
       this.state.failure = this.asApiError(error);
       this.state.rows = before;
@@ -290,14 +256,12 @@ export class SendingScreen {
     }
   }
 
-  /** Show a send that was already running when this screen opened.
+  /** Show a send that is already active.
    *
-   * Everything drawn comes from the job's own event log, which the
-   * stream replays from its first frame for a client that is not
-   * resuming. So a reload during a send is answered with what it
-   * missed, and there is nothing to read from Amplify to catch up.
+   * The stream includes all of the job's events. Do not read from
+   * Amplify.
    *
-   * @param {Object} job The job, as the service reports it.
+   * @param {Object} job The job from the API.
    * @returns {void}
    */
   attach(job) {
@@ -306,9 +270,9 @@ export class SendingScreen {
     this.draw();
   }
 
-  /** Follow one job until it is over.
+  /** Follow a job until it ends.
    *
-   * @param {Object} job The job doing the send.
+   * @param {Object} job The send job.
    * @returns {void}
    */
   follow(job) {
@@ -321,10 +285,10 @@ export class SendingScreen {
     this.draw();
   }
 
-  /** Say that the connection dropped.
+  /** Show that the connection was lost.
    *
-   * Not a failure of the send: the browser reconnects on its own and
-   * is given what it missed.
+   * The send did not fail. The browser reconnects and receives the
+   * events it missed.
    *
    * @returns {void}
    */
@@ -333,13 +297,14 @@ export class SendingScreen {
     this.draw();
   }
 
-  /** Return the row for one opportunity, adding it when it is new.
+  /** Return an opportunity's row, and add it if it does not exist.
    *
-   * A reattached screen has no preview, so the first it hears of an
-   * opportunity is the send working on it.
+   * Adds a row if there is none, because a page that did not start the
+   * send has no preview.
    *
-   * @param {string} needId Which opportunity.
-   * @param {string} [title] What it is called, when the event said.
+   * @param {string} needId The opportunity's need ID.
+   * @param {string} [title] The opportunity's title, if the event has
+   *     it.
    * @returns {Object} The row.
    */
   rowFor(needId, title = '') {
@@ -360,19 +325,17 @@ export class SendingScreen {
     return row;
   }
 
-  /** Take in one thing the job reported.
+  /** Handle an event from the job.
    *
-   * @param {string} kind What happened.
-   * @param {Object} payload What it carried.
+   * @param {string} kind The type of event.
+   * @param {Object} payload The event's data.
    * @returns {void}
    */
   reported(kind, payload) {
     this.state.lost = false;
 
     if (kind === 'sending_started') {
-      /* The total, and the only place it is published. A screen that
-       * counted its own rows would be counting what it had been told
-       * about so far. */
+      /* Use this total, and not the number of rows. */
       this.state.total = payload.opportunities;
       this.startedAnAttempt();
     }
@@ -392,15 +355,12 @@ export class SendingScreen {
     this.draw();
   }
 
-  /** Begin an attempt, letting go of what an earlier one reported.
+  /** Start a send, and clear the results of any earlier one.
    *
-   * **A resumed job keeps its event log**, so a stream can carry an
-   * interrupted attempt and the one that replaced it.  What is worth
-   * drawing is the attempt now running.
+   * **A resumed job's stream includes its earlier attempts.** Show only
+   * the latest attempt.
    *
-   * The rows themselves stay: they are the opportunities this send
-   * works through.  What was reported about them belongs to the
-   * attempt.
+   * Keep the rows, but clear their results.
    *
    * @returns {void}
    */
@@ -417,15 +377,12 @@ export class SendingScreen {
     this.state.attempts += 1;
   }
 
-  /** Take in the job's last frame.
+  /** Handle the last event from the job.
    *
-   * A send stops at the first opportunity Amplify refuses rather than
-   * carrying on, so a failed job leaves exactly one row unfinished --
-   * the one it was working on. That row is what failed; the ones
-   * after it were never reached and stay waiting, which is what they
-   * are.
+   * A send stops when an opportunity fails, so only the active row
+   * failed. Later rows stay waiting.
    *
-   * @param {Object} ending The job's identifier, status and detail.
+   * @param {Object} ending The job's ID, status, and detail.
    * @returns {void}
    */
   finished(ending) {
@@ -439,10 +396,9 @@ export class SendingScreen {
       );
 
       if (reached !== undefined) {
-        /* An interruption is the service stopping with a request in
-         * the air, so what became of that one opportunity is a
-         * question for Amplify. A failure is Amplify refusing, which
-         * the service saw. */
+        /* If the send was interrupted, Amplify may have created this
+         * opportunity's shifts. If it failed, the service received an
+         * error. */
         reached.state = this.state.interrupted ? UNKNOWN : FAILED;
         reached.detail = ending.detail || '';
       }
@@ -451,20 +407,19 @@ export class SendingScreen {
     this.draw();
   }
 
-  /** Read the preview again, and confirm what is left to send.
+  /** Read the preview again, and confirm the missing shifts.
    *
-   * **Both ways back to Amplify come through here**: a retry after a
-   * refusal, and a resume after the service stopped.
+   * **Used both to retry and to resume.**
    *
-   * **Read again, because the count has moved**, and **confirmed
-   * again, because a retry is a send.**  Handing back the number just
-   * read would satisfy `expectedShiftCount` by construction, so a run
-   * edited elsewhere would create shifts nobody previewed.
+   * **Load a new preview, and confirm again.** Do not send the new
+   * number without confirming it, because the user has not reviewed the
+   * changes.
    *
-   * When nothing is left, nothing is written and the notice says so.
+   * If there is nothing to send, shows a message and does not send a
+   * request.
    *
-   * @returns {Promise<void>} When the confirmation is on screen, or
-   *     when there was nothing to confirm.
+   * @returns {Promise<void>} Resolves when the dialog opens, or when
+   *     there is nothing to send.
    */
   async retry() {
     this.state.notice = '';
@@ -475,8 +430,7 @@ export class SendingScreen {
     }
 
     if (this.state.preview.totals.willCreate === 0) {
-      /* The rows stay. They are the record of how far the send got,
-       * and somebody reading this notice is reading it about them. */
+      /* Keep the rows, which show the send's progress. */
       this.state.notice = RETRY_NOTHING;
       this.draw();
 
@@ -486,18 +440,17 @@ export class SendingScreen {
     this.confirm();
   }
 
-  /** Put a reference on the clipboard.
+  /** Copy a reference ID to the clipboard.
    *
-   * @param {string} reference What to copy.
-   * @returns {Promise<void>} When it has been copied.
+   * @param {string} reference The reference ID.
+   * @returns {Promise<void>} Resolves after the text is copied.
    */
   async copy(reference) {
     try {
       await navigator.clipboard.writeText(reference);
       this.state.copied = reference;
     } catch (error) {
-      /* Refused, which a browser is allowed to do. The reference is
-       * on screen either way, which is what it is for. */
+      /* The browser refused, but the reference is still on the screen. */
       console.error(error);
     }
 
@@ -506,7 +459,7 @@ export class SendingScreen {
 
   /** Return the preview screen.
    *
-   * @returns {Array<Node>} What it holds.
+   * @returns {Array<Node>} The preview's elements.
    */
   previewScreen() {
     const { preview } = this.state;
@@ -524,12 +477,8 @@ export class SendingScreen {
           'div',
           { class: 'preview-head' },
           el('h1', { class: 'screen-title', text: 'Preview' }),
-          /* What the run's own status says, not a fixed sentence. A
-           * run that has been sent once is previewed again -- to see
-           * what a second send would add, or that nothing is left --
-           * and telling that reader nothing has been sent yet would
-           * be telling them something untrue about the shifts they
-           * are looking at. */
+          /* Show the run's status, because it may have already sent
+           * some shifts. */
           this.state.run.sentAt === null
             ? el('span', {
               class: 'tag tag-outline',
@@ -540,10 +489,7 @@ export class SendingScreen {
               text: phrase('runStatus', this.state.run.status)
             })
         ),
-        /* The line saying what is being read is for while it is
-         * being read. Left up after the read failed, it would sit
-         * above a failure notice claiming the thing is still
-         * happening. */
+        /* Show this message only while the preview loads. */
         preview === null && !this.state.reading
           ? null
           : el('p', {
@@ -571,17 +517,14 @@ export class SendingScreen {
     ];
   }
 
-  /** Draw whichever of the two screens is the current one.
+  /** Show the preview or sending screen.
    *
-   * The send replaces the preview rather than sitting beside it: what
-   * would happen and what is happening are the same subject, and a
-   * screen showing both would be showing one of them as history.
+   * Shows either the preview or the send's progress.
    *
    * @returns {void}
    */
   draw() {
-    /* The dialog is appended to this element, so it has to survive a
-     * redraw of everything else under it. */
+    /* Keep the dialog open during a redraw. */
     const dialog = this.element.querySelector('.scrim');
     const showing = this.state.jobId === null
       ? el('div', { class: 'preview' }, this.previewScreen())
@@ -598,10 +541,9 @@ export class SendingScreen {
     }
   }
 
-  /** Stop following the job, without stopping the job.
+  /** Stop following the job. The job continues.
    *
-   * Called when the screen is left. The send goes on; this is the
-   * page letting go of it, which is the whole of what leaving means.
+   * Stops following the job when the user leaves. The send continues.
    *
    * @returns {void}
    */

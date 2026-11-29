@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-""" What the API allows on a run that sent shifts to Amplify.
+""" Tests for a run that sent shifts to Amplify.
 
-    A sent or partly sent run may not be changed, and a sent run may
-    not be sent again.  These tests also cover 'mayChange', 'maySend',
-    and the list of shifts a run sent.
+    A sent or partly sent run may not be changed, and a sent run may not
+    be sent again. These tests also check 'mayChange', 'maySend', and
+    the list of sent shifts.
 """
 
 # pylint: disable=missing-function-docstring,missing-class-docstring
@@ -41,17 +41,17 @@ from star_pass_contract import (
 # Constants
 RUNS_PATH = f'{_defaults.API_VERSION_PREFIX}/runs'
 
-# An idempotency key.  Gitleaks flags names that look like credentials.
+# An idempotency key. Gitleaks flags names that look like credentials.
 ATTEMPT = 'sent-run-attempt'
 
-# The statuses that mean shifts of a run are in Amplify.
+# The statuses of a run that sent shifts to Amplify.
 SENT_STATUSES = (RUN_STATUS_PARTLY_SENT, RUN_STATUS_SENT)
 
 # The default event's shift.
 SHIFT = ('905196', '2026-09-03', '19:15', '21:30')
 
-# The three keyed writes, as the operation each claims a key under and
-# the request that asks for it.  Every one changes the current revision.
+# Each keyed write's operation and request. All of them change the
+# current revision.
 NUDGE = {'operations': [
     {'op': 'nudge', 'eventIds': ['event-1'], 'minutes': 15}
 ]}
@@ -72,7 +72,7 @@ KEYED_WRITES = [
 
 
 def run_path(run_id: str) -> str:
-    """ Return the address of one run. """
+    """ Return the URL for a run. """
     return f'{RUNS_PATH}/{run_id}'
 
 
@@ -82,7 +82,7 @@ def record_sent(
     identities: Any = (SHIFT,),
     slots: Any = None
 ) -> None:
-    """ Write a run's sent record as a send would. """
+    """ Add sent shifts to a run's records. """
     sent.record(
         run_id=run_id,
         identities=list(identities),
@@ -97,7 +97,7 @@ def fixture_client(
     authenticated_client: TestClient,
     service_database: Path
 ) -> TestClient:
-    """ Return a client whose service reads the test's database. """
+    """ Return a client for a service that uses the test database. """
     del service_database
 
     return authenticated_client
@@ -109,9 +109,9 @@ def fixture_sent_as(
     runs: RunRepository,
     collected: str
 ) -> str:
-    """ Return a collected run, marked as having sent, once per status.
+    """ Return a collected run with each sent status.
 
-        Sets the status without a send.
+        Set the status without sending the run.
     """
     runs.mark_sent(run_id=collected, status=request.param)
 
@@ -137,7 +137,7 @@ class TestASentRunMayNotChange:
         assert answer.status_code == 409
         assert answer.json()['detail'] == run_is_sent(run_id=sent_as)
 
-        # The refusal does not use the key.
+        # The refused request does not use its key.
         assert idempotency.get(operation=operation, key=ATTEMPT) is None
 
     def test_pulling_an_event_in_is_refused(
@@ -241,7 +241,7 @@ class TestSendingAgain:
         assert answer.status_code == 409
         assert answer.json()['detail'] == run_was_sent(run_id=collected)
 
-        # Refused before reading Amplify.
+        # The run is refused before the service reads Amplify.
         assert requests == []
 
     def test_a_partly_sent_run_is_not_refused_for_its_status(
@@ -251,8 +251,8 @@ class TestSendingAgain:
         runs: RunRepository,
         collected: str
     ) -> None:
-        # The expected count is wrong, so the refusal is for the count
-        # and not for the status.
+        # The expected count is wrong, so the error must be about the
+        # count, and not the status.
         amplify_holds()
         runs.mark_sent(run_id=collected, status=RUN_STATUS_PARTLY_SENT)
 
@@ -283,7 +283,7 @@ class TestWhatARunSaysItMayDo:
         status: Any,
         expected: tuple
     ) -> None:
-        # 'expected' is 'mayChange', then 'maySend'.
+        # 'expected' has the values of 'mayChange' and 'maySend'.
         if status is not None:
             runs.mark_sent(run_id=collected, status=status)
 

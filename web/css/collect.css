@@ -1,9 +1,7 @@
-/* The drawer a collection is asked for in, and the screen it leads
- * to.
+/* The drawer to collect events, and the collection screen.
  *
- * The drawer is 452px against the right edge, over the shared scrim.
- * It slides rather than fades, which is the handoff's `omDrawer`, and
- * the motion setting turns that off along with everything else.
+ * The drawer is 452px wide, on the right. It slides open, unless motion
+ * is off.
  */
 
 .drawer {
@@ -58,8 +56,7 @@
   display: block;
 }
 
-/* Each option takes an equal share, so a two-calendar deployment and a
- * three-preset control both fill the drawer's width. */
+/* All of the options have the same width, and fill the drawer. */
 .drawer-seg-opt {
   flex: 1;
   justify-content: center;
@@ -109,8 +106,7 @@
   color: var(--color-accent);
 }
 
-/* What the request will actually carry, so the exclusive end is on
- * screen rather than implied by the sentence under it. */
+/* Shows the date range's exclusive end, which the request uses. */
 .drawer-summary-sent {
   font-size: 10.5px;
   word-break: break-all;
@@ -164,8 +160,7 @@
   margin-top: 4px;
 }
 
-/* Pinned to the bottom of the drawer however short its contents are,
- * which is what keeps the primary action in one place. */
+/* Keep the buttons at the bottom of the drawer. */
 .drawer-actions {
   display: flex;
   gap: 8px;
@@ -198,8 +193,7 @@
   flex-wrap: wrap;
 }
 
-/* The calendar is named by its key everywhere, and drawn as a name
- * here the way the run picker and the review header draw it. */
+/* Capitalize the calendar's name. */
 .collect-calendar {
   text-transform: capitalize;
 }
@@ -251,9 +245,8 @@
   border-left-color: var(--color-alert);
 }
 
-/* The step the service stopped in the middle of. Marked, and not in
- * the alert colour: nothing refused anything, so it is a step that
- * did not finish rather than one that went wrong. */
+/* The step that was interrupted. Do not use the alert color, because
+ * the step did not fail. */
 .collect-step-stopped {
   border-left-color: var(--color-accent-600);
 }
@@ -298,10 +291,7 @@
   color: var(--color-alert);
 }
 
-/* The service's own sentence, which can carry a request URL: one
- * unbroken token far wider than the card, with no space in it for
- * `text-wrap` to break at. Broken anywhere rather than left to run
- * out past the edge of the box that is supposed to contain it. */
+/* The message can include a long URL, so allow line breaks anywhere. */
 .collect-failure-words > span {
   min-width: 0;
   overflow-wrap: anywhere;
@@ -329,13 +319,10 @@
   flex-wrap: wrap;
 }
 
-/* Last in the file, after every plain rule it could outrank: a more
- * specific selector placed before a less specific one is what
- * stylelint's no-descending-specificity is about, and this is the only
- * selector here with two parts.
+/* Keep this last, because stylelint requires more specific selectors to
+ * be last.
  *
- * The one thing on these screens that moves on its own, which the
- * motion setting stops along with everything else. */
+ * The motion setting can turn off this animation. */
 [data-motion="subtle"] .collect-step-running > .icon,
 [data-motion="smooth"] .collect-step-running > .icon {
   animation: om-spin 1s linear infinite;

@@ -1,46 +1,36 @@
-/* What a send restates before it happens.
+/* The details of a send to confirm.
  *
- * The first thing that cannot be undone, put through the dialog both
- * of them share: the count, the run and its window, and what each
- * opportunity is about to receive, on the card above the button.
+ * Shows the number of shifts, the run, its date range, and each
+ * opportunity's new shifts.
  *
- * Every figure here is the preview's, not a second reading of it.
- * The number in the title is the number in the button, the number the
- * request carries as `expectedShiftCount`, and the number the service
- * checks against a fresh read before it starts -- so a confirmation
- * agreeing with a screen that no longer agrees with Amplify is
- * refused rather than acted on.
+ * All of the numbers are from the preview. The request includes the
+ * number of shifts as `expectedShiftCount`. The service refuses the
+ * send if its count is different.
  */
 
 import { ConfirmDialog } from '../confirm.js';
 import { counted, windowText } from '../format.js';
 import { el } from '../dom.js';
 
-/* Said last, above the buttons, in the alert colour, and said here
- * alone: the preview carried the same warning under its own controls,
- * where nothing was about to happen. A sentence about the thing that
- * cannot be undone, on the screen where it still can be, is one a
- * reader learns to pass over -- and this is the dialog it was the
- * whole reason for.
+/* The warning, shown last in the alert color. Show it only in this
+ * dialog.
  *
- * It names what is created and where it has to be undone, rather than
- * saying there is no undo and leaving the reader to work out what
- * that means for them. */
+ * Describes what the send creates, and where to undo it. */
 const NO_UNDO = (
-  'This action creates volunteer shifts in Amplify. They can only be '
-  + 'changed or removed afterwards in the Amplify administrative portal.'
+  'This creates volunteer shifts in Amplify, and cannot be undone in '
+  + 'star-pass. To change or remove the shifts later, use the Amplify '
+  + 'administrative portal.'
 );
 
-/* Why the number can be trusted even though the screen behind this
- * was drawn a moment ago. */
+/* Explains that the service checks the number again. */
 const CHECKED_AGAIN = (
-  'This action includes a final duplicate shift check.'
+  'star-pass checks Amplify for duplicate shifts again before it sends.'
 );
 
-/** Return the sentence restating what is about to happen.
+/** Return the text that describes the send.
  *
- * @param {Object} preview What the service answered.
- * @returns {string} The line.
+ * @param {Object} preview A preview from the API.
+ * @returns {string} The text.
  */
 export function restatement(preview) {
   const { totals } = preview;
@@ -54,7 +44,7 @@ export function restatement(preview) {
     const shifts = counted(totals.alreadyInAmplify, 'shift');
     const verb = totals.alreadyInAmplify === 1 ? 'is' : 'are';
 
-    parts.push(`${shifts} already in Amplify ${verb} left out.`);
+    parts.push(`${shifts} already in Amplify ${verb} not included.`);
   }
 
   parts.push(CHECKED_AGAIN);
@@ -62,15 +52,15 @@ export function restatement(preview) {
   return parts.join(' ');
 }
 
-/** Return the confirmation in front of a send.
+/** Return the confirmation for a send.
  *
- * @param {Object} what What is being confirmed.
- * @param {Object} what.run The run, which names the window.
- * @param {Object} what.preview What a send would create.
- * @param {Object} handlers What its two buttons do.
- * @param {Function} handlers.onConfirm Go ahead.
- * @param {Function} handlers.onCancel Close and change nothing.
- * @returns {ConfirmDialog} The dialog, ready to open.
+ * @param {Object} what The action to confirm.
+ * @param {Object} what.run The run, which has the date range.
+ * @param {Object} what.preview The preview of the send.
+ * @param {Object} handlers The button handlers.
+ * @param {Function} handlers.onConfirm Confirms the action.
+ * @param {Function} handlers.onCancel Cancels the action.
+ * @returns {ConfirmDialog} The dialog.
  */
 export function sendDialog({ run, preview }, handlers) {
   const willCreate = preview.totals.willCreate;

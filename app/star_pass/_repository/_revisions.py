@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-""" The numbered versions of a run's events. """
+""" Store a run's revisions. """
 
 # Imports - Python Standard Library
 import sqlite3
@@ -27,10 +27,7 @@ from ._common import (
 )
 
 # Constants
-# A revision and the count of what was done while it was current.
-# Derived in the statement that reads a revision rather than by
-# whoever displays one, so a run's whole history costs one query
-# however many revisions it holds.
+# Selects revisions with the number of changes in each one.
 REVISION_SELECT = """
     SELECT
         revisions.run_id      AS run_id,
@@ -47,14 +44,9 @@ REVISION_SELECT = """
     FROM revisions
 """
 
-# What the retention policy deletes: the revisions of a run that are
-# neither its first nor its current one, for runs nobody has worked on
-# since the cutoff.  Built here rather than at the call, so that the
-# whole statement is one literal and nothing about it is decided while
-# a request is being served.  What is interpolated is the expression
-# for when a run was last worked on, which is a constant in this
-# package; the cutoff itself binds through a placeholder like every
-# other value.
+# Deletes old revisions, but never a run's first or current revision.
+# Uses a run's latest activity. Adds only the 'LAST_TOUCHED' constant
+# to the SQL.
 FORGET_SUPERSEDED = f"""
     DELETE FROM revisions
     WHERE number > 1
@@ -75,7 +67,7 @@ logger = get_logger(__name__)
 def _to_revision(
         row: sqlite3.Row
 ) -> Revision:
-    """ Build a revision record from a row.
+    """ Create a revision from a row.
 
         Args:
             row (sqlite3.Row):
@@ -83,7 +75,7 @@ def _to_revision(
 
         Returns:
             revision (Revision):
-                The revision the row describes.
+                The revision.
     """
 
     return Revision(
@@ -97,12 +89,11 @@ def _to_revision(
 
 
 class RevisionRepository(Repository):
-    """ The numbered versions of a run's events.
+    """ Store a run's revisions.
 
-        A revision is created by copying the current one, so editing
-        never destroys what came before it, and reverting is another
-        forward step rather than an undo: it adds a revision holding a
-        copy of the one being reverted to.
+        A new revision starts as a copy of another revision, unless it
+        is from a collection. Reverting adds a copy of an earlier
+        revision.
     """
 
     def create(
@@ -110,27 +101,24 @@ class RevisionRepository(Repository):
             run_id: str,
             replacing: bool = False
     ) -> Revision:
-        """ Add a revision, continuing from the current one or replacing it.
+        """ Add a revision, with or without the current revision's
+            events.
 
-            An edit continues: the new revision holds a copy, so what
-            was there is still there and only the edit differs.  A
-            collection replaces: what the calendar says now is the
-            whole of it.  The first revision of a run has nothing to
-            copy either way.
+            Copies the current revision's events, unless the new
+            revision is from a collection or is the run's first.
 
-            What kind of revision it is follows from what this method
-            already knows: a revision that replaces is a collection's,
-            and which collection it was depends on whether the run
-            held anything.
+            A revision with 'replacing' set is from the run's first
+            collection if the run has no revisions, or from a later
+            collection.
 
             Args:
                 run_id (str):
-                    Run to add the revision to.
+                    The run's ID.
 
                 replacing (bool, optional):
-                    Whether the revision starts empty rather than
-                    holding a copy of the current one.  Defaults to
-                    False, which continues from it.
+                    Whether the revision starts with no events.
+                    Defaults to False, which copies the current
+                    revision.
 
             Raises:
                 ValidationError:
@@ -141,7 +129,7 @@ class RevisionRepository(Repository):
 
             Returns:
                 revision (Revision):
-                    The revision that was added, now the current one.
+                    The new revision, which is now the current one.
         """
 
         with transaction(connection=self._connection):
@@ -169,19 +157,17 @@ class RevisionRepository(Repository):
             run_id: str,
             number: int
     ) -> Revision:
-        """ Add a revision holding a copy of an earlier one.
+        """ Add a copy of an earlier revision.
 
-            Nothing is deleted: the revisions between the two stay
-            readable, so the record of what was done to a run survives
-            being undone.
+            Does not delete any revisions.
 
             Args:
                 run_id (str):
-                    Run to revert.
+                    The run's ID.
 
                 number (int):
-                    Revision to copy, which is also the revision the
-                    new one records itself as having been made from.
+                    The revision to copy, recorded as the new revision's
+                    source.
 
             Raises:
                 ValidationError:
@@ -192,14 +178,13 @@ class RevisionRepository(Repository):
 
             Returns:
                 revision (Revision):
-                    The revision that was added, now the current one.
+                    The new revision, which is now the current one.
         """
 
         with transaction(connection=self._connection):
             if self.get(run_id=run_id, number=number) is None:
                 message = (
-                    f'Run "{run_id}" has no revision {number} to '
-                    'revert to.'
+                    f'Run ID {run_id} has no revision {number} to revert to.'
                 )
                 logger.error(message)
                 raise ValidationError(message)
@@ -215,14 +200,14 @@ class RevisionRepository(Repository):
             run_id: str,
             number: int
     ) -> Optional[Revision]:
-        """ Return one revision.
+        """ Return a revision.
 
             Args:
                 run_id (str):
-                    Run the revision belongs to.
+                    The run's ID.
 
                 number (int):
-                    Which revision to read.
+                    The revision's number.
 
             Raises:
                 UpstreamError:
@@ -230,7 +215,8 @@ class RevisionRepository(Repository):
 
             Returns:
                 revision (Revision | None):
-                    The revision, or None when there is no such one.
+                    The revision, or None when there is no such
+                    revision.
         """
 
         row = query_one(
@@ -248,19 +234,19 @@ class RevisionRepository(Repository):
             self,
             run_id: str
     ) -> List[Revision]:
-        """ Return a run's revisions, oldest first.
+        """ Return a run's revisions, oldest to newest.
 
             Args:
                 run_id (str):
-                    Run to read the revisions of.
+                    The run's ID.
 
             Raises:
                 UpstreamError:
-                    If they cannot be read.
+                    If the jobs cannot be read.
 
             Returns:
                 revisions (List[Revision]):
-                    Every revision of the run, in order.
+                    The run's revisions, in order.
         """
 
         rows = query(
@@ -278,23 +264,19 @@ class RevisionRepository(Repository):
             self,
             cutoff: str
     ) -> int:
-        """ Delete the middle revisions of runs nobody has touched.
+        """ Delete old revisions of inactive runs.
 
-            Two are never removed, whatever the run's age: the first,
-            which is the run as the calendar gave it and a published
-            revert target, and the current one, which is what the run
-            is.  What goes is the sealed revisions between them.
+            Never deletes a run's first or current revision, because a
+            user can revert to the first revision.
 
-            A run is untouched by the same reading the rest of the
-            service uses -- the last entry in its 'change_log', or its
-            collection when nothing has changed it.  A revision is
-            edited in place, so its own timestamp says when the work
-            started rather than when it stopped.
+            Uses 'LAST_TOUCHED' for a run's latest activity. A
+            revision's own timestamp is the time it was created.
 
             Args:
                 cutoff (str):
-                    ISO-8601 UTC timestamp.  Runs last touched before
-                    this have their middle revisions removed.
+                    An ISO 8601 UTC timestamp. Deletes the old
+                    revisions of runs whose latest activity is before
+                    it.
 
             Raises:
                 UpstreamError:
@@ -302,7 +284,7 @@ class RevisionRepository(Repository):
 
             Returns:
                 removed (int):
-                    How many revisions were deleted.
+                    The number of deleted revisions.
         """
 
         cursor = execute(
@@ -318,17 +300,14 @@ class RevisionRepository(Repository):
             run_id: str,
             number: int
     ) -> None:
-        """ Delete one revision and the events in it.
-
-            Used by the retention policy, which deletes a superseded
-            revision once it is no longer reachable.
+        """ Delete a revision and its events.
 
             Args:
                 run_id (str):
-                    Run the revision belongs to.
+                    The run's ID.
 
                 number (int):
-                    Which revision to delete.
+                    The revision's number.
 
             Raises:
                 UpstreamError:
@@ -355,24 +334,22 @@ class RevisionRepository(Repository):
             kind: str,
             source: Optional[int]
     ) -> Revision:
-        """ Add the next revision, optionally copying an earlier one.
+        """ Add a revision, and optionally copy an earlier one.
 
-            **The revision copied from is the revision recorded**, and
-            they are one value because they are one fact: what a
-            revision was made from is what its rows came from. A
-            collection's is empty of both, being made from a calendar.
+            **The revision to copy is also recorded as the source.** A
+            revision from a collection has no source.
 
             Args:
                 run_id (str):
-                    Run to add the revision to.
+                    The run's ID.
 
                 kind (str):
-                    How it came to exist, one of
+                    The kind of revision, one of
                     '_records.REVISION_KINDS'.
 
                 source (int, optional):
-                    Revision to copy the events of, or None to start
-                    the revision empty.
+                    The revision to copy, or None to start with no
+                    events.
 
             Raises:
                 ValidationError:
@@ -383,7 +360,7 @@ class RevisionRepository(Repository):
 
             Returns:
                 revision (Revision):
-                    The revision that was added.
+                    The new revision.
         """
 
         with transaction(connection=self._connection):
@@ -406,8 +383,8 @@ class RevisionRepository(Repository):
             )
 
             if source is not None:
-                # Events first: a role points at an event, so copying
-                # the roles before them would break the reference.
+                # Copy the events before their roles, because roles have
+                # a foreign key to their event.
                 for table, columns in (
                     ('events', EVENT_COLUMNS),
                     ('event_roles', EVENT_ROLE_COLUMNS)
@@ -421,11 +398,10 @@ class RevisionRepository(Repository):
                         parameters=(number, run_id, source)
                     )
 
-        message = f'Added revision {number} to run {run_id}'
+        message = f'Added revision {number} to run ID {run_id}'
         logger.debug(message)
 
-        # A revision this new is one nothing has been done in yet:
-        # the changes it will count are the ones made from now on.
+        # A new revision has no changes.
         return Revision(
             run_id=run_id,
             number=number,
@@ -443,7 +419,7 @@ class RevisionRepository(Repository):
 
             Args:
                 run_id (str):
-                    Run to read.
+                    The run's ID.
 
             Raises:
                 UpstreamError:
@@ -452,7 +428,7 @@ class RevisionRepository(Repository):
             Returns:
                 number (int):
                     The current revision number, or 0 when the run has
-                    no revision yet.
+                    no revisions.
         """
 
         row = query_one(

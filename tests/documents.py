@@ -1,14 +1,10 @@
 #!/usr/bin/env python3
-""" Answers as the contract carries them, for the tests that read one.
+""" Sample API responses for tests.
 
-    Written out rather than read from a database, because what reads
-    one is deciding how to show a field and wants to set that field.
-    These hold the keys to the shape the contract publishes, so a
-    rename cannot leave a test passing on its own.
+    These are written as dictionaries, so that tests can change any
+    field. Tests check that the keys match the API.
 
-    Beside 'conftest' rather than in it: they are one subject, and the
-    module they came from is close to the length pylint allows.
-    'conftest' imports the fixtures so pytest still finds them there.
+    'conftest' imports these fixtures.
 """
 
 # pylint: disable=missing-function-docstring
@@ -22,13 +18,7 @@ import pytest
 
 @pytest.fixture(name='window_document')
 def fixture_window_document() -> dict:
-    """ Return a one-month window as an answer carries one.
-
-        Shared by the fixtures standing in for a service, because a
-        window is one fact: two copies of it can disagree about which
-        day a run ends on, which is the disagreement 'lastDay' was
-        published to stop.
-    """
+    """ Return a one-month date range from a response. """
     return {
         'start': '2026-09-01',
         'end': '2026-10-01',
@@ -41,10 +31,10 @@ def fixture_window_document() -> dict:
 def fixture_make_run_document(
     window_document: dict
 ) -> Callable[..., dict]:
-    """ Return a factory building a run as an answer carries one. """
+    """ Return a function that creates a run from a response. """
 
     def build(**overrides: Any) -> dict:
-        """ Return the document, replacing any overridden count. """
+        """ Return the response with the fields in 'overrides'. """
         return {
             'id': 'r-1',
             'calendar': 'practices',
@@ -62,10 +52,7 @@ def fixture_make_run_document(
     return build
 
 
-# One role as an answer carries one, named because two places assert
-# it: the factory below and the test holding the shape the contract
-# publishes.  Two copies would eventually disagree, and the one that
-# was wrong would be the one nothing failed on.
+# A role from a response, used by the fixture and by a test of its keys.
 ROLE_DOCUMENT = {
     'needId': '905196',
     'slots': 4,
@@ -79,16 +66,13 @@ ROLE_DOCUMENT = {
 
 @pytest.fixture(name='make_event_document')
 def fixture_make_event_document() -> Callable[..., dict]:
-    """ Return a factory building an event as an answer carries one.
+    """ Return a function that creates an event from a response.
 
-        Written out rather than read from a database, because what
-        reads one is deciding how to show a field and wants to set
-        that field.  A test holds these keys to the shape the contract
-        publishes, so a rename cannot leave this passing on its own.
+        A test checks that the keys match the API.
     """
 
     def build(**overrides: Any) -> dict:
-        """ Return the document, replacing any overridden field. """
+        """ Return the response with the fields in 'overrides'. """
         document: dict = {
             'id': 'event-1',
             'title': 'Adult Scrimmages',

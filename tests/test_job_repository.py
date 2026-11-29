@@ -27,7 +27,7 @@ def fixture_interrupted_job(
     jobs: JobRepository,
     job_id: str
 ) -> str:
-    """ Return a job left interrupted by a process that stopped. """
+    """ Return a job that was interrupted when its process stopped. """
     jobs.start(job_id=job_id)
     jobs.finish(job_id=job_id, status=JOB_STATUS_INTERRUPTED)
 
@@ -124,8 +124,7 @@ class TestTheLifeOfAJob:
         jobs: JobRepository,
         job_id: str
     ) -> None:
-        # Two requests arriving together would otherwise both read
-        # 'queued' and produce two workers writing the same events.
+        # Otherwise, two processes could run the same job.
         jobs.start(job_id=job_id)
 
         with pytest.raises(ValidationError) as error:
@@ -186,7 +185,7 @@ class TestTheLifeOfAJob:
         with pytest.raises(ValidationError) as error:
             jobs.finish(job_id=job_id, status=JOB_STATUS_RUNNING)
 
-        assert 'is not a status a job finishes in' in str(error.value)
+        assert 'is not a final job status' in str(error.value)
 
     def test_a_runs_jobs_are_listed_newest_first(
         self,
@@ -205,8 +204,7 @@ class TestTheLifeOfAJob:
             kind=JOB_KIND_SEND,
             principal_id=job_principal
         )
-        # The two are created in the same second, so the stored time
-        # cannot order them on its own.
+        # Both jobs have the same time, so use their IDs for the order.
         connection.execute(
             "UPDATE jobs SET created_at = '2026-01-01T00:00:00+00:00' "
             'WHERE id = ?',
@@ -224,8 +222,6 @@ class TestARestart:
         jobs: JobRepository,
         job_id: str
     ) -> None:
-        # The process holding it no longer exists, so without this it
-        # stays 'running' for good and a caller waits for nothing.
         jobs.start(job_id=job_id)
 
         assert jobs.interrupt_unfinished() == 1
@@ -236,7 +232,7 @@ class TestARestart:
         jobs: JobRepository,
         job_id: str
     ) -> None:
-        # It was waiting on the same process.
+        # The process that would have run the job has stopped.
         assert jobs.interrupt_unfinished() == 1
         assert jobs.get(job_id=job_id).status == JOB_STATUS_INTERRUPTED
 
@@ -276,9 +272,7 @@ class TestARestart:
         jobs: JobRepository,
         job_id: str
     ) -> None:
-        # Resuming is a human action: a send that resumed itself would
-        # write to a live volunteer system from state rebuilt after a
-        # crash.
+        # Never resume a job automatically.
         jobs.start(job_id=job_id)
         jobs.interrupt_unfinished()
 
@@ -336,8 +330,7 @@ class TestWhatAJobReported:
         jobs: JobRepository,
         job_id: str
     ) -> None:
-        # What makes a stream reattachable: a client that reconnects
-        # asks for what came after the last event it saw.
+        # Clients use this to continue a stream.
         seen = jobs.add_event(job_id=job_id, kind='step_started')
         missed = jobs.add_event(job_id=job_id, kind='step_finished')
 
@@ -414,9 +407,7 @@ class TestHoldingAndResumingAJob:
         job_principal: str,
         run_id: str
     ) -> None:
-        # The command line and the service write into one database, so
-        # a sweep taking everything unfinished would mark a live send
-        # interrupted.
+        # The other process may have an active send.
         theirs = jobs.create(
             run_id=run_id,
             kind=JOB_KIND_SEND,
@@ -463,9 +454,7 @@ class TestHoldingAndResumingAJob:
         jobs: JobRepository,
         interrupted_job: str
     ) -> None:
-        # When it began and when it stopped described an attempt being
-        # made again; leaving them would describe two runs of it at
-        # once.
+        # Clear the times from the interrupted attempt.
         jobs.requeue(job_id=interrupted_job)
         job = jobs.get(job_id=interrupted_job)
 
@@ -478,7 +467,8 @@ class TestHoldingAndResumingAJob:
         jobs: JobRepository,
         interrupted_job: str
     ) -> None:
-        # It is the new holder a later sweep has to recognize.
+        # The new process must be recorded, so that it can mark the job
+        # as interrupted.
         jobs.requeue(
             job_id=interrupted_job,
             held_by=JOB_HOLDER_LOCAL
@@ -493,8 +483,6 @@ class TestHoldingAndResumingAJob:
         jobs: JobRepository,
         job_id: str
     ) -> None:
-        # Queueing a finished job again would start new work under the
-        # identifier of work that already ended.
         with pytest.raises(ValidationError):
             jobs.requeue(job_id=job_id)
 

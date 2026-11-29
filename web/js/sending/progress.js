@@ -1,38 +1,32 @@
-/* A send as it happens, and as it is picked back up.
+/* The screen for a send's progress.
  *
- * **Leaving is allowed, and that shapes everything here.**  The send
- * runs in the service, so nothing on this screen is remembered
- * between frames that could not be rebuilt from the job's event log.
- * Close the tab, come back, and the same screen is drawn.
+ * **The user can leave during a send**, because it runs in the service.
+ * The job's events have all of this screen's data.
  *
- * The total comes from `sending_started` rather than the preview: a
- * reload has no preview, and reading one during a send would ask
- * Amplify about the opportunities the send is writing to.
+ * Use the total from `sending_started`. Do not read a preview during a
+ * send, because the send is writing to Amplify.
  *
- * A row reaches this screen twice, once by identity and once with its
- * result.  Rows the send has not reached are drawn from the preview
- * when there is one.
+ * Each row is updated when its opportunity starts and when it finishes.
+ * If there is a preview, it has the opportunities that have not
+ * started.
  */
 
 import { el, icon } from '../dom.js';
 import { counted } from '../format.js';
 
-/* Where a row can be. `waiting` is the absence of news about it,
- * which is why a reattached screen can show one without ever having
- * been told anything. */
+/* The states of a row. Every row starts as `waiting`. */
 const WAITING = 'waiting';
 const SENDING = 'sending';
 const DONE = 'done';
 const FAILED = 'failed';
 const UNKNOWN = 'unknown';
 
-/* What each state is called and drawn as. `done` says how many rows
- * arrived rather than the word.
+/* The text and icon for each state. `done` shows the number of created
+ * shifts.
  *
- * `unknown` is what an interrupted send leaves, and is **not**
- * `failed`: a failure is Amplify refusing, which the service saw,
- * while an interruption is the service stopping with a request in the
- * air.  Only Amplify knows, which is what the next send asks. */
+ * Use `unknown` for an interrupted send, and **not** `failed`. Amplify
+ * may have created the shifts before the service stopped. The next send
+ * checks for them. */
 const STATES = {
   [WAITING]: { words: 'Waiting', glyph: 'circle-dashed' },
   [SENDING]: { words: 'Sending', glyph: 'circle-notch' },
@@ -41,80 +35,70 @@ const STATES = {
   [UNKNOWN]: { words: 'Unknown', glyph: 'info' }
 };
 
-/* Said while it runs, under the heading. */
+/* The text below the heading during a send. */
 const RUNNING = (
-  'One request per opportunity. Leaving this page will not stop it, '
-  + 'and the run remembers what is left.'
+  'star-pass sends one request for each opportunity. The send '
+  + 'continues if you leave this page.'
 );
 
-/* Said beside the buttons while it runs, because the buttons are
- * never disabled and somebody has to be told that is deliberate. */
+/* The text beside the buttons during a send, which says that it is safe
+ * to leave. */
 const LEAVING_IS_SAFE = (
-  'Leaving is safe. The send keeps going and this page picks it back '
-  + 'up.'
+  'You may leave this page and return to it.'
 );
 
-/** Return what is said under the rows when the screen knows there
- * are more opportunities than it has rows for. A browser that joined
- * a send in progress learns an opportunity's identity from the send
- * working on it, so the ones not reached yet have no row -- and a
- * send that stopped at a failure never reached the rest at all. The
- * count is the total either way, so the difference is stated rather
- * than left as a bar that does not match the list.
+/** Return the message for opportunities that have no row. A page that
+ * did not start the send has no rows for opportunities that have not
+ * started. The total includes them.
  *
- * @param {number} missing How many opportunities have no row.
- * @param {number} total How many the send covers.
- * @returns {string} The line.
+ * @param {number} missing The number of opportunities with no row.
+ * @param {number} total The number of opportunities in the send.
+ * @returns {string} The text.
  */
 function notReached(missing, total) {
   if (missing === 1) {
     return total === 1
-      ? 'The opportunity is not listed above: the send had not reached it.'
-      : `1 of the ${total} opportunities is not listed above: the send `
-        + 'had not reached it.';
+      ? 'The opportunity is not listed because the send did not reach it.'
+      : `1 of the ${total} opportunities is not listed because the send `
+        + 'did not reach it.';
   }
 
-  return `${missing} of the ${total} opportunities are not listed above: `
-    + 'the send had not reached them.';
+  return `${missing} of the ${total} opportunities are not listed `
+    + 'because the send did not reach them.';
 }
 
-/* What a retry says while it is reading the preview again. Its own
- * line because that read is a request per opportunity and takes
- * seconds: without it, the button does nothing visible and then a
- * dialog appears. */
+/* The message while a retry loads a new preview, which can take several
+ * seconds. */
 const RECHECKING = 'Checking Amplify before sending again';
 
-/* And when that read could not be made. The retry stops here rather
- * than sending a number nobody could work out.  What stopped it is
- * the service's own sentence, for the reason the preview screen
- * states beside its own lead. */
+/* The message when that preview fails. Do not send anything. Also show
+ * the service's reason. */
 const RECHECK_FAILED = (
   'The check for existing shifts in Amplify was unsuccessful. You may '
   + 'not send again until the check succeeds.'
 );
 
-/* When the connection dropped. Not a failure of the send: the browser
- * reconnects on its own and is given what it missed. */
+/* The message when the connection is lost. The browser reconnects and
+ * receives the events it missed. */
 const RECONNECTING = (
-  'Lost touch with the service for a moment. Reconnecting; the send '
-  + 'itself is unaffected.'
+  'The connection to the service was lost. Reconnecting. The send is '
+  + 'not affected.'
 );
 
-/* What an interrupted send says, in place of the outcome. The
- * unfinished opportunity is the whole of the uncertainty: everything
- * before it was recorded and everything after it was never reached. */
+/* The message for an interrupted send. Only the active opportunity's
+ * result is unknown. */
 const INTERRUPTED_LEDE = (
-  'The service stopped while this send was running, and shifts for the '
-  + 'opportunity in progress may not have been created. Resuming the '
-  + 'send creates only the missing shifts.'
+  'The service stopped during this send. Shifts for the current '
+  + 'opportunity may not have been created. Resuming the send creates '
+  + 'only the missing shifts.'
 );
 
-/* On the button that asks for it. */
+/* The label of the resume button. */
 const RESUME = 'Resume the send';
 
-/** Return what the heading says.
+/** Return the heading.
  *
- * @param {Object} state What the screen is showing.
+ * @param {Object} state The screen's state.
  * @returns {string} The heading.
  */
 export function heading(state) {
@@ -131,10 +115,10 @@ export function heading(state) {
     : 'Everything Sent';
 }
 
-/** Return what the pill beside the heading says.
+/** Return the status text beside the heading.
  *
- * @param {Object} state What the screen is showing.
- * @returns {string} The pill.
+ * @param {Object} state The screen's state.
+ * @returns {string} The status text.
  */
 export function statusText(state) {
   if (state.running) {
@@ -152,10 +136,10 @@ export function statusText(state) {
     : `${done} of ${state.total} sent`;
 }
 
-/** Return the sentence under the heading once it is over.
+/** Return the text below the heading after the send ends.
  *
- * @param {Object} state What the screen is showing.
- * @returns {string} What happened.
+ * @param {Object} state The screen's state.
+ * @returns {string} The result.
  */
 export function outcomeText(state) {
   if (state.interrupted) {
@@ -178,15 +162,13 @@ export function outcomeText(state) {
     + 'created no shifts. Sending again creates only the missing shifts.';
 }
 
-/** Return the progress bar and the count beside it.
+/** Return the progress bar and its count.
  *
- * The width goes through a custom property rather than an inline
- * style: the Content Security Policy is `default-src 'self'` with no
- * `unsafe-inline`, so setting a `style` attribute is refused by the
- * browser. Setting one property on `element.style` is not.
+ * The Content-Security-Policy does not allow style attributes, so set
+ * the width with a CSS property in JavaScript.
  *
- * @param {Object} state What the screen is showing.
- * @returns {HTMLElement} The bar.
+ * @param {Object} state The screen's state.
+ * @returns {HTMLElement} The progress bar.
  */
 export function progressBar(state) {
   const done = state.rows.filter(
@@ -219,17 +201,15 @@ export function progressBar(state) {
   );
 }
 
-/** Return one opportunity's row.
+/** Return an opportunity's row.
  *
- * The reference on a failed row is the **job's** identifier. That is
- * what connects what somebody saw to what the service logged: a job
- * that failed for a reason not written for a caller records a fixed
- * sentence and puts the reason in the log against this identifier.
+ * A failed row shows the **job's** ID as its reference, because it is
+ * in the service's log with the reason.
  *
- * @param {Object} row One opportunity's progress.
- * @param {string} jobId The job doing the send.
- * @param {Function} onCopy What copying the reference does.
- * @param {string} copied Which reference was just copied.
+ * @param {Object} row The opportunity's progress.
+ * @param {string} jobId The ID of the send job.
+ * @param {Function} onCopy Copies the reference ID.
+ * @param {string} copied The reference ID that was just copied.
  * @returns {HTMLElement} The row.
  */
 function sendRow(row, jobId, onCopy, copied) {
@@ -274,16 +254,13 @@ function sendRow(row, jobId, onCopy, copied) {
   );
 }
 
-/** Return what a retry has to say before it opens the confirmation.
+/** Return the message for a retry, before the confirmation opens.
  *
- * The three things the preview screen says about the same read, said
- * here because a retry makes that read from this screen: it is
- * happening, it could not be made, or it found nothing left to do.
- * Without them the button reads as broken -- nothing moves for
- * several seconds, and a read that failed moves nothing at all.
+ * Shows that the preview is loading, that it failed, or that there is
+ * nothing to send.
  *
- * @param {Object} state What the screen is showing.
- * @returns {Array<HTMLElement|null>} What to show, if anything.
+ * @param {Object} state The screen's state.
+ * @returns {Array<HTMLElement|null>} The messages, if any.
  */
 function retryStatus(state) {
   return [
@@ -328,18 +305,16 @@ function retryStatus(state) {
   ];
 }
 
-/** Return the whole sending screen.
+/** Return the sending screen.
  *
- * @param {Object} state What the screen is showing.
- * @param {Object} handlers What its controls do.
+ * @param {Object} state The screen's state.
+ * @param {Object} handlers The event handlers.
  * @returns {HTMLElement} The screen.
  */
 export function sendingScreen(state, handlers) {
   const failed = state.rows.filter((row) => row.state === FAILED).length;
 
-  /* Offered only once the send has stopped. While one is running the
-   * question has an answer on the way, and a button asking to start
-   * it again would be asking for a second worker. */
+  /* Show this only after the send stops, so that it cannot start twice. */
   const resumable = state.interrupted && !state.running;
 
   return el(
@@ -384,10 +359,8 @@ export function sendingScreen(state, handlers) {
     el(
       'div',
       { class: 'sending-actions' },
-      /* One button, whichever way this send stopped. A run cannot be
-       * both interrupted and holding a refusal: an interruption is
-       * the job's own ending, so the frames that would have said an
-       * opportunity failed were never written. */
+      /* Use one button for both cases. An interrupted send does not
+       * have any failed opportunities. */
       failed === 0 && !resumable
         ? null
         : el(
@@ -395,11 +368,8 @@ export function sendingScreen(state, handlers) {
           {
             type: 'button',
             class: 'btn btn-primary',
-            /* Not disabled while the send runs: walking away and
-             * coming back is the point, and a control unavailable for
-             * minutes reads as one that is broken. Disabled only
-             * while this button's own read is out, because a second
-             * click would start a second one. */
+            /* Disable this only while the preview loads, so that it is
+             * not loaded twice. */
             disabled: state.reading,
             onclick: handlers.onRetry
           },

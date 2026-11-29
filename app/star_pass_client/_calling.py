@@ -1,16 +1,11 @@
 #!/usr/bin/env python3
-""" The shape of an operation call, written once.
+""" Define the arguments for an operation's request.
 
-    Both halves of the client answer the same generated methods, so
-    both take exactly the same arguments from them: the method, the
-    path, what is sent, the headers the operation requires, and the
-    values the path names.  Written in each half, that shape would be
-    two declarations of one agreement, and a half that gained a
-    parameter the other did not would be a client whose two modes
-    could not answer the same call.
+    The generated operations call the remote client and the local client
+    with the same arguments.
 
-    So the shape lives here and each half supplies only what it does
-    with it: one sends a request, the other opens a connection.
+    The remote client sends a request. The local client uses the
+    database.
 """
 
 # Imports - Python Standard Library
@@ -20,32 +15,25 @@ from typing import Any, Callable, Dict, Optional
 
 @dataclass(frozen=True)
 class Operation:
-    """ One call of one operation, as a generated method makes it.
-
-        A record rather than five parameters, because they describe one
-        call and always travel together.  Both halves would otherwise
-        repeat the same signature, which is the same agreement written
-        twice, and a sixth field would mean editing each of them.
+    """ An operation's request, from a generated method.
 
         Attributes:
             method (str):
-                The HTTP method the contract publishes it under.
+                The operation's HTTP method.
 
             path (str):
-                The templated path it is published at.
+                The operation's path template.
 
             body (Dict[str, Any], optional):
-                What the operation is sent, or None for one that is
-                sent nothing.
+                The request body, or None.
 
             headers (Dict[str, str], optional):
-                Headers the operation requires, such as the idempotency
-                key a send is made under, or None.
+                The required headers, such as an idempotency key, or
+                None.
 
             parameters (Dict[str, Any]):
-                Values the path names.  A mapping rather than keyword
-                arguments, so a value named 'body' or 'headers' cannot
-                be mistaken for either.
+                The path values. Use a mapping, so that their names do
+                not conflict with other arguments.
     """
 
     method: str
@@ -56,16 +44,14 @@ class Operation:
 
 
 class OperationCaller:
-    """ What the generated operations call, and what a half must answer.
+    """ Calls a client's '_answer' or '_stream' method for each
+        operation.
 
-        Mixed into both halves of the client, above the generated
-        methods, so that the one thing they share is inherited rather
-        than repeated.
+        The remote client and the local client both inherit from this
+        class.
     """
 
-    # What each half has to provide.  Declared rather than written out
-    # as a method that raises: the shape is stated once, above, and a
-    # second copy of it here would be a third place to keep in step.
+    # Each client must define these methods.
     _answer: Callable[..., Any]
 
     def _call(
@@ -76,38 +62,34 @@ class OperationCaller:
             headers: Optional[Dict[str, str]] = None,
             **parameters: Any
     ) -> Any:
-        """ Answer one operation.
+        """ Run an operation.
 
             Args:
                 method (str):
-                    The HTTP method the contract publishes it under.
+                    The operation's HTTP method.
 
                 path (str):
-                    The templated path it is published at.
+                    The operation's path template.
 
                 body (Dict[str, Any], optional):
-                    What the operation is sent.  Defaults to None, for
-                    one that is sent nothing.  Named separately from
-                    the path values, which fill the template: a body
-                    that arrived among them would be interpolated into
-                    the address.
+                    The request body. Defaults to None. Keep it
+                    separate from the path values, which are added to
+                    the path.
 
                 headers (Dict[str, str], optional):
-                    Headers the operation requires, such as the
-                    idempotency key a send is made under.  Defaults to
-                    None, and named separately for the same reason the
-                    body is.
+                    The required headers, such as an idempotency key.
+                    Defaults to None.
 
                 **parameters (Any):
-                    Values the path names.
+                    The values to use in the path.
 
             Raises:
                 ApiProblem:
-                    If what was asked for cannot be answered.
+                    If the operation fails.
 
             Returns:
                 answer (Any):
-                    What the operation answered.
+                    The operation's response.
         """
 
         return self._answer(

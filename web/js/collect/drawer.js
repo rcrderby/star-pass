@@ -1,21 +1,18 @@
-/* The way a run is asked for: a calendar, a window, and what that
- * window will and will not pick up.
+/* The drawer to collect events, with a calendar and a date range.
  *
- * **Nothing about the window is worked out in the browser's own
- * zone.**  "This month" means the month it is where the service is,
- * and `format.today` is the only place the current moment becomes a
- * day.  The field says "Last day"; the request carries the day after
- * it, and the panel shows both.
+ * **Do not use the browser's time zone for dates.** Use `format.today`
+ * to get the current date. The user selects the last day, and the
+ * request uses the day after it. The drawer shows both.
  *
- * What the search collects is read, never written here.
+ * The search terms are read-only.
  *
- * **Collecting again offers no window and no calendar.**
- * `POST /runs/{id}/recollect` carries neither, so the controls are
- * shown holding what the run already has, and refused.
+ * **When collecting a run again, the calendar and date range cannot
+ * change**, because `POST /runs/{id}/recollect` does not include them.
+ * The controls are disabled.
  *
- * **A double-clicked button is this screen's problem.**  Collect and
- * recollect take no `Idempotency-Key`, so two arrivals would be two
- * runs.  Every control is disabled from the moment one is in the air.
+ * **Prevent repeated requests.** Collections do not use an
+ * `Idempotency-Key`, so a repeated request could create another run.
+ * Disable the controls during a request.
  */
 
 import { el, fill, icon } from '../dom.js';
@@ -27,8 +24,8 @@ import {
 } from '../format.js';
 import { Modal } from '../modal.js';
 
-/* The presets, and how far ahead each one looks. `custom` is not a
- * month and is what any hand-typed date falls back to. */
+/* The preset date ranges. A date that the user enters changes the
+ * preset to `custom`. */
 const THIS_MONTH = 'this';
 const NEXT_MONTH = 'next';
 const CUSTOM = 'custom';
@@ -43,43 +40,34 @@ const TITLE = 'Collect League Calendar Events';
 const LEDE = 'Creates a list of events to review. No data is sent to '
   + 'Amplify.';
 
-/* Said when one of the two dates is missing, which is the only thing
- * this screen refuses on its own -- and it refuses by disabling,
- * because there is nothing to send. Dates the wrong way round are no
- * longer refused: setting either one carries the last day to where
- * the window works, so a reader is never held up by an order they
- * can see is wrong. */
-const DAYS_NEEDED = 'A first day and a last day are both needed.';
+/* The message when a date is missing. The button is disabled. */
+const DAYS_NEEDED = 'A first day and a last day are required.';
 
-/* Said when the window is the run's rather than one being asked
- * for. Nothing is converted and nothing is sent. */
+/* The text below the date range when collecting a run again. */
 const THE_RUNS_OWN_WINDOW = (
-  'Collecting events again reads the same calendar and date range. '
-  + 'To collect from a different calendar or date range, start a new '
-  + 'run.'
+  'Collecting a run again uses the same calendar and date range. To '
+  + 'use a different calendar or date range, start a new run.'
 );
 
-/* Under the window control, where the calendar control has its own. */
+/* The text below the date range when collecting a run again. */
 const WINDOW_IS_FIXED = 'Set when the run was collected.';
 
-/** Return what to call the zone note.
+/** Return the text about the dates' time zone.
  *
- * The zone is the service's and is named rather than described: a
- * sentence saying "league time" tells somebody in another zone
- * nothing they can check.
+ * Shows the name of the service's time zone.
  *
- * @param {string} timezone The zone the configuration reports.
- * @returns {string} The note.
+ * @param {string} timezone The configured time zone.
+ * @returns {string} The text.
  */
 function zoneNote(timezone) {
-  return `Dates are in ${timezone} time.`;
+  return `Dates are in the ${timezone} time zone.`;
 }
 
-/** Return what the window's search leaves out.
+/** Return the text about events that are not collected.
  *
- * @param {Array<string>} excluded Terms the deployment never
- *     collects.
- * @returns {Array<Array>} An icon name and a sentence, per note.
+ * @param {Array<string>} excluded The terms that exclude titles from a
+ *     collection.
+ * @returns {Array<Array>} An icon's name and text for each note.
  */
 function windowNotes(excluded) {
   const terms = excluded.map((term) => `"${term}"`).join(', ');
@@ -87,76 +75,66 @@ function windowNotes(excluded) {
   return [
     [
       'funnel',
-      `Events that include words like ${terms}, events with no titles, `
-      + 'and all-day events are automatically filtered and listed in a '
-      + '"Not Collected" tab.'
+      `Events with ${terms} in the title, events with no title, and `
+      + 'all-day events are not collected. They are in the "Not '
+      + 'Collected" tab.'
     ]
   ];
 }
 
-/** Return the warning shown when collecting again replaces a run.
+/** Return the warning for collecting a run again.
  *
- * Shown for every recollection and not only for one with edits to
- * lose. A run with nothing edited is still replaced, and its earlier
- * revisions still go; a warning that appeared only once somebody had
- * changed something would be silent on exactly the press that reads
- * most like collecting something new.
+ * Always show this when collecting a run again, even if it has no
+ * changes.
  *
- * @param {number} changes How many changes the current revision
- *     holds.
- * @returns {string} What it says.
+ * @param {number} changes The number of changes in the current
+ *     revision.
+ * @returns {string} The text.
  */
 function replaceWarning(changes) {
   if (changes === 0) {
     return (
-      'Collecting again replaces this run with what the calendar has '
-      + 'now. The revisions before it are deleted.'
+      'Collecting again adds a new revision with the current League '
+      + 'Calendar events. Earlier revisions do not change.'
     );
   }
 
   return (
-    'Collecting again replaces this run. '
-    + `${changes} change${changes === 1 ? '' : 's'} you have made will `
-    + 'be deleted, along with earlier revisions.'
+    'Collecting again adds a new revision with the current League '
+    + 'Calendar events. The new revision does not include your '
+    + `${changes} change${changes === 1 ? '' : 's'}. Earlier revisions `
+    + 'do not change, and you may revert to one.'
   );
 }
 
 /**
- * The drawer, and the window it is being used to describe.
+ * The drawer to collect events.
  */
 export class CollectDrawer {
-  /** Prepare to ask for a collection.
+  /** Set up the drawer.
    *
-   * @param {Object} what What it is being opened over.
-   * @param {Object} what.config The deployment's configuration, which
-   *     names the calendars and the authoritative zone.
-   * @param {Object} [what.run] The run being replaced, when this is a
-   *     recollection rather than a fresh one. Its calendar is the one
-   *     offered and the entries against its current revision are what the warning counts.
-   * @param {Object} handlers What leaving it does.
-   * @param {Function} handlers.onStarted Called with the job that is
-   *     doing the work, and the calendar it is reading.
+   * @param {Object} what The drawer's data.
+   * @param {Object} what.config The configuration, with the calendars
+   *     and the time zone.
+   * @param {Object} [what.run] The run to collect again. Its calendar,
+   *     date range, and number of changes are shown.
+   * @param {Object} handlers The drawer's handlers.
+   * @param {Function} handlers.onStarted Called with the job and the
+   *     calendar.
    */
   constructor({ config, run = null }, handlers) {
     this.config = config;
     this.run = run;
     this.handlers = handlers;
 
-    /* The window a recollection shows is the run's own, because that
-     * is the one it will read. `lastDay` is taken as published and
-     * never worked out from `end` here: every client that shows a
-     * window has to say it the inclusive way, and a subtraction
-     * written once per client is a client that can disagree with the
-     * server about which days a run covers. */
+    /* Show the run's date range. Use `lastDay` from the API, and do not
+     * calculate it from `end`. */
     const start = run === null
       ? monthWindow(config.timezone, 0)
       : { first: run.window.start, last: run.window.lastDay };
 
     this.state = {
-      /* A recollection replaces one run, and a run is one calendar's
-       * over one set of days, so there is nothing to choose and no
-       * preset is lit -- this window is neither of the months on
-       * offer nor one somebody typed. */
+      /* Use the run's calendar, with no preset. */
       calendar: run === null ? config.calendars[0].key : run.calendar,
       preset: run === null ? THIS_MONTH : null,
       first: start.first,
@@ -180,20 +158,19 @@ export class CollectDrawer {
     this.draw();
   }
 
-  /** Put the drawer on screen.
+  /** Show the drawer.
    *
-   * @param {Node} parent Where it goes.
+   * @param {Node} parent The parent element.
    * @returns {void}
    */
   open(parent) {
     this.modal.open(parent);
   }
 
-  /** Close it, unless a request is in the air.
+  /** Close the drawer, unless a request is in progress.
    *
-   * A collection that has been asked for cannot be called back, and
-   * the screen it leads to is where its failure would be reported.
-   * Closing over the top of one would drop that on the floor.
+   * Do not close the drawer during a request, because it shows any
+   * error.
    *
    * @returns {void}
    */
@@ -207,14 +184,12 @@ export class CollectDrawer {
     this.modal.dismiss();
   }
 
-  /** Return how many changes collecting again would discard.
+  /** Return the number of changes in the current revision.
    *
-   * The current revision's entries, which is what the count on the
-   * review screen means and what the service checks the request
-   * against.
+   * Counts the changes in the current revision, which the service also
+   * checks.
    *
-   * @returns {number} The count, and zero when this is a fresh
-   *     collection.
+   * @returns {number} The number of changes, or 0 for a new run.
    */
   changes() {
     if (this.run === null) {
@@ -226,9 +201,10 @@ export class CollectDrawer {
     ).length;
   }
 
-  /** Return whether the window is one that can be asked for.
+  /** Return whether the date range is valid.
    *
-   * @returns {boolean} Whether the last day is not before the first.
+   * @returns {boolean} Whether the last day is on or after the first
+   *     day.
    */
   valid() {
     return spanDays(this.state.first, this.state.last) > 0;
@@ -236,7 +212,7 @@ export class CollectDrawer {
 
   /** Choose a calendar.
    *
-   * @param {string} key Which one.
+   * @param {string} key The calendar's key.
    * @returns {void}
    */
   chooseCalendar(key) {
@@ -244,9 +220,9 @@ export class CollectDrawer {
     this.draw();
   }
 
-  /** Choose a window preset, or move to a custom window.
+  /** Choose a date range option, or a custom date range.
    *
-   * @param {Object} preset The preset chosen.
+   * @param {Object} preset The chosen option.
    * @returns {void}
    */
   choosePreset(preset) {
@@ -262,36 +238,29 @@ export class CollectDrawer {
     this.draw();
   }
 
-  /** Take a typed date.
+  /** Set a date from the user.
    *
-   * Typing one is choosing a custom window, whichever preset was
-   * lit a moment ago.
+   * Changes the preset to custom.
    *
-   * Either date set so the window reads backwards carries the last
-   * day to the day after the first.  **The last day moves, whichever
-   * was typed**: it ends the window a first day begins.
+   * If the last day is before the first day, changes it to the day
+   * after the first day. **Only the last day changes**, even if the
+   * user entered it.
    *
-   * **An emptied field is not a day to count from.**  The window is
-   * left as it is and the panel says a day is missing.
+   * **Does not change the other date when a date is empty.** The drawer
+   * shows a message for the missing date.
    *
    * @param {string} which `first` or `last`.
-   * @param {string} value The date typed.
+   * @param {string} value The new date.
    * @returns {void}
    */
   setDay(which, value) {
     this.state[which] = value;
     this.state.preset = CUSTOM;
 
-    /* Either date set so that the window reads backwards carries the
-     * last day to the day after the first, rather than refusing and
-     * waiting for the reader to work out which of the two to change.
-     * The last day is the one that moves in both directions: it is
-     * the end of the window a first day begins, and a last day typed
-     * before that beginning is the one of the pair that cannot be
-     * meant.
+    /* If the last day is before the first day, change it to the day
+     * after the first day.
      *
-     * Both dates have to be there to work one out. A blank field is
-     * not a window read backwards, and the panel says so instead. */
+     * Do this only if there are two dates. */
     if (
       this.state.first !== ''
       && this.state.last !== ''
@@ -303,10 +272,10 @@ export class CollectDrawer {
     this.draw();
   }
 
-  /** Ask for the collection, and hand over the job doing it.
+  /** Start the collection, and pass its job to 'onStarted'.
    *
-   * @returns {Promise<void>} When the job exists, or the refusal is
-   *     on screen.
+   * @returns {Promise<void>} Resolves when the job exists, or the
+   *     drawer shows why it was refused.
    */
   async start() {
     this.state.busy = true;
@@ -318,10 +287,7 @@ export class CollectDrawer {
       expectedChangeCount: this.changes()
     };
 
-    /* A recollection carries no window at all, which is why the
-     * fields above are showing the run's rather than offering one.
-     * Assembling one here and leaving the caller to drop it is how a
-     * screen comes to describe a request nobody sends. */
+    /* Collecting a run again does not use a date range. */
     if (this.run === null) {
       asked.window = {
         start: this.state.first,
@@ -335,33 +301,28 @@ export class CollectDrawer {
       this.modal.dismiss();
       this.handlers.onStarted(job, this.state.calendar);
     } catch (error) {
-      /* Refused before a job existed, so nothing is collecting and
-       * this is still the screen to be on. Said here rather than
-       * behind the drawer, because the window that was refused is in
-       * front of somebody who can change it. */
+      /* There is no job, so show the error in the drawer. The user can
+       * change the date range. */
       this.state.busy = false;
       this.state.failure = error;
 
-      /* A recollection refused reads the run again, so the count
-       * this drawer shows is what the run holds now.  Without it,
-       * pressing the button again sends the same stale number and is
-       * refused identically.
+      /* Read the run again to update its number of changes. Otherwise,
+       * the service would refuse the next request too.
        *
-       * Read, not retried: the corrected number is put in front of
-       * the reader and the second press is theirs. */
+       * Do not retry automatically. The user must review the new
+       * number. */
       await this.reread();
 
       this.draw();
     }
   }
 
-  /** Read the run again, where there is one and a way to.
+  /** Read the run again, if possible.
    *
-   * Failure is left alone deliberately: the refusal already on screen
-   * is the more useful of the two, and a drawer reporting that it
-   * could not re-read would be answering a question nobody asked.
+   * If this fails, keep showing the first error.
    *
-   * @returns {Promise<void>} When it has been read, or has not.
+   * @returns {Promise<void>} Resolves after the request succeeds or
+   *     fails.
    */
   async reread() {
     if (this.run === null || this.handlers.onReread === undefined) {
@@ -375,7 +336,7 @@ export class CollectDrawer {
     }
   }
 
-  /** Return the calendar control.
+  /** Return the calendar field.
    *
    * @returns {HTMLElement} The field.
    */
@@ -395,9 +356,8 @@ export class CollectDrawer {
             type: 'button',
             class: 'seg-opt drawer-seg-opt',
             'aria-pressed': String(this.state.calendar === calendar.key),
-            /* A recollection is a re-reading of the run's own
-             * calendar, so the others are shown and refused rather
-             * than hidden -- which says why there is no choice. */
+            /* When collecting again, show the calendars but disable
+             * them. */
             disabled: this.state.busy || this.run !== null,
             onclick: () => this.chooseCalendar(calendar.key)
           },
@@ -407,7 +367,7 @@ export class CollectDrawer {
     );
   }
 
-  /** Return the window presets.
+  /** Return the date range options.
    *
    * @returns {HTMLElement} The field.
    */
@@ -415,19 +375,18 @@ export class CollectDrawer {
     return el(
       'div',
       { class: 'field' },
-      el('label', { class: 'field-label', text: 'Window' }),
+      el('label', { class: 'field-label', text: 'Date range' }),
       el(
         'div',
-        { class: 'seg', role: 'group', 'aria-label': 'Window' },
+        { class: 'seg', role: 'group', 'aria-label': 'Date range' },
         PRESETS.map((preset) => el(
           'button',
           {
             type: 'button',
             class: 'seg-opt drawer-seg-opt',
             'aria-pressed': String(this.state.preset === preset.key),
-            /* Refused for a recollection, like the calendars: the
-             * run keeps its window, and a preset that could be
-             * pressed would move fields the request cannot carry. */
+            /* Disable the presets when collecting again, because the
+             * date range cannot change. */
             disabled: this.state.busy || this.run !== null,
             onclick: () => this.choosePreset(preset)
           },
@@ -443,10 +402,10 @@ export class CollectDrawer {
     );
   }
 
-  /** Return one of the two date fields.
+  /** Return a date field.
    *
    * @param {string} which `first` or `last`.
-   * @param {string} words What its label says.
+   * @param {string} words The field's label.
    * @returns {HTMLElement} The field.
    */
   dayField(which, words) {
@@ -465,14 +424,11 @@ export class CollectDrawer {
     );
   }
 
-  /** Return the panel restating the window.
+  /** Return the panel that shows the date range.
    *
-   * For a fresh collection that is the window about to be asked for,
-   * and the exclusive end is shown beside the days a reader means
-   * because that is the pair the request carries. **A recollection
-   * carries no window**, so neither the sent pair nor the sentence
-   * explaining the conversion belongs to it: what it shows is the
-   * window the run already has, and why it cannot be changed here.
+   * For a new run, shows the date range and its exclusive end.
+   * **Collecting again does not send a date range**, so this shows only
+   * the run's date range and why it cannot change.
    *
    * @returns {HTMLElement} The panel.
    */
@@ -518,7 +474,7 @@ export class CollectDrawer {
     );
   }
 
-  /** Return the notes about what the search picks up.
+  /** Return the notes about the collection.
    *
    * @returns {HTMLElement} The notes.
    */
@@ -545,9 +501,9 @@ export class CollectDrawer {
     );
   }
 
-  /** Return the two buttons.
+  /** Return the drawer's buttons.
    *
-   * @returns {HTMLElement} The actions.
+   * @returns {HTMLElement} The buttons.
    */
   actions() {
     return el(
@@ -558,13 +514,13 @@ export class CollectDrawer {
         {
           type: 'button',
           class: 'btn btn-primary drawer-collect',
-          /* The whole of what stands between a double click and two
-           * runs. Nothing behind this makes a second one safe. */
+          /* Disable the button during a request, so that a double click
+           * does not create two runs. */
           disabled: this.state.busy || !this.valid(),
           onclick: () => this.start()
         },
         icon(this.state.busy ? 'circle-notch' : 'download-simple'),
-        this.run === null ? 'Collect events' : 'Replace and collect'
+        this.run === null ? 'Collect events' : 'Collect again'
       ),
       el(
         'button',
@@ -579,7 +535,7 @@ export class CollectDrawer {
     );
   }
 
-  /** Draw the whole drawer.
+  /** Show the drawer's content.
    *
    * @returns {void}
    */
@@ -587,9 +543,7 @@ export class CollectDrawer {
     const changes = this.changes();
     const { failure } = this.state;
 
-    /* `fill` rather than `replaceChildren`, which turns a null child
-     * into the word "null" on screen -- and half of what this draws
-     * is conditional. */
+    /* Use `fill`, because `replaceChildren` shows null as text. */
     fill(
       this.panel,
       el(

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-""" Tests for following what a job reports. """
+""" Tests for following a job's events. """
 
 # pylint: disable=missing-function-docstring,missing-class-docstring
 
@@ -29,15 +29,14 @@ EVENTS_TEMPLATE = f'{_defaults.API_VERSION_PREFIX}/jobs/{{job_id}}/events'
 
 
 def events_path(job_id: str) -> str:
-    """ Return the address of one job's event stream. """
+    """ Return the URL for a job's event stream. """
     return EVENTS_TEMPLATE.format(job_id=job_id)
 
 
 def frames(body: str) -> List[Dict[str, Any]]:
-    """ Return the frames in a stream, as fields.
+    """ Return the fields of each frame in a stream.
 
-        Comments are dropped: they carry nothing and exist to keep the
-        connection open.
+        Ignores comments, which only keep the connection open.
     """
     parsed = []
 
@@ -63,7 +62,7 @@ def fixture_finished_job(
     jobs: JobRepository,
     job_id: str
 ) -> str:
-    """ Return a job that ran, reported two things, and succeeded. """
+    """ Return a job that succeeded, with two events. """
     jobs.start(job_id=job_id)
     jobs.add_event(
         job_id=job_id,
@@ -119,7 +118,6 @@ class TestFollowingAJob:
         running_client: TestClient,
         finished_job: str
     ) -> None:
-        # So a client is not left to ask separately.
         last = frames(
             running_client.get(events_path(job_id=finished_job)).text
         )[-1]
@@ -132,8 +130,7 @@ class TestFollowingAJob:
         running_client: TestClient,
         finished_job: str
     ) -> None:
-        # It is not one of the job's own events, so it is not a place
-        # a reader can come back to.
+        # This is not a job event, so it does not have an ID.
         last = frames(
             running_client.get(events_path(job_id=finished_job)).text
         )[-1]
@@ -201,8 +198,7 @@ class TestReattaching:
         running_client: TestClient,
         finished_job: str
     ) -> None:
-        # Sending everything is the safe reading of a value that says
-        # nothing usable; skipping events would lose them silently.
+        # An invalid ID returns every event, so that none are missed.
         sent = frames(
             running_client.get(
                 events_path(job_id=finished_job),
@@ -222,15 +218,12 @@ class TestTheOrderTheLoopReadsIn:
         jobs: JobRepository,
         job_id: str
     ) -> None:
-        # The loop reads the job's status, then its events.  Read the
-        # other way round, an event written between the two would be
-        # lost: the events read would not hold it, and the status read
-        # after it would end the stream.
+        # Read the job's status before its events. Otherwise, the
+        # stream can miss events that are written between the two reads.
         #
-        # This widens that gap and writes into it.  The reads are, in
-        # order: the check that the job exists, then the status, then
-        # the events -- so writing after the second is writing into the
-        # gap.
+        # The reads check that the job exists, read its status, and read
+        # its events, in that order. Add an event after the second
+        # read.
         jobs.start(job_id=job_id)
         real_work = _jobs.in_the_database
         reads = {'count': 0}
@@ -272,8 +265,7 @@ class TestTheOrderTheLoopReadsIn:
         jobs: JobRepository,
         job_id: str
     ) -> None:
-        # Stated directly as well, so the order cannot be changed
-        # without a test saying so.
+        # Also check the order of the reads.
         jobs.start(job_id=job_id)
         jobs.finish(job_id=job_id, status=JOB_STATUS_SUCCEEDED)
 
@@ -291,7 +283,8 @@ class TestTheOrderTheLoopReadsIn:
         monkeypatch.setattr(_jobs, 'in_the_database', note)
         running_client.get(events_path(job_id=job_id))
 
-        # The first is the check that the job exists; the loop follows.
+        # The first read checks that the job exists, and the others are
+        # from the loop.
         assert results[:3] == ['job', 'job', 'events']
 
 
@@ -309,9 +302,6 @@ class TestWhoMayFollow:
         self,
         running_client: TestClient
     ) -> None:
-        # Checked before the stream opens, so a mistyped identifier is
-        # an error a client can read rather than a stream saying
-        # nothing.
         response = running_client.get(events_path(job_id='no-such-job'))
 
         assert response.status_code == 404
@@ -350,15 +340,12 @@ def finish_after(
     job_id: str,
     polls: int
 ) -> Dict[str, int]:
-    """ Make the stream finish the job after it has polled 'polls' times.
+    """ Finish the job after the stream reads its events 'polls' times.
 
-        The job is finished from inside the loop rather than from the
-        test's thread: the test client produces the whole response
-        before handing it back, so nothing outside the application can
-        act while a stream is open.
+        Finishes the job during a read. The test client returns a
+        response only after the stream ends.
 
-        Returns the counter, so a test can assert the stream kept
-        looking rather than ending at its first.
+        Returns the number of reads, to check that the stream continued.
     """
     real_work = _jobs.in_the_database
     counted = {'count': 0}
@@ -395,8 +382,7 @@ class TestARunningJob:
         jobs: JobRepository,
         job_id: str
     ) -> None:
-        # It ends when the job does, not when it runs out of events to
-        # send, which is what makes it worth holding open.
+        # The stream must stay open until the job ends.
         monkeypatch.setattr(_jobs, 'POLL_SECONDS', 0.01)
         jobs.start(job_id=job_id)
         counted = finish_after(
@@ -419,8 +405,7 @@ class TestARunningJob:
         jobs: JobRepository,
         job_id: str
     ) -> None:
-        # A job can be quiet for minutes, and an idle connection is
-        # what a proxy in front of the service closes.
+        # Proxies can close idle connections.
         monkeypatch.setattr(_jobs, 'POLL_SECONDS', 0.01)
         monkeypatch.setattr(_jobs, 'HEARTBEAT_SECONDS', 0.02)
         jobs.start(job_id=job_id)

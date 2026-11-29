@@ -1,11 +1,8 @@
 #!/usr/bin/env python3
-""" Asking the service to put a run's shifts into Amplify.
+""" Tests for sending a run with the API.
 
-    What a send does is pinned in 'test_send.py', and it is replaced
-    here.  These tests ask a narrower question: that the endpoint
-    refuses what it cannot carry out before anything is written, claims
-    the idempotency key before it hands the work over, and answers a
-    request arriving on a used key from what the first one recorded.
+    'test_send.py' tests the send, which is replaced here. These tests
+    check the refusals and the idempotency keys.
 """
 
 # pylint: disable=missing-function-docstring,missing-class-docstring
@@ -40,15 +37,14 @@ from star_pass_contract import IDEMPOTENCY_KEY_HEADER
 RUNS_PATH = f'{_defaults.API_VERSION_PREFIX}/runs'
 PROBLEM_MEDIA_TYPE = 'application/problem+json'
 
-# The opportunity the fixtures' events send to, and what one attempt
-# to send is named.  Named rather than called a key: a constant whose
-# name reads as a credential is one the secret scanner stops on.
+# The opportunity, and an idempotency key. Gitleaks flags names that
+# look like credentials.
 NEED_ID = '905196'
 SEND_ATTEMPT = 'send-attempt-one'
 
 
 def send_path(run_id: str) -> str:
-    """ Return the address a run is sent from. """
+    """ Return the URL for sending a run. """
     return f'{RUNS_PATH}/{run_id}/send'
 
 
@@ -59,13 +55,10 @@ def fixture_sending(
     amplify_holds: Callable[..., list],
     monkeypatch: pytest.MonkeyPatch
 ) -> Callable[..., Any]:
-    """ Return a way to ask for a send and wait for it.
+    """ Return a function that sends a run, and waits for the job.
 
-        The sending itself is replaced.  What it does is pinned in
-        'test_send.py'; this asks whether the endpoint refuses, claims
-        the key and hands the work over.  Amplify still answers the
-        read the endpoint makes before deciding, because that read is
-        what the expected count is checked against.
+        Replaces the send. Amplify still returns the existing shifts,
+        because the API uses them to check the number of shifts.
     """
     amplify_holds()
     asked: List[Tuple[str, str]] = []
@@ -77,7 +70,7 @@ def fixture_sending(
         principal_id: str,
         idempotency_key: str
     ) -> None:
-        """ Stand in for the send, recording what it was given. """
+        """ Record the send's arguments. """
         del connection, reporter, principal_id
         asked.append((run_id, idempotency_key))
 
@@ -88,7 +81,7 @@ def fixture_sending(
         expected: int = 1,
         key: str = SEND_ATTEMPT
     ) -> Any:
-        """ Ask for a send, and wait for the job it started. """
+        """ Start a send, and wait for its job. """
         response = started_client.post(
             send_path(run_id=run_id),
             json={'expectedShiftCount': expected},
@@ -109,7 +102,7 @@ def fixture_another_sendable_run(
     other_run_id: str,
     make_event: Callable[..., Event]
 ) -> str:
-    """ Return a second run asking for as many shifts as the first. """
+    """ Return a second run with the same number of shifts. """
     revision = revisions.create(
         run_id=other_run_id,
         replacing=True
@@ -141,9 +134,7 @@ class TestStartingASend:
         sending: Callable[..., Any],
         collected: str
     ) -> None:
-        # The key reaches the record of every row the send creates,
-        # so a send given the wrong one would record the wrong
-        # attempt.
+        # The key is recorded with each sent shift.
         _response, asked = sending(collected)
 
         assert asked == [(collected, SEND_ATTEMPT)]
@@ -177,8 +168,6 @@ class TestWhatIsRefused:
         sending: Callable[..., Any],
         collected: str
     ) -> None:
-        # The stale-tab case: a number read from a page somebody left
-        # open describes a moment that has passed.
         response, asked = sending(collected, expected=7)
 
         assert response.status_code == 409
@@ -191,7 +180,6 @@ class TestWhatIsRefused:
         working_on: Callable[..., Any],
         collected: str
     ) -> None:
-        # Two sends of one run would both write into Amplify.
         working = working_on(collected)
 
         response, asked = sending(collected)
@@ -222,11 +210,9 @@ class TestWhatIsRefused:
         runs: RunRepository,
         collected: str
     ) -> None:
-        # Such a run holds no revision and so no shifts, and a send
-        # of nothing would still stamp 'sent_at' -- which is what a
-        # deletion is refused on, so the run would be permanent litter
-        # for having been sent when there was nothing to send.
-        # Nothing is asked of Amplify.
+        # The run has no events to send. A send would set 'sent_at',
+        # and the run could not be deleted. There are no requests to
+        # Amplify.
         runs.set_status(run_id=collected, status=RUN_STATUS_FAILED)
 
         response, asked = sending(collected)
@@ -291,7 +277,6 @@ class TestAKeyThatIsAlreadyInUse:
 
         assert second.status_code == 202
         assert second.json() == first.json()
-        # The work happened once, however many times it was asked for.
         assert len(asked) == 1
 
     def test_a_key_carrying_another_request_is_refused(
@@ -300,7 +285,6 @@ class TestAKeyThatIsAlreadyInUse:
         collected: str,
         add_second_event: Callable[..., None]
     ) -> None:
-        # A key is a promise that the request is the one already made.
         sending(collected)
         add_second_event(date='2026-09-10')
 
@@ -317,8 +301,6 @@ class TestAKeyThatIsAlreadyInUse:
         idempotency: IdempotencyRepository,
         collected: str
     ) -> None:
-        # A reservation with no answer yet is a request still in hand,
-        # and answering it with anything would be inventing a result.
         amplify_holds()
         idempotency.reserve(
             operation=JOB_KIND_SEND,
@@ -356,11 +338,8 @@ class TestAKeyThatIsAlreadyInUse:
         another_sendable_run: str,
         collected: str
     ) -> None:
-        # A key claims one operation, not one run.  Answered from the
-        # first reservation, a second run would be reported as sending
-        # when nothing was sent for it at all.  Both runs ask for the
-        # same number of shifts, so the run is the only thing telling
-        # the two requests apart.
+        # A key cannot be used for a different run. Both runs have the
+        # same number of shifts, so only their IDs are different.
         sending(collected)
 
         response, asked = sending(another_sendable_run, expected=1)
@@ -378,13 +357,11 @@ class TestWhatAJobReports:
         collected: str,
         monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        # The caller is given an identifier rather than made to wait,
-        # which is the whole reason a send is a job.
         amplify_holds()
         seen: Dict[str, Any] = {}
 
         def record(**parameters: Any) -> None:
-            """ Stand in for the send, reading the job as it runs. """
+            """ Replace the send, and read its job while it runs. """
             seen['status'] = JobRepository(
                 connection=parameters['connection']
             ).get(job_id=seen['id']).status

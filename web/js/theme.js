@@ -1,16 +1,10 @@
-/* Which theme the page is in, and how much it moves.
+/* The web UI's theme and motion settings.
  *
- * Three choices, not two: Day, Night, and Auto, which follows the
- * operating system and keeps following it.  Auto is the default and is
- * a standing choice rather than a one-off reading -- somebody whose
- * machine turns dark at sunset gets a page that turns with it, which
- * is why the media query is listened to rather than sampled at boot.
+ * The themes are Day, Night, and Auto, which follows the operating
+ * system. Auto is the default, and updates when the system changes.
  *
- * Both settings live in this browser and nowhere else.  There is no
- * account to hang them on and the service stores nothing about whoever
- * is looking, so `localStorage` is the whole of it.  A browser with it
- * blocked gets the defaults and no error, because a theme that could
- * not be remembered is not a reason to fail to draw a page.
+ * `localStorage` has the settings. If it is not available, use the
+ * defaults and do not show an error.
  */
 
 const THEME_KEY = 'star-pass:theme';
@@ -20,9 +14,8 @@ export const AUTO = 'auto';
 export const DAY = 'day';
 export const NIGHT = 'night';
 
-/* What Night resolves to on the root element.  Night is the default
- * theme and therefore the absence of an override, so it is spelled as
- * itself here and as nothing in the stylesheet. */
+/* The root element's value for each theme. Night is the default in the
+ * stylesheet. */
 const RESOLVED = { [DAY]: 'day', [NIGHT]: 'night' };
 
 const CHOICES = [AUTO, DAY, NIGHT];
@@ -30,19 +23,19 @@ const MOTIONS = ['off', 'subtle', 'smooth'];
 
 const DEFAULT_MOTION = 'subtle';
 
-/* How long the crossfade runs for.  Matched to the 300ms transition
- * the stylesheet applies while `data-theming` is set; the attribute is
- * cleared afterwards so hovering does not pay for it all day. */
+/* The length of the theme's transition, in milliseconds. This must
+ * match the stylesheet. */
 const CROSSFADE_MS = 300;
 
 const DARK_QUERY = '(prefers-color-scheme: dark)';
 
-/** Return what was remembered, or a fallback.
+/** Return a saved value, or the default.
  *
- * @param {string} key Where it was kept.
- * @param {Array<string>} allowed What may come back.
- * @param {string} fallback What to answer with otherwise.
- * @returns {string} The remembered value, or the fallback.
+ * @param {string} key The setting's key.
+ * @param {Array<string>} allowed The valid values.
+ * @param {string} fallback The value to use if the saved one is missing
+ *     or invalid.
+ * @returns {string} The saved value, or the default.
  */
 function remembered(key, allowed, fallback) {
   try {
@@ -54,33 +47,29 @@ function remembered(key, allowed, fallback) {
   }
 }
 
-/** Remember something, if this browser allows it.
+/** Save a setting, if the browser allows it.
  *
- * @param {string} key Where to keep it.
- * @param {string} value What to keep.
+ * @param {string} key The setting's key.
+ * @param {string} value The setting's value.
  * @returns {void}
  */
 function remember(key, value) {
   try {
     localStorage.setItem(key, value);
   } catch {
-    /* Private browsing, or storage turned off. The page works; it just
-     * opens in Auto next time. */
+    /* The browser does not allow storage. The page still works. */
   }
 }
 
 /**
- * The page's theme and how much it moves.
- *
- * One object because the two settings are set the same way, are kept
- * the same way, and are both written onto the same root element.
+ * The page's theme and motion settings.
  */
 export class Appearance {
-  /** Read what was remembered and put it on the page.
+  /** Load the saved settings and apply them.
    *
-   * @param {HTMLElement} [root] What carries the attributes. The root
-   *     element, so that the background behind a scrolled page is the
-   *     theme's rather than the browser's.
+   * @param {HTMLElement} [root] The element to set the attributes on.
+   *     Defaults to the root element, which includes the page's
+   *     background.
    */
   constructor(root = document.documentElement) {
     this.root = root;
@@ -89,8 +78,7 @@ export class Appearance {
     this.dark = matchMedia(DARK_QUERY);
     this.listeners = new Set();
 
-    /* Auto means what the machine says now, not what it said when the
-     * tab was opened. */
+    /* Auto changes when the operating system's theme changes. */
     this.dark.addEventListener('change', () => {
       if (this.choice === AUTO) {
         this.apply();
@@ -100,9 +88,9 @@ export class Appearance {
     this.apply();
   }
 
-  /** Return which theme is actually showing.
+  /** Return the current theme, which is day or night.
    *
-   * @returns {string} `day` or `night`, never `auto`.
+   * @returns {string} `day` or `night`, and never `auto`.
    */
   get resolved() {
     if (this.choice === AUTO) {
@@ -112,7 +100,7 @@ export class Appearance {
     return this.choice;
   }
 
-  /** Write the current settings onto the root element.
+  /** Set the theme and motion on the root element.
    *
    * @returns {void}
    */
@@ -125,9 +113,9 @@ export class Appearance {
     }
   }
 
-  /** Choose a theme, crossfading to it.
+  /** Set the theme, with a transition.
    *
-   * @param {string} choice One of `auto`, `day` or `night`.
+   * @param {string} choice `auto`, `day`, or `night`.
    * @returns {void}
    */
   choose(choice) {
@@ -138,10 +126,9 @@ export class Appearance {
     this.choice = choice;
     remember(THEME_KEY, choice);
 
-    /* Set around the change and cleared after it, so the 300ms
-     * transition applies to this and to nothing else. A reader who
-     * asked for reduced motion gets the switch with no fade, which the
-     * stylesheet decides rather than this. */
+    /* Set this only while the theme changes, so that the transition
+     * does not apply to other changes. The stylesheet turns it off for
+     * users who prefer reduced motion. */
     this.root.dataset.theming = '1';
     this.apply();
 
@@ -151,9 +138,9 @@ export class Appearance {
     }, CROSSFADE_MS);
   }
 
-  /** Set how much the page moves.
+  /** Set the motion level.
    *
-   * @param {string} motion One of `off`, `subtle` or `smooth`.
+   * @param {string} motion `off`, `subtle`, or `smooth`.
    * @returns {void}
    */
   moveBy(motion) {
@@ -166,9 +153,9 @@ export class Appearance {
     this.apply();
   }
 
-  /** Be told when either setting changes.
+  /** Add a function to call when a setting changes.
    *
-   * @param {Function} listener Called with this object.
+   * @param {Function} listener The function to call with this object.
    * @returns {void}
    */
   onChange(listener) {

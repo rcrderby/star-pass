@@ -1,54 +1,43 @@
-/* What you can do to several rows at once.
+/* The toolbar for the selected events.
  *
- * It sits under the ordinary toolbar rather than in place of it, so
- * the search stays reachable while rows are selected: narrowing the
- * table to find the few rows to spare, and unchecking them, is how a
- * selection of everything becomes a selection of most things.
+ * Shown below the main toolbar, so that the user can search and change
+ * the selection.
  *
- * That is also why the count says how many selected rows are **not**
- * on screen.  Every control here acts on the whole selection, and a
- * search that hides two thirds of it would otherwise leave a Remove
- * button standing over three rows and taking away thirty.
+ * **These controls change every selected row**, including hidden rows,
+ * so show the number that are hidden.
  *
- * Every control here sends **one** operation naming every selected
- * event.  That is what the contract asks for and what makes a bulk
- * nudge safe: thirty events move together or none of them do, and the
- * change log gets one entry rather than thirty.
+ * Each control sends **one** operation for all of the selected events.
+ * The service applies all of it or none of it.
  */
 
 import { chooser, el, icon } from '../dom.js';
 import { counted } from '../format.js';
 
-/* How far the two nudges move a shift. The design's wording names the
- * number, so the two agree by construction. */
+/* The number of minutes for a nudge, which the buttons also show. */
 const NUDGE_MINUTES = 15;
 
-/* Said in place of the slots controls when the selection shares no
- * opportunity to set. */
+/* The message when the selected events have no opportunity in common. */
 const NO_SHARED_ROLE = (
-  'These rows do not have a common opportunity. To set the volunteer '
-  + 'count, select rows that share an opportunity.'
+  'These events do not share an opportunity. To set the volunteer '
+  + 'slots, select events that share one.'
 );
 
-/** Return the events the selection names.
+/** Return the selected events.
  *
- * @param {Object} state What the screen is showing.
- * @returns {Array<Object>} Them, in the run's own order.
+ * @param {Object} state The screen's state.
+ * @returns {Array<Object>} The events, in the run's order.
  */
 function selected(state) {
   return state.events.filter((event) => state.selection.has(event.id));
 }
 
-/** Return the selected events an undo would put back.
+/** Return the selected events that an undo would change.
  *
- * The same field the per-row Undo is drawn from, so the two agree
- * about what counts as edited. Named rather than the whole selection
- * because the entry the change log gets names what it was asked for:
- * an undo listing rows that had nothing to undo is an entry that
- * overstates what happened.
+ * Use only these events for an undo, so that the change log does not
+ * include others.
  *
- * @param {Object} state What the screen is showing.
- * @returns {Array<string>} Their identifiers.
+ * @param {Object} state The screen's state.
+ * @returns {Array<string>} The events' IDs.
  */
 export function undoable(state) {
   return selected(state)
@@ -56,18 +45,14 @@ export function undoable(state) {
     .map((event) => event.id);
 }
 
-/** Return the opportunities every selected event serves.
+/** Return the opportunities that the selected events share.
  *
- * The intersection and not the union. 'set_slots' names one role, the
- * service applies an operation whole or not at all, and 'with_slots'
- * refuses an event that serves no such opportunity -- so offering one
- * only some of them serve would turn the whole batch down. A bulk
- * control was rejected on that exact ground, a selection being
- * refused "for a reason the person selecting could not have
- * predicted". Offering only what will work is the other way out.
+ * Returns only the roles that every selected event has. The service
+ * refuses the entire 'set_slots' operation if an event does not have
+ * the role.
  *
  * @param {Array<Object>} events The selected events.
- * @returns {Array<string>} Need IDs, in the first event's own order.
+ * @returns {Array<string>} The need IDs, in the first event's order.
  */
 function sharedRoles(events) {
   const [first, ...rest] = events;
@@ -83,23 +68,19 @@ function sharedRoles(events) {
     ));
 }
 
-/** Return the slots controls: which opportunity, and how many.
+/** Return the fields for an opportunity and its volunteer slots.
  *
- * Two fields rather than one, because 'set_slots' is about a role and
- * not about an event: a row serving skating and non-skating officials
- * wants different numbers of each, which is what the request shape
- * says in as many words.
+ * Each role has its own field, because its volunteer slots can be
+ * different.
  *
- * The number is cleared once it has been sent, for the reason the
- * opportunity chooser puts itself back to its prompt: these name an
- * action rather than a state, and a selection whose rows hold
- * different numbers has no one number for the field to be showing.
+ * The field is cleared after use, because the selected events can have
+ * different counts.
  *
- * @param {Array<string>} shared Need IDs every selected event serves.
- * @param {Map} opportunities What each need ID is called.
- * @param {boolean} busy Whether a call is in flight.
- * @param {Function} onSetSlots What applying does.
- * @returns {HTMLElement} The pair, wrapped so they wrap together.
+ * @param {Array<string>} shared The need IDs that the events share.
+ * @param {Map} opportunities The opportunities, by need ID.
+ * @param {boolean} busy Whether a request is in progress.
+ * @param {Function} onSetSlots Sets the volunteer slots.
+ * @returns {HTMLElement} The fields, which wrap together.
  */
 function slotsControls(shared, opportunities, busy, onSetSlots) {
   const none = shared.length === 0;
@@ -109,7 +90,7 @@ function slotsControls(shared, opportunities, busy, onSetSlots) {
       class: 'input slots-role',
       disabled: busy || none,
       title: none ? NO_SHARED_ROLE : null,
-      'aria-label': 'Opportunity to set the volunteer count for'
+      'aria-label': 'Opportunity for the volunteer slots'
     },
     none
       ? el('option', { value: '', text: 'No shared opportunity' })
@@ -129,12 +110,11 @@ function slotsControls(shared, opportunities, busy, onSetSlots) {
     inputMode: 'numeric',
     disabled: busy || none,
     placeholder: '0',
-    'aria-label': 'Volunteer count for selected rows',
+    'aria-label': 'Volunteer slots for the selected events',
     onchange: (event) => {
       const count = Number(event.target.value);
 
-      /* The guard the per-row field uses, and for its reason: slots
-       * is a count, and a count is a whole number above nothing. */
+      /* The number of volunteer slots must be a whole number above 0. */
       event.target.value = '';
 
       if (Number.isInteger(count) && count > 0) {
@@ -148,19 +128,17 @@ function slotsControls(shared, opportunities, busy, onSetSlots) {
     { class: 'slots-group' },
     chooser(role),
     wanted,
-    el('span', { class: 'muted micro', text: 'slots' })
+    el('span', { class: 'muted micro', text: 'volunteer slots' })
   );
 }
 
-/** Return the toolbar shown while rows are selected.
+/** Return the toolbar for the selected events.
  *
- * @param {Object} state What the screen is showing.
- * @param {Object} context What the rows are drawn against, read for
- *     the categories a row may be put under and the opportunities its
- *     roles name.
- * @param {Object} handlers What each control does.
- * @param {number} hidden How many selected events a filter or a
- *     search is keeping off screen.
+ * @param {Object} state The screen's state.
+ * @param {Object} context The table's data, which has the categories
+ *     and opportunities.
+ * @param {Object} handlers The toolbar's handlers.
+ * @param {number} hidden The number of selected events that are hidden.
  * @returns {HTMLElement} The toolbar.
  */
 export function selectionToolbar(state, context, handlers, hidden = 0) {
@@ -179,9 +157,8 @@ export function selectionToolbar(state, context, handlers, hidden = 0) {
       onchange: (event) => {
         const category = event.target.value;
 
-        /* Put back to the prompt straight away: the control names an
-         * action rather than a state, and leaving it showing the last
-         * category would read as "these are all that". */
+        /* Clear the category, because the selected events can have
+         * different ones. */
         event.target.value = '';
 
         if (category !== '') {
@@ -239,11 +216,11 @@ export function selectionToolbar(state, context, handlers, hidden = 0) {
         type: 'button',
         class: 'btn btn-secondary',
         disabled: busy,
-        title: 'Put every role back to the slots its category asked for',
+        title: 'Reset the volunteer slots to the defaults',
         onclick: handlers.onResetSlots
       },
       icon('arrow-counter-clockwise'),
-      'Default slots'
+      'Reset volunteer slots'
     ),
     el(
       'button',
@@ -252,13 +229,13 @@ export function selectionToolbar(state, context, handlers, hidden = 0) {
         class: 'btn btn-secondary',
         disabled: busy || undoing === 0,
         title: undoing === 0
-          ? 'The selected rows have no edits'
+          ? 'The selected events have no changes'
           : 'Restore the collected opportunity, shift times, and '
-            + `volunteer count for ${counted(undoing, 'row')}`,
+            + `volunteer slots for ${counted(undoing, 'event')}`,
         onclick: handlers.onUndo
       },
       icon('arrow-counter-clockwise'),
-      'Undo edits'
+      'Undo changes'
     ),
     el(
       'button',

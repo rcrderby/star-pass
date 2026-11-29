@@ -1,22 +1,16 @@
-/* Starting the page, and which screen it is on.
+/* Start the web UI, and choose the screen to show.
  *
- * Read what was remembered about the theme, read the wordings, and
- * draw whatever the address names.  Nothing is drawn before the
- * answers arrive.
+ * Loads the theme and the text, and then shows the screen for the
+ * address.
  *
- * **The address decides the screen.**  Every screen with a path is
- * reached by going to that path and drawing what it names, whether
- * somebody pressed a control, pressed Back, reloaded, or typed the
- * address in a new tab.
+ * **The address selects the screen.** Buttons, Back, and reloading all
+ * use the address.
  *
- * Moving between screens re-reads the run, because a send changes it.
- * Moving between the two **tabs** of one run does not: they are one
- * screen with two addresses, and re-reading would throw away the
- * search, the filters and the selection in use.
+ * Changing screens reads the run again. Changing **tabs** does not,
+ * because that would clear the search, filters, and selection.
  *
- * **A run being worked on opens on the work.**  A run carries the job
- * working on it, so opening it goes to that job's screen.  A job has
- * no address of its own.
+ * **A run with an active job opens the job's screen.** A job does not
+ * have its own address.
  */
 
 import {
@@ -57,8 +51,7 @@ import { SettingsScreen } from './settings/screen.js';
 import { shell } from './shell.js';
 import { Appearance } from './theme.js';
 
-/* The tab for each of a run's addresses, and the address for each
- * tab. */
+/* The tab for each of a run's paths, and the path for each tab. */
 const VIEW_OF = {
   [RUN]: SHIFTS_VIEW,
   [RUN_UNCOLLECTED]: UNCOLLECTED_VIEW,
@@ -70,9 +63,9 @@ const ROUTE_OF = {
   [SENT_VIEW]: RUN_SENT
 };
 
-/** Draw the page.
+/** Show the current screen.
  *
- * @returns {Promise<void>} When it is on screen.
+ * @returns {Promise<void>} Resolves after the screen displays.
  */
 async function start() {
   const appearance = new Appearance();
@@ -86,30 +79,21 @@ async function start() {
     onHome: () => router.go(pathFor(RUNS))
   }), main);
 
-  /* The screen currently drawn, so that leaving one lets go of
-   * whatever it was holding open. Only the sending screen has
-   * anything: a job's event stream, which the service keeps open. */
+  /* The current screen. A sending screen must close its event stream
+   * when the user leaves. */
   let showing = null;
 
-  /* Which run the screen on the page is over. Read to know that a
-   * route is the same run seen a different way, so that switching tab
-   * keeps the screen rather than reading the run again. Empty while
-   * the screen is over no run. */
+  /* The current screen's run ID, or an empty string. Used to change
+   * tabs without reading the run again. */
   let opened = '';
 
-  /* The address Settings was reached from, so that leaving it comes
-   * back to the screen it was opened over rather than to the run's
-   * first tab. Settings belongs to no run and is reached from the bar
-   * above every screen, so what it goes back to is where the reader
-   * was, which is now a thing a path can say. Home until somebody has
-   * been anywhere, which is what a page opened straight on '/settings'
-   * gets. */
+  /* The address to return to from Settings. Defaults to the runs list. */
   let cameFrom = pathFor(RUNS);
 
-  /** Put a screen on, letting go of the one before it.
+  /** Show a screen, and close the one before it.
    *
    * @param {Object} screen The screen to show.
-   * @param {string} [runId] The run it is over, where it is over one.
+   * @param {string} [runId] The ID of the screen's run, if it has one.
    * @returns {void}
    */
   function show(screen, runId = '') {
@@ -122,9 +106,9 @@ async function start() {
     fill(main, screen.element);
   }
 
-  /** Put a failure on screen in place of whatever was being drawn.
+  /** Show an error in place of the current screen.
    *
-   * @param {Error} error What went wrong.
+   * @param {Error} error The error.
    * @returns {void}
    */
   function failed(error) {
@@ -140,24 +124,19 @@ async function start() {
         : new ApiError({ status: 0, detail: String(error.message || error) }),
       undefined,
 
-      /* The address is still the one that failed, so drawing it again
-       * is asking again. A retry that fails lands back here, because
-       * the router's own callback catches into this function. */
+      /* Try the same address again. If this fails, it shows the error
+       * again. */
       () => router.draw()
     ));
   }
 
-  /** Return the job working on a run, when one is.
+  /** Return a run's active job, if it has one.
    *
-   * **Only a job still in hand.** A run whose last job the service
-   * stopped in the middle of names it too, and that one is a banner
-   * on the review screen rather than a screen to open on: an
-   * interrupted job stays interrupted until somebody acts on it, so a
-   * run that opened on one would be a run whose way back came
-   * straight here again. A job still running finishes and stops being
-   * the run's, which is what makes opening on it safe.
+   * **Returns only an active job.** Do not return an interrupted job,
+   * because the user could not go back to the run. The review screen
+   * shows a banner for it.
    *
-   * @param {Object} run The run, which names its active job.
+   * @param {Object} run The run, which has its active job's ID.
    * @returns {Promise<Object|null>} The job, or null.
    */
   async function activeJob(run) {
@@ -168,19 +147,15 @@ async function start() {
     return getJob(run.activeJobId);
   }
 
-  /** Show the job the service stopped in the middle of.
+  /** Show an interrupted job.
    *
-   * Whichever screen that job's kind belongs to, which is the same
-   * screen it would have been watched on: how far a send got is a
-   * reading of what it reported, and so is how far a collection got.
-   * The resume lives there, behind the send confirmation.
+   * Opens the same screen as an active job of that kind, where the user
+   * can resume the job.
    *
-   * Drawn where it stands rather than pushed as an address: the run's
-   * path is where the interrupted job is, and a reload finds it again
-   * from the banner it was reached by.
+   * Does not change the address. The run has the interrupted job's ID.
    *
-   * @param {Object} run The run, which names the job.
-   * @returns {Promise<void>} When it is on screen.
+   * @param {Object} run The run, which has the job's ID.
+   * @returns {Promise<void>} Resolves after the screen displays.
    */
   async function seeInterrupted(run) {
     try {
@@ -204,16 +179,14 @@ async function start() {
     }
   }
 
-  /** Show a collection, and open the run when it finishes.
+  /** Show a collection, and open its run when it finishes.
    *
-   * The address becomes the run's as soon as the job names it, so a
-   * reload in the middle of a collection comes back to the run being
-   * collected -- which draws this screen again, the run carrying the
-   * job. Said rather than pushed: nobody pressed anything to arrive
-   * here, so there is nothing to go back to.
+   * Changes to the run's address when the job has a run, so that
+   * reloading shows this screen again. Replaces the address in the
+   * history, because the user did not select it.
    *
-   * @param {Object} job The job doing it.
-   * @param {string} [calendar] Which calendar it reads, when known.
+   * @param {Object} job The collection job.
+   * @param {string} [calendar] The calendar's key, if it is known.
    * @returns {void}
    */
   function watchCollection(job, calendar = '') {
@@ -231,21 +204,17 @@ async function start() {
     );
   }
 
-  /** Open the drawer over whatever is on screen.
+  /** Open the drawer over the current screen.
    *
-   * **A recollection reads the run first, by identifier.**  What the
-   * drawer says a recollection would discard, and the number it sends
-   * to prove it, both come from the run's change log, so a run
-   * captured when the screen was drawn would describe it before every
-   * edit made since.
+   * **Read the run before collecting it again**, because edits can
+   * change the number of changes.
    *
-   * Read here rather than as the request leaves: a number gathered
-   * at send time always agrees with itself.
+   * Read it when the drawer opens, and not when the request is sent.
+   * Otherwise, the count would always match.
    *
-   * @param {Object} config What the deployment was configured with.
-   * @param {string} [runId] The run being replaced, for a
-   *     recollection.
-   * @returns {Promise<void>} When the drawer is on screen.
+   * @param {Object} config The service's settings.
+   * @param {string} [runId] The run to collect again.
+   * @returns {Promise<void>} Resolves after the drawer opens.
    */
   async function collect(config, runId = '') {
     let run = null;
@@ -276,17 +245,16 @@ async function start() {
     drawer.open(root);
   }
 
-  /** Draw one run, reading everything the screen needs.
+  /** Read and show a run.
    *
-   * @param {Array<Object>} runs Every run the service holds.
-   * @param {string} runId Which one to open.
-   * @param {string} name Which of the run's addresses was asked for.
-   * @returns {Promise<void>} When it is on screen.
+   * @param {Array<Object>} runs All runs.
+   * @param {string} runId The ID of the run to open.
+   * @param {string} name The name of the run's route.
+   * @returns {Promise<void>} Resolves after the screen displays.
    */
   async function openRun(runs, runId, name) {
-    /* Asked for together rather than one after another: three
-     * sequential reads would draw a screen assembled from three
-     * different moments, and the run is the slowest of them. */
+    /* Send these requests at the same time, so that their results are
+     * consistent. */
     const [run, revisions, config] = await Promise.all([
       getRun(runId),
       listRevisions(runId),
@@ -295,9 +263,7 @@ async function start() {
 
     const job = await activeJob(run);
 
-    /* A run being worked on opens on the work. Which screen that is
-     * depends on what the job is doing: a send and a collection are
-     * different screens over the same kind of stream. */
+    /* Open the screen for the active job's kind. */
     if (job !== null && job.kind === SEND_JOB) {
       show(
         new SendingScreen(
@@ -319,8 +285,8 @@ async function start() {
     /* A run that may not be sent has no preview. Show the Sent tab if
      * the run has sent shifts, or the run if it has not. */
     if (name === RUN_PREVIEW && run.maySend === false) {
-      /* Replaces the preview address in the history, so that Back
-       * skips it. */
+      /* Replaces the preview's path in the history, so that Back skips
+       * it. */
       router.say(pathFor(run.sentAt ? RUN_SENT : RUN, runId));
       router.draw();
 
@@ -355,22 +321,18 @@ async function start() {
     );
   }
 
-  /** Draw the runs list.
+  /** Show the runs list.
    *
-   * Home, and the one screen that is a reading of every run rather
-   * than of one. The empty state is drawn inside it rather than in
-   * place of it: a page with no runs is still on the runs list, and
-   * the address should say so.
+   * Also shows the message for when there are no runs.
    *
-   * @param {Array<Object>} runs Every run the service holds.
-   * @param {boolean} [missing] Whether an address named a run the
-   *     service does not hold.
-   * @returns {Promise<void>} When it is on screen.
+   * @param {Array<Object>} runs All runs.
+   * @param {boolean} [missing] Whether the address has a run that does
+   *     not exist.
+   * @returns {Promise<void>} Resolves after the screen displays.
    */
   async function showList(runs, missing = false) {
-    /* Read here rather than inside the drawer: the drawer is opened
-     * from three places and a screen that fetched on open would be
-     * one that appears empty and then fills in. */
+    /* Read this before opening the drawer, so that the drawer is not
+     * empty. */
     const config = await getConfig();
 
     show(new RunsScreen(
@@ -384,19 +346,16 @@ async function start() {
     ));
   }
 
-  /** Draw the run a path named, or the list when it named none.
+  /** Show a path's run, or the runs list if the path has no run.
    *
-   * The run list is read every time rather than kept: a send changes
-   * the run's status, and both the list and the picker on the review
-   * screen show that status for every run.
+   * Read the list each time, because a send changes a run's status.
    *
-   * An address naming a run the service does not hold is refused on
-   * the list rather than answered with a different run: a bookmark to
-   * a deleted run is a question, and the answer is that it is gone.
+   * If there is no such run, show a message on the runs list. Do not
+   * open a different run.
    *
-   * @param {string} name Which address was asked for.
-   * @param {string} [runId] The run it named, where it named one.
-   * @returns {Promise<void>} When it is on screen.
+   * @param {string} name The name of the route.
+   * @param {string} [runId] The path's run ID, if it has one.
+   * @returns {Promise<void>} Resolves after the screen displays.
    */
   async function showRuns(name, runId = '') {
     const runs = await listRuns();
@@ -407,12 +366,8 @@ async function start() {
       return;
     }
 
-    /* Every other address is over a run, and there are none. The
-     * list says so, at its own address rather than at the one that
-     * named a run that cannot exist -- and it refuses the run that
-     * was asked for, because "there is no run with that identifier"
-     * is the answer to that question whether or not there are others
-     * to show underneath it. */
+    /* There are no runs, so show the runs list at its own address. If
+     * the address has a run, show the message for a missing run. */
     if (name === RUNS || runs.length === 0) {
       if (name !== RUNS) {
         router.say(pathFor(RUNS));
@@ -433,16 +388,13 @@ async function start() {
     await showList(runs, true);
   }
 
-  /** Draw what the root resolves to.
+  /** Show the screen for the root path.
    *
-   * The list, unless something is working on a run -- in which case
-   * that run, because a run being worked on opens on the work and a
-   * job somebody walked away from is the thing they came back for.
-   * The newest such run, so that the answer does not depend on the
-   * order two of them started in.
+   * Shows the newest run with an active job. If there is none, shows
+   * the runs list.
    *
-   * @param {Array<Object>} runs Every run the service holds.
-   * @returns {Promise<void>} When it is on screen.
+   * @param {Array<Object>} runs All runs.
+   * @returns {Promise<void>} Resolves after the screen displays.
    */
   async function openHome(runs) {
     const working = runs.find((run) => run.activeJobId !== null);
@@ -458,13 +410,10 @@ async function start() {
     await openRun(runs, working.id, RUN);
   }
 
-  /** Show the settings, over whatever was being looked at.
+  /** Show the settings.
    *
-   * Reached from the bar above every screen, and belonging to no run,
-   * so leaving it goes back to the run that was open rather than
-   * anywhere in particular. Read again on the way back rather than
-   * kept: a send may have finished while somebody was reading what
-   * the service is configured with.
+   * Leaving Settings returns to the previous address, and reads the run
+   * again.
    *
    * @returns {void}
    */
@@ -475,17 +424,16 @@ async function start() {
     ));
   }
 
-  /** Draw what an address names.
+  /** Show the screen for a path.
    *
-   * @param {Object|null} route The screen and the run it is over.
-   * @returns {Promise<void>} When it is on screen.
+   * @param {Object|null} route The screen, and its run if it has one.
+   * @returns {Promise<void>} Resolves after the screen displays.
    */
   async function draw(route) {
     if (route === null) {
-      /* The service answers the page's own paths and refuses the
-       * rest, so arriving here means the page pushed something its
-       * own table does not know. Draw home and say so, rather than
-       * leaving an address nothing can return to. */
+      /* The service does not return the page for an unknown address, so
+       * this can happen only if the page changed it. Show the runs
+       * list. */
       router.say(pathFor(RUNS));
       await showRuns(RUNS);
 
@@ -498,14 +446,11 @@ async function start() {
       return;
     }
 
-    /* Every other screen is one Settings can be opened over, and the
-     * address is already this one by the time this runs. */
+    /* Save this address, so that Settings can return to it. */
     cameFrom = window.location.pathname;
 
-    /* One run's two tabs are one screen. Told to change rather than
-     * built again, so that Back and Forward between them keep the
-     * search, the filters and the selection -- and so that the second
-     * tab is read once rather than on every visit to it. */
+    /* Change tabs on the current screen, to keep the search, filters,
+     * and selection. */
     if (
       showing instanceof ReviewScreen
       && route.runId === opened

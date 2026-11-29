@@ -1,15 +1,9 @@
 #!/usr/bin/env python3
-""" Everything that stands in for a service outside this process.
+""" Fixtures that replace external services.
 
-    A module of its own rather than more of 'conftest.py', which
-    crossed the line limit and had a seam to be split on: these
-    fixtures replace the boundary, and the ones left behind build
-    stored state.  Registered as a plugin from 'conftest.py', so a
-    test asks for one by name without knowing which file it is in.
+    'conftest.py' registers this module as a plugin.
 
-    Nothing here reaches a network.  A test that made a live request
-    would be a test whose result depended on somebody else's service
-    being up, and on a real credential being present to reach it.
+    Tests must not send requests to external services.
 """
 
 # Imports - Python Standard Library
@@ -21,21 +15,19 @@ import pytest
 from requests import Response
 
 # Constants
-# What the address of a shift create ends with, so the scripted
-# answers can tell one from a read of the opportunity itself.
+# The end of the path for creating shifts.
 SHIFT_CREATE_SUFFIX = '/shifts'
 
 
 @pytest.fixture(name='make_amplify_shift')
 def fixture_make_amplify_shift() -> Callable[..., dict]:
-    """ Return a factory building a shift as Amplify describes one.
+    """ Return a function that creates a shift in Amplify's format.
 
-        The default is the row the default event would create, so a
-        test arranging "Amplify already has this shift" says only that.
+        The default is the default event's shift.
     """
 
     def build(**overrides: Any) -> dict:
-        """ Return a shift, replacing any field named in 'overrides'. """
+        """ Return a shift with the fields in 'overrides'. """
         shift: dict = {
             'id': 1,
             'start': '2026-09-03 19:15:00',
@@ -53,23 +45,19 @@ def fixture_make_amplify_shift() -> Callable[..., dict]:
 def fixture_answer_requests(
     monkeypatch: pytest.MonkeyPatch
 ) -> Callable[[Callable[[dict], dict]], list]:
-    """ Return a way to answer every request the core sends.
+    """ Return a function that sets the response to each request.
 
-        Everything reaching the calendar or Amplify goes through
-        'Helpers.send_api_request', which this replaces, so a test
-        using it makes no live request.
+        Replaces 'Helpers.send_api_request', so there are no live
+        requests.
 
-        The script is handed the whole request rather than its
-        address, because two reads of one calendar window differ only
-        in the query string they carry.
+        The function receives the full request, because two calendar
+        requests can have the same path.
 
-        The list it returns is what was asked for, in order, so a test
-        about what a send does to Amplify reads the requests rather
-        than inferring them from what was stored afterwards.
+        Returns a list of the requests, in order.
     """
 
     def script(body_for: Callable[[dict], dict]) -> list:
-        """ Answer each request with the body chosen for it. """
+        """ Set the response to each request. """
         sent: list = []
 
         def send(
@@ -77,7 +65,7 @@ def fixture_answer_requests(
             api_request_data: dict,
             **_ignored: Any
         ) -> Response:
-            """ Answer one request. """
+            """ Return the response to a request. """
             sent.append(api_request_data)
             response = Response()
             response.status_code = 200
@@ -103,35 +91,30 @@ def fixture_answer_requests(
 def fixture_amplify_holds(
     answer_requests: Callable[[Callable[[dict], dict]], None]
 ) -> Callable[..., None]:
-    """ Return a way to say what Amplify's opportunities already hold.
+    """ Return a function that sets the existing shifts in Amplify.
 
-        Every read of an opportunity is answered from here, so a test
-        that asks what a send would create makes no live request.  The
-        title is answered by the same call, because one request carries
-        both.
+        Also returns each opportunity's title. There are no live
+        requests.
 
-        An opportunity the mapping does not name answers without a
-        'shifts' key at all, which is Amplify's own way of saying it
-        holds none.
+        Like Amplify, the response does not have 'shifts' if an
+        opportunity has none.
 
-        Returns the list of requests made, so a test about a send can
-        read what it asked Amplify for.
+        Returns a list of the requests.
     """
 
     def script(
         shifts: dict | None = None,
         titled: bool = True
     ) -> list:
-        """ Answer each opportunity with the shifts named against it. """
+        """ Set the shifts in each opportunity. """
         held = shifts if shifts is not None else {}
 
         def need_body(request: dict) -> dict:
-            """ Return what Amplify says about one opportunity. """
+            """ Return an opportunity. """
             url = request['url']
 
             if url.endswith(SHIFT_CREATE_SUFFIX):
-                # A create, which the send does not read an answer
-                # from; only the reads before it are scripted here.
+                # A send does not use the response to a create request.
                 return {}
 
             need_id = url.rsplit('/', 1)[-1]
@@ -154,12 +137,8 @@ def fixture_amplify_holds(
 def fixture_credential_accepted(
     answer_requests: Callable[[Callable[[dict], dict]], list]
 ) -> List[Dict[str, Any]]:
-    """ Have Amplify take the credential, and return what was asked.
+    """ Accept the Amplify credential, and return the requests.
 
-        The read the check is made with returns rows, and what is in
-        them is never looked at: the question is whether the request
-        was allowed.  Here rather than in either credential module,
-        because the core's check and the endpoint over it need the
-        same arrangement.
+        The credential test does not use the response's rows.
     """
     return answer_requests(lambda _request: {'data': []})

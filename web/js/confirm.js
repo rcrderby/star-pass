@@ -1,48 +1,39 @@
-/* The gate in front of the things that cannot be undone.
+/* The dialog to confirm actions that cannot be undone.
  *
- * There are two: a send, which creates shifts Amplify has no undo
- * for, and a deletion, which destroys the only record on this side of
- * what a run held.  One object for both, the shape the command line's
- * `confirmed()` already has.
+ * Used for sends and deletions.
  *
- * Its job is to make somebody read the summary, so it **restates**
- * rather than asks: what is about to happen is on the card above the
- * button, supplied by the caller.  A typed confirmation tests typing,
- * and on a monthly task becomes something the hands do while the eyes
- * are elsewhere.
+ * The dialog **shows the action's details** for the user to review. Do
+ * not ask the user to type a confirmation.
  *
- * On a different surface from the control that opened it, so the
- * click that does the irreversible thing is not in the place the last
- * click was.
+ * Do not put the confirm button in the same place as the button that
+ * opens the dialog.
  *
- * A caller passes what differs: what each restates and what its
- * button says.  What is the same is here.
+ * The caller supplies the details and the button's label.
  */
 
 import { el, icon } from './dom.js';
 import { Modal } from './modal.js';
 
 /**
- * A confirmation, and the focus it takes and gives back.
+ * A dialog that confirms an action.
  */
 export class ConfirmDialog {
-  /** Build the dialog over whatever opened it.
+  /** Create the dialog.
    *
-   * @param {Object} what What is being confirmed.
-   * @param {string} what.title The question, as a heading.
-   * @param {string} what.about The line under it naming what this is
-   *     about: the run and its window, in both cases so far.
-   * @param {Array<Node>} what.body What is about to happen, restated.
-   * @param {string} what.warning What cannot be taken back, said last
-   *     and in the alert colour.
-   * @param {string} what.confirmLabel What the button that goes ahead
-   *     says. Never a bare "OK": it names what it is about to do.
-   * @param {string} what.confirmIcon The glyph beside it.
-   * @param {boolean} [what.destructive] Whether going ahead destroys
-   *     something here rather than creating something elsewhere.
-   * @param {Object} handlers What its two buttons do.
-   * @param {Function} handlers.onConfirm Go ahead.
-   * @param {Function} handlers.onCancel Close and change nothing.
+   * @param {Object} what The action to confirm.
+   * @param {string} what.title The heading, which is a question.
+   * @param {string} what.about The run and its date range.
+   * @param {Array<Node>} what.body A description of the action.
+   * @param {string} what.warning The warning that the action cannot be
+   *     undone.
+   * @param {string} what.confirmLabel The confirm button's label, which
+   *     must describe the action. Do not use "OK".
+   * @param {string} what.confirmIcon The confirm button's icon.
+   * @param {boolean} [what.destructive] Whether the action deletes
+   *     data.
+   * @param {Object} handlers The button handlers.
+   * @param {Function} handlers.onConfirm Confirms the action.
+   * @param {Function} handlers.onCancel Cancels the action.
    */
   constructor(
     {
@@ -88,10 +79,8 @@ export class ConfirmDialog {
             type: 'button',
             class: destructive ? 'btn btn-danger' : 'btn btn-primary',
             onclick: () => {
-              /* Taken away before the work starts, rather than left
-               * over a screen that is about to redraw underneath it:
-               * what happens next is a different screen, or a list
-               * without the row this was about. */
+              /* Close the dialog before the action starts, because the
+               * action changes the screen. */
               this.dismiss();
               handlers.onConfirm();
             }
@@ -119,19 +108,18 @@ export class ConfirmDialog {
     this.element = this.modal.element;
   }
 
-  /** Put the dialog on screen and take focus into it.
+  /** Open the dialog, and move the focus into it.
    *
-   * @param {Node} parent Where it goes.
+   * @param {Node} parent The parent element.
    * @returns {void}
    */
   open(parent) {
     this.modal.open(parent);
   }
 
-  /** Take the dialog away and give focus back to what opened it.
+  /** Close the dialog, and return the focus to the previous element.
    *
-   * Separate from closing, because going ahead and changing your mind
-   * both remove it and only one of them is a cancellation.
+   * This does not cancel the action. Both buttons close the dialog.
    *
    * @returns {void}
    */
@@ -139,7 +127,7 @@ export class ConfirmDialog {
     this.modal.dismiss();
   }
 
-  /** Close without going ahead.
+  /** Close the dialog without confirming the action.
    *
    * @returns {void}
    */

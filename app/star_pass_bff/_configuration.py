@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-""" Refusing to start half-configured.
+""" Checks for the service's required settings.
 
     Checks the API token, the session secret, and the web UI's files
     when the application is built.
@@ -11,7 +11,7 @@ from ._exceptions import ConfigurationError
 
 
 def check_configuration() -> None:
-    """ Fail now if the service cannot do its job.
+    """ Raise an error if a required value is missing or invalid.
 
         Stops the application from starting if a required value is
         missing.
@@ -21,7 +21,7 @@ def check_configuration() -> None:
 
         Raises:
             ConfigurationError:
-                If a required value is missing or unusable.
+                If a required value is missing or invalid.
 
         Returns:
             None.
@@ -29,28 +29,27 @@ def check_configuration() -> None:
 
     if not _defaults.API_TOKEN:
         raise ConfigurationError(
-            'No API token. Configure the STAR_PASS_API_TOKEN environment '
-            'variable and restart the application.'
+            'No API token. Set STAR_PASS_API_TOKEN and restart star-pass.'
         )
 
     if not _defaults.SESSION_SECRET:
         raise ConfigurationError(
-            'No session secret. Configure the STAR_PASS_SESSION_SECRET '
-            'environment variable and restart the application.'
+            'No session secret. Set STAR_PASS_SESSION_SECRET and restart '
+            'star-pass.'
         )
 
     if len(_defaults.SESSION_SECRET) < _defaults.SESSION_SECRET_MINIMUM_LENGTH:
         raise ConfigurationError(
             'STAR_PASS_SESSION_SECRET must be at least '
             f'{_defaults.SESSION_SECRET_MINIMUM_LENGTH} characters. '
-            'Generate a new secret and try again.'
+            'Generate a new secret and restart star-pass.'
         )
 
     if not (_defaults.WEB_ROOT / _defaults.WEB_INDEX).is_file():
         raise ConfigurationError(
-            f'No {_defaults.WEB_INDEX} under {_defaults.WEB_ROOT}. Set '
-            'STAR_PASS_WEB_ROOT to the folder with the built web '
-            'interface.'
+            f'There is no {_defaults.WEB_INDEX} file in '
+            f'{_defaults.WEB_ROOT}. Set STAR_PASS_WEB_ROOT to the '
+            'directory that contains the web UI.'
         )
 
     return None

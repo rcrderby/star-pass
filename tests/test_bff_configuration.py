@@ -1,10 +1,8 @@
 #!/usr/bin/env python3
-""" The front end refusing to start on what it cannot work with.
+""" Tests that the frontend does not start with invalid settings.
 
-    Everything it does needs the credential and the signing secret, so
-    a process that started without one would answer page loads and
-    fail every write.  Failing at startup is the difference between a
-    deployment somebody fixes now and one somebody finds later.
+    The service must not start without its token, session secret, and
+    web UI files.
 """
 
 # pylint: disable=missing-function-docstring,missing-class-docstring
@@ -22,9 +20,8 @@ from star_pass_bff._configuration import (
 )
 
 # Constants
-# Long enough to clear the minimum, and obviously not real. Named for
-# its length rather than for what it is: bandit reads a constant's
-# name, and one saying "secret" is one it stops on.
+# This is not a real secret, and meets the minimum length. Bandit
+# reports names that look like credentials.
 LONG_ENOUGH = 'test-star-pass-signing-value-not-a-real-one'
 
 
@@ -55,8 +52,6 @@ class TestWhatItRefusesToStartWithout:
         self,
         monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        # Short enough to be typed is short enough to be guessed, and
-        # this one is generated.
         monkeypatch.setattr(_defaults, 'SESSION_SECRET', 'short')
 
         with pytest.raises(ConfigurationError) as error:
@@ -71,10 +66,7 @@ class TestWhatItRefusesToStartWithout:
         monkeypatch: pytest.MonkeyPatch,
         tmp_path: pytest.TempPathFactory
     ) -> None:
-        # Read the other way round from the two above: this service
-        # exists to serve a page and to carry its session, so a
-        # process with nothing behind the proxy is reachable and
-        # unusable, and says so only to whoever opens it.
+        # The service must not start without the web UI's files.
         monkeypatch.setattr(_defaults, 'WEB_ROOT', tmp_path)
 
         with pytest.raises(ConfigurationError) as error:
@@ -92,9 +84,8 @@ class TestWhatItStartsWith:
     ) -> None:
         monkeypatch.setattr(_defaults, 'API_TOKEN', 'an-api-value')
         monkeypatch.setattr(_defaults, 'SESSION_SECRET', LONG_ENOUGH)
-        # Written here rather than left to the checkout's own 'web'
-        # directory, so the test says what it needs instead of passing
-        # on something it did not arrange.
+        # Create this file here, so that the test does not need the real
+        # one.
         (tmp_path / _defaults.WEB_INDEX).write_text(
             '<!DOCTYPE html>',
             encoding='utf-8'
@@ -105,11 +96,7 @@ class TestWhatItStartsWith:
 
 
 class TestANumericSettingThatIsNotANumber:
-    # The two numeric settings are read at import, so a typo in one
-    # stops the service.  What it says when it does is the whole
-    # point: a bare 'int()' names neither the variable nor where to
-    # correct it, which reaches an operator as a traceback in a
-    # detached container's log.
+    # The error must include the setting's name and value.
 
     @pytest.mark.parametrize(
         'var_name, bad',
@@ -141,8 +128,7 @@ class TestANumericSettingThatIsNotANumber:
         assert '.env' in said
 
     def test_a_usable_value_is_read_as_its_kind(self) -> None:
-        # A guard that refused everything would pass the test above
-        # and stop the service starting at all.
+        # Check that a valid value is accepted.
         assert _defaults._number(
             var_name='STAR_PASS_NOT_SET_ANYWHERE',
             default='90',
@@ -158,31 +144,27 @@ class TestANumericSettingThatIsNotANumber:
         ) == 9.5
 
     def test_the_settings_themselves_are_numbers(self) -> None:
-        # The defaults have to survive the guard, or the service does
-        # not start on a deployment that overrode nothing.
+        # Check that the default values are valid.
         assert isinstance(_defaults.SESSION_MAX_AGE_SECONDS, int)
         assert isinstance(_defaults.REQUEST_TIMEOUT_SECONDS, float)
 
 
 class TestWhatItDoesNotImport:
     def test_nothing_of_the_domain(self) -> None:
-        # The internet-facing process holds no domain logic and no
-        # credential mount, and the import graph is where that
-        # stays true rather than being a coding convention.
+        # This package must not import the core.
         loaded = imported_modules(statement='import star_pass_bff')
 
         assert 'star_pass' not in loaded
 
     def test_nothing_of_the_api_service_either(self) -> None:
-        # Which is the same rule read the other way: importing the
-        # service would bring the core with it.
+        # The API service imports the core, so this package must not
+        # import it.
         loaded = imported_modules(statement='import star_pass_bff')
 
         assert 'star_pass_api' not in loaded
 
     def test_it_is_importable_on_its_own(self) -> None:
-        # A negative test alone would pass on a name that no longer
-        # imports because it no longer exists.
+        # Check that the core's module name is correct.
         loaded = imported_modules(
             statement=(
                 'from star_pass_bff import create_app\n'

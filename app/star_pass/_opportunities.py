@@ -1,20 +1,14 @@
 #!/usr/bin/env python3
-""" Reading an Amplify opportunity, where it is published, and what it holds.
+""" Reads Amplify opportunities and their shifts.
 
-    Below every caller.  Collection resolves an opportunity's title
-    once and stores it on the run, because every review row is
-    labelled with one; the shift preview reads the same title while
-    reporting what it would create.
+    Used for collections, previews, and sends. A run stores its
+    opportunities' titles.
 
-    The shifts an opportunity already holds are read here too.  The
-    preview says which of a revision's shifts Amplify already has, and
-    the send re-asks inside its own transaction so that nothing
-    created between the two is sent twice.  Both are the same
-    question, asked one way.
+    A preview and a send both read the existing shifts. A send reads
+    them again before it writes to each opportunity.
 
-    The address is built rather than read: it is the public page a
-    volunteer signs up on, which the API's own response does not
-    carry, and it is one configured base plus the need ID.
+    Creates an opportunity's URL from its need ID, because the Amplify
+    API does not return the URL.
 """
 
 # Imports - Python Standard Library
@@ -34,12 +28,10 @@ HTTP_TIMEOUT = _defaults.HTTP_TIMEOUT
 ISO_DATE_FORMAT = _defaults.ISO_DATE_FORMAT
 SIMPLE_TIME_FORMAT = _defaults.SIMPLE_TIME_FORMAT
 
-# What an opportunity is called when Amplify answers without a title.
-# Named rather than left empty: a row labelled with nothing reads as a
-# rendering fault, and this reads as what it is.
+# The title for an opportunity that has none.
 UNKNOWN_TITLE = 'Unknown'
 
-# Where a need's own shifts are in what Amplify answers with.
+# The field for an opportunity's shifts in the response.
 SHIFTS_KEY = 'shifts'
 
 # Module logger
@@ -51,31 +43,28 @@ def read_need(
         need_id: str | int,
         timeout: int = HTTP_TIMEOUT
 ) -> Dict[str, Any]:
-    """ Return what Amplify holds about one opportunity.
+    """ Read an opportunity from Amplify.
 
-        One request, whether the caller wants the title or the shifts.
-        Two functions each making their own would read the opportunity
-        twice while collecting and previewing the same run, and could
-        be answered at two different moments.
+        Use one response for both the title and the shifts.
 
         Args:
             helpers (Helpers):
-                What the request is sent through.
+                Sends the request to Amplify.
 
             need_id (str | int):
-                Amplify need ID to look up.
+                The Amplify need ID to read.
 
             timeout (int, optional):
-                HTTP timeout.  Defaults to the configured value.
+                The HTTP timeout. Defaults to the configured value.
 
         Raises:
             UpstreamError:
-                If Amplify cannot be reached or refuses the request.
+                If the request fails.
 
         Returns:
             need (Dict[str, Any]):
-                The opportunity, as Amplify describes it, or an empty
-                mapping when the answer carries no description of one.
+                The opportunity, or an empty mapping if the response
+                does not have one.
     """
 
     response = helpers.send_api_request(
@@ -89,23 +78,23 @@ def read_need(
         display_request_status=False
     )
 
-    # Guarding a body that is not JSON and an answer with no 'data'.
+    # Handles a response that is not JSON or does not have 'data'.
     return helpers.response_json(response).get('data', {})
 
 
 def title_of(
         need: Dict[str, Any]
 ) -> str:
-    """ Return what Amplify calls an opportunity it has described.
+    """ Return an opportunity's title from Amplify.
 
         Args:
             need (Dict[str, Any]):
-                An opportunity, as 'read_need' returns one.
+                An opportunity from 'read_need'.
 
         Returns:
             title (str):
-                The opportunity's title, or 'UNKNOWN_TITLE' when the
-                answer carries none.
+                The opportunity's title, or 'UNKNOWN_TITLE' if it has
+                none.
     """
 
     return need.get('need_title', UNKNOWN_TITLE)
@@ -115,24 +104,22 @@ def _ends_at(
         shift: Dict[str, Any],
         started: datetime
 ) -> Optional[datetime]:
-    """ Return when one of Amplify's shifts ends.
+    """ Return when an Amplify shift ends.
 
-        Amplify answers with both an end and the duration the shift was
-        created with, and the duration is the field star-pass sends, so
-        it is the one that is certainly there.  The end is preferred
-        anyway, because it is what Amplify itself says; the duration is
-        what the answer is worked out from when the end cannot be read.
+        Uses the end time, if it is valid. Otherwise, uses the
+        duration.
 
         Args:
             shift (Dict[str, Any]):
-                One of an opportunity's shifts.
+                A shift from an opportunity.
 
             started (datetime):
-                When it starts, already read.
+                The shift's start time.
 
         Returns:
             ends (datetime | None):
-                When it ends, or None when neither field says.
+                The shift's end time, or None if both fields are missing
+                or invalid.
     """
 
     ends = parse_amplify_datetime(shift.get('end'))
@@ -151,27 +138,23 @@ def _identity(
         need_id: str,
         shift: Dict[str, Any]
 ) -> Optional[ShiftIdentity]:
-    """ Return one of Amplify's shifts as a row identity, if it is one.
+    """ Return the identity of an Amplify shift, or None.
 
-        Two shifts are reported as absent rather than matched.  One
-        that runs past midnight cannot be a shift this tool created:
-        collection refuses to store one, because an event holds times
-        of day and a shift crossing midnight cannot be read back as the
-        one that was stored.  One whose times cannot be read at all is
-        the other, and it is logged, because it is the only case where
-        a row that does exist could be counted as absent.
+        Returns None for a shift that ends after midnight, because
+        star-pass cannot create one. Also logs and returns None for a
+        shift with invalid times.
 
         Args:
             need_id (str):
-                Opportunity the shift belongs to.
+                The need ID of the shift's opportunity.
 
             shift (Dict[str, Any]):
-                One of its shifts, as Amplify describes it.
+                A shift from Amplify.
 
         Returns:
             identity (ShiftIdentity | None):
-                Need ID, date, start and end, or None when the shift is
-                not one this tool could have created.
+                The need ID, date, start time, and end time, or None if
+                star-pass could not create the shift.
     """
 
     starts = parse_amplify_datetime(shift.get('start'))
@@ -183,9 +166,9 @@ def _identity(
 
     if ends is None:
         message = (
-            f'Opportunity {need_id} has a shift with unreadable times: '
-            f'{shift.get("start")!r} to {shift.get("end")!r}. It is not '
-            'included in this run.'
+            f'Opportunity {need_id} has a shift with times that cannot be '
+            f"read: {shift.get('start')!r} to {shift.get('end')!r}. The "
+            'shift is not included.'
         )
         logger.warning(message)
 
@@ -206,24 +189,21 @@ def shifts_in(
         need_id: str | int,
         need: Dict[str, Any]
 ) -> Set[ShiftIdentity]:
-    """ Return the shifts an opportunity already holds.
+    """ Return an opportunity's existing shifts.
 
-        Amplify is the authority on this, and no local record can
-        replace it: a shift created by an earlier run, by another
-        deployment or by hand appears in no run's sent record, and
-        creating it again is a duplicate a volunteer sees.
+        Always use Amplify to check for existing shifts. Other runs and
+        users can create shifts that this run's records do not include.
 
         Args:
             need_id (str | int):
-                Amplify need ID the shifts belong to.
+                The Amplify need ID for the shifts.
 
             need (Dict[str, Any]):
-                The opportunity, as 'read_need' returns one.
+                An opportunity from 'read_need'.
 
         Returns:
             identities (Set[ShiftIdentity]):
-                Every shift the opportunity holds that this tool could
-                have created, by need ID, date, start and end.
+                The identity of each shift that star-pass could create.
     """
 
     found = {
@@ -237,12 +217,9 @@ def shifts_in(
 def need_ids_in(
         events: Iterable[Event]
 ) -> Sequence[str]:
-    """ Return the opportunities a revision's events would send to.
+    """ Return the need IDs of a revision's events.
 
-        The events rather than the run's stored opportunities: an
-        opportunity nothing is sent to is one nobody has to be asked
-        about, and asking would be a request per opportunity a reviewer
-        removed the last event from.
+        Includes only the opportunities in the events' roles.
 
         Args:
             events (Iterable[Event]):
@@ -250,8 +227,7 @@ def need_ids_in(
 
         Returns:
             need_ids (Sequence[str]):
-                The need IDs the events name, in order, without
-                repeats.
+                The need IDs, in order, without duplicates.
     """
 
     ordered: Dict[str, None] = {}
@@ -268,34 +244,31 @@ def shifts_in_amplify(
         helpers: Optional[Helpers] = None,
         timeout: int = HTTP_TIMEOUT
 ) -> Set[ShiftIdentity]:
-    """ Return which of a revision's shifts Amplify already holds.
+    """ Return the existing shifts in a revision's opportunities.
 
-        What the preview reports and what the send skips, asked the one
-        way.
+        Used for previews. Includes every shift in each opportunity.
 
         Args:
             events (Iterable[Event]):
-                The revision's events, which name the opportunities to
-                ask about.
+                The revision's events, which have the need IDs.
 
             helpers (Helpers, optional):
-                What the requests are sent through.  Defaults to None,
-                which builds one.
+                Sends the requests. Defaults to None, which creates a
+                new 'Helpers'.
 
             timeout (int, optional):
-                HTTP timeout per request.  Defaults to the configured
+                Each request's timeout. Defaults to the configured
                 value.
 
         Raises:
             UpstreamError:
-                If an opportunity cannot be read.  Reported rather than
-                treated as an empty answer: a read that failed says
-                nothing about what Amplify holds, and sending on that
-                basis would create every shift again.
+                If an opportunity cannot be read. Do not return an
+                empty result, because a send could create duplicate
+                shifts.
 
         Returns:
             identities (Set[ShiftIdentity]):
-                Every shift those opportunities already hold.
+                The existing shifts in those opportunities.
     """
 
     reading = helpers if helpers is not None else Helpers()
@@ -317,15 +290,15 @@ def shifts_in_amplify(
 def public_url(
         need_id: str | int
 ) -> str:
-    """ Return where an opportunity is published.
+    """ Return an opportunity's public URL.
 
         Args:
             need_id (str | int):
-                Amplify need ID.
+                The Amplify need ID.
 
         Returns:
             url (str):
-                The page a volunteer signs up on.
+                The opportunity's public URL.
     """
 
     return f'{AMPLIFY_NEED_DETAIL_URL}{need_id}'
