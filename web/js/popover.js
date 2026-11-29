@@ -1,30 +1,22 @@
-/* Something that opens beside the control that opened it.
+/* A panel that opens beside a control.
  *
- * The run picker and the revision picker are the two here; the time
- * picker on each shift time is the third, and arrives with editing.
- * One implementation because all three close the same way -- Escape,
- * or a click anywhere else -- and three copies of that would be three
- * chances to forget the second one.
+ * Escape, or a click outside, closes the panel.
  *
- * Only one is open at a time.  Opening one closes whatever was open,
- * which is what stops two popovers overlapping each other with no way
- * back to the page.
+ * Only one panel can be open at a time.
  */
 
 import { el } from './dom.js';
 
-/* How close to the window's edge a panel is allowed to sit, so that
- * one pulled back inside it does not sit flush against it. */
+/* The minimum space between a panel and the edge of the window. */
 const EDGE = 8;
 
-/* The popover showing now, so that opening another closes it. */
+/* The open panel. */
 let open = null;
 
-/** Return whether anything is open.
+/** Return whether a panel is open.
  *
- * Read by whoever else handles Escape: the design gives it an order,
- * and the selection is only cleared when there was no popover in
- * front of it.
+ * Check this before Escape clears the selection, because Escape must
+ * close an open panel first.
  *
  * @returns {boolean} Whether a popover is showing.
  */
@@ -32,7 +24,7 @@ export function anyPopoverOpen() {
   return open !== null;
 }
 
-/** Close whatever is open, if anything.
+/** Close any open panel.
  *
  * @returns {void}
  */
@@ -45,13 +37,11 @@ export function closeAnyPopover() {
   }
 }
 
-/* Escape closes the innermost thing, and a click outside closes a
- * popover. Registered once for the page rather than per popover: a
- * listener added on open and removed on close is a listener that
- * survives whichever close path forgot to remove it.
+/* Use one set of listeners for the page, so that panels do not need to
+ * remove them.
  *
- * The click listener is on the capture phase so that a click landing
- * on another popover's trigger closes this one before that one opens. */
+ * Use the capture phase, so that a click on another panel's control
+ * closes this panel first. */
 document.addEventListener('keydown', (event) => {
   if (event.key === 'Escape') {
     closeAnyPopover();
@@ -68,18 +58,17 @@ document.addEventListener('pointerdown', (event) => {
  * A button, and what it opens beside itself.
  */
 export class Popover {
-  /** Build the trigger and hold what fills the panel.
+  /** Create the control and set the panel's contents.
    *
    * @param {Object} options How it behaves.
    * @param {HTMLElement} options.trigger The button that opens it.
-   * @param {Function} options.contents Called on open, returning what
-   *     goes inside. Called each time rather than once, so a panel
-   *     shows what is true now.
+   * @param {Function} options.contents Returns the panel's contents.
+   *     Called each time it opens, so that they are current.
    * @param {number} options.width How wide the panel is, in pixels.
    * @param {number} [options.top] How far below the trigger it sits.
-   * @param {boolean} [options.bindClick] Whether clicking the trigger
-   *     opens it. False for a field that opens on focus, where the
-   *     click that follows the focus would toggle it straight shut.
+   * @param {boolean} [options.bindClick] Whether a click on the control
+   *     opens the panel. Use false for a field that opens on focus,
+   *     because the click would close it.
    */
   constructor({ trigger, contents, width, top = 38, bindClick = true }) {
     this.trigger = trigger;
@@ -117,20 +106,16 @@ export class Popover {
 
     this.panel = el('div', { class: 'popover' }, this.contents());
 
-    /* Set through the CSSOM rather than a style attribute, which the
-     * Content Security Policy refuses. */
+    /* The Content-Security-Policy does not allow style attributes, so
+     * set the style in JavaScript. */
     this.panel.style.setProperty('width', `${this.width}px`);
 
     this.element.append(this.panel);
     this.place();
     this.trigger.setAttribute('aria-expanded', 'true');
 
-    /* Where a fixed panel belongs is a fact about the drawn layout,
-     * and the layout moves under it: the table scrolls sideways, the
-     * page scrolls down, the run header is sticky and travels. Scroll
-     * is listened for in the capture phase because it does not
-     * bubble, and a scroll inside the table is the one that moves
-     * this furthest. */
+    /* Move the panel when the page or the table scrolls. Use the
+     * capture phase, because scroll events do not bubble. */
     this.follow = () => this.place();
     document.addEventListener('scroll', this.follow, true);
     window.addEventListener('resize', this.follow);
@@ -140,13 +125,11 @@ export class Popover {
 
   /** Put the panel where its anchor is.
    *
-   * 'top' is how far below the anchor's own top edge the panel
-   * sits and 'left' is the anchor's left edge, both read from the
-   * anchor rather than stated.
+   * Uses the control's position. 'top' is the distance from its top
+   * edge.
    *
-   * A panel wider than the room to its right is pulled back inside
-   * the window; one taller than the room below it opens upwards where
-   * there is room above.
+   * Moves the panel to stay inside the window, and opens it above the
+   * control if there is more space there.
    *
    * @returns {void}
    */
@@ -155,12 +138,8 @@ export class Popover {
       return;
     }
 
-    /* The panel's own size is read from the layout rather than from
-     * its drawn box: it animates in from 'translateY(-5px)
-     * scale(0.98)', and a rectangle measured while that is running
-     * is a couple of per cent short -- which would decide the flip
-     * and the clamp below on a size the panel is about to stop
-     * having. The anchor is not animated, so its box is its box. */
+    /* Do not use 'getBoundingClientRect' for the panel's size, because
+     * its opening animation changes the result. */
     const anchor = this.element.getBoundingClientRect();
     const width = this.panel.offsetWidth;
     const height = this.panel.offsetHeight;
@@ -181,10 +160,10 @@ export class Popover {
     );
   }
 
-  /** Take it off the page.
+  /** Remove the panel.
    *
-   * Called through 'closeAnyPopover' rather than directly, so that
-   * what is open and what is on screen cannot disagree.
+   * Call 'closeAnyPopover', and not this method, so that the open panel
+   * is updated.
    *
    * @returns {void}
    */

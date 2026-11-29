@@ -1,15 +1,12 @@
 /* The two screens that are not a reading of one run.
  *
- * The empty state, which is a specified screen, and what a page that
- * could not reach the service says instead of it -- a frontend that
- * reached nothing and drew the empty state would be telling somebody
- * they have no runs when what happened is that nobody could be asked.
+ * The messages for when there are no runs, and for when the runs cannot
+ * be read. Do not show the first message if the request failed.
  */
 
 import { el, icon } from './dom.js';
 
-/* The three things collecting does, in the order somebody does them.
- * Copy from the design handoff, which is the specification for it. */
+/* The steps to create a run. */
 const STEPS = [
   [
     'number-circle-one',
@@ -25,9 +22,7 @@ const STEPS = [
   ]
 ];
 
-/* What the page says when the read it starts with did not answer.
- * The default, because listing the runs is what every visit begins
- * with. */
+/* The default heading for a failed request. */
 const NO_RUNS = 'This page could not load your runs';
 
 const LEDE = (
@@ -75,21 +70,18 @@ export function emptyState(onCollect) {
   );
 }
 
-/** Return what a page that could not read what it is made of says.
+/** Return the message for a failed request.
  *
- * The reference is shown whenever there is one, and is the only thing
- * worth showing at 500 and above: the reason is in the service's log
- * under it, deliberately not in the answer.
+ * Shows the reference if there is one. An error with a status of 500 or
+ * above has no reason.
  *
- * The heading is the caller's, because what could not be read is.
+ * The caller supplies the heading.
  *
- * A caller that can ask again passes what asking again does and gets
- * a control for it.  Without one, a reload is the only way on.
+ * Shows a retry button if the caller supplies 'onRetry'.
  *
  * @param {ApiError} error What went wrong.
  * @param {string} [heading] What could not be read.
- * @param {Function} [onRetry] What asking again does, when the caller
- *     can ask again.
+ * @param {Function} [onRetry] Sends the request again.
  * @returns {HTMLElement} The screen.
  */
 export function failureState(error, heading = NO_RUNS, onRetry = null) {

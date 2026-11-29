@@ -1,29 +1,19 @@
-/* Building elements, and the one way an icon is drawn.
+/* Creates elements and icons.
  *
- * There is no framework and no build step, so this is what stands in
- * for one: a function that makes an element from a tag, some
- * properties and its children.  It is deliberately not a rendering
- * library -- nothing here diffs anything.  A screen redraws the region
- * that changed, which is affordable because the server owns the state
- * and hands back the whole revision after an edit.
+ * These functions replace elements, and do not compare them with the
+ * previous ones.
  *
- * Text is set through `textContent` and never through `innerHTML`.
- * The values on these screens are calendar titles, opportunity titles
- * and volunteer-facing copy that came from Google Calendar and
- * Amplify, and markup that arrived in one of them should reach the
- * screen as the characters somebody typed.
+ * Set text with `textContent`. Never use `innerHTML`, because text from
+ * Google Calendar and Amplify can include HTML.
  */
 
-/* Where the icon sprite is, and what a symbol in it is called.  One
- * file, referenced rather than inlined, so thirty rows drawing the
- * same elbow cost one copy of it. */
+/* The icon file, which has a symbol for each icon. */
 const SPRITE = '/assets/icons.svg';
 
 const SVG_NAMESPACE = 'http://www.w3.org/2000/svg';
 const XLINK_NAMESPACE = 'http://www.w3.org/1999/xlink';
 
-/* Properties that are not properties: these name how an element is
- * built rather than something to assign to it. */
+/* Options with special handling in 'el'. */
 const CLASS = 'class';
 const TEXT = 'text';
 const DATASET = 'dataset';
@@ -31,14 +21,12 @@ const DATASET = 'dataset';
 /** Return an element, built.
  *
  * @param {string} tag Element to make.
- * @param {Object} [properties] What to set on it. `class` and `text`
- *     are spelled as they are in markup; `dataset` takes an object of
- *     data attributes; `onclick` and its neighbours take a function;
- *     anything else starting with `aria-` is set as an attribute, and
- *     everything else is assigned as a property.
- * @param {...(Node|string|null|undefined|Array)} children What goes
- *     inside it. A string becomes text, and null and undefined are
- *     skipped so a caller can write a condition inline.
+ * @param {Object} [properties] The element's properties. `class` and
+ *     `text` set the class and text. `dataset` sets data attributes.
+ *     Names that start with `aria-` set attributes. Other names, such
+ *     as `onclick`, set properties.
+ * @param {...(Node|string|null|undefined|Array)} children The element's
+ *     children. Strings become text. Null and undefined are ignored.
  * @returns {HTMLElement} The element.
  */
 export function el(tag, properties = {}, ...children) {
@@ -85,14 +73,13 @@ export function append(parent, children) {
   return parent;
 }
 
-/** Return whether a click on a link is the page's to answer.
+/** Return whether the page handles a click on a link.
  *
- * A plain click stays in the page; everything else is the browser's
- * -- a middle click, a modifier, "open in a new tab" -- and taking
- * those over would take away what giving the thing an address bought.
+ * The page handles only plain clicks. The browser handles others, such
+ * as those that open a new tab.
  *
  * @param {MouseEvent} event The click.
- * @returns {boolean} Whether the page answers it.
+ * @returns {boolean} Whether the page handles the click.
  */
 export function plainClick(event) {
   return !(
@@ -106,15 +93,12 @@ export function plainClick(event) {
 
 /** Return one icon from the sprite.
  *
- * Decorative by default: the icons on these screens sit beside the
- * words they illustrate, and a screen reader announcing both reads
- * everything twice. A control understood from its icon alone passes a
- * label, and gets one an assistive technology can reach.
+ * Screen readers ignore an icon with no label. Add a label if a control
+ * has an icon and no text.
  *
- * @param {string} name Symbol in the sprite, which is a Phosphor
- *     regular icon name.
- * @param {string} [label] What to announce it as, when it is the only
- *     thing saying what a control does.
+ * @param {string} name The name of a regular Phosphor icon.
+ * @param {string} [label] The text for screen readers, if the icon has
+ *     no text beside it.
  * @returns {SVGElement} The icon.
  */
 export function icon(name, label = null) {
@@ -124,9 +108,7 @@ export function icon(name, label = null) {
   svg.setAttribute('class', 'icon');
   svg.setAttribute('viewBox', '0 0 256 256');
 
-  /* `href` is what the specification says and every current browser
-   * reads; the namespaced one is what Safari wanted for long enough
-   * that leaving it out is a bug somebody finds on a phone. */
+  /* Older versions of Safari need the namespaced attribute. */
   use.setAttribute('href', `${SPRITE}#${name}`);
   use.setAttributeNS(XLINK_NAMESPACE, 'xlink:href', `${SPRITE}#${name}`);
   svg.append(use);
@@ -141,17 +123,12 @@ export function icon(name, label = null) {
   return svg;
 }
 
-/** Return a chooser: a select, with the caret that says it is one.
+/** Return a select element with an arrow icon.
  *
- * 'select.input' asks for 'appearance: none', which takes the
- * native arrow with it, and reserves the room the arrow stood in.
- * Nothing put anything back, so every chooser on these screens read
- * as a text field that happened to refuse typing.
+ * 'select.input' uses 'appearance: none', which removes the browser's
+ * arrow.
  *
- * Drawn from the sprite rather than as a background image, so there
- * is one caret in this application and not two that can come to
- * disagree. It takes no pointer events: the click belongs to the
- * select underneath, which is what opens the list.
+ * The arrow ignores clicks, so that they open the select element.
  *
  * @param {HTMLElement} select The select to dress.
  * @returns {HTMLElement} It, wrapped with its caret.
@@ -160,16 +137,14 @@ export function chooser(select) {
   return el('span', { class: 'chooser' }, select, icon('caret-down'));
 }
 
-/** Replace everything inside an element with something else.
+/** Replace an element's children.
  *
- * The whole of how a region is redrawn. Building the replacement
- * before emptying the element is deliberate: a builder that throws
- * leaves what was on screen rather than a blank where a screen used
- * to be.
+ * Create the new children before this removes the old ones, so that an
+ * error does not leave an empty element.
  *
  * @param {Node} parent Region to redraw.
- * @param {...(Node|string|null|undefined|Array)} children What it
- *     holds now.
+ * @param {...(Node|string|null|undefined|Array)} children The new
+ *     children.
  * @returns {Node} The parent.
  */
 export function fill(parent, ...children) {

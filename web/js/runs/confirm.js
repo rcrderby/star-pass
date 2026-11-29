@@ -1,18 +1,9 @@
-/* What a deletion restates before it happens.
+/* The details of a run to delete.
  *
- * The second thing that cannot be undone, and it is put the same way
- * as the first, through the same dialog: what is about to go is on
- * the card above the button, so somebody reads it rather than
- * answering a bare "are you sure".  The counts are the point -- a run
- * holding nothing and a run holding a reviewed month read the same
- * way in an identifier alone.
+ * Shows the run's counts for the user to review.
  *
- * **What this destroys is not what Amplify holds.**  A run that sent
- * anything is refused a deletion outright and is offered no control
- * at all, so nothing reachable from here can take a shift out of a
- * volunteer's calendar.  What it destroys is the record on this side,
- * and that is gone.  The wording says so in both directions: what
- * goes with the run, and what stays behind because it outlives it.
+ * **This does not delete shifts in Amplify.** A run that sent shifts
+ * cannot be deleted. The text lists what is deleted and what is not.
  */
 
 import { ConfirmDialog } from '../confirm.js';
@@ -20,12 +11,10 @@ import { counted, windowText } from '../format.js';
 import { el } from '../dom.js';
 import { runStatusTag } from './summary.js';
 
-/* The question, which is the command line's, word for word: one
- * deletion asked about two ways would be two decisions to keep
- * agreeing with each other. */
+/* Use the same question as the command line. */
 const QUESTION = 'Delete this run and everything in it?';
 
-/* Said last, above the buttons, in the alert colour. */
+/* Shown last, in the alert color. */
 const NO_UNDO = 'This cannot be undone.';
 
 /* What deleting the run also deletes, and what it does not. */
@@ -35,8 +24,7 @@ const WHAT_GOES = (
   + 'unmatched title log.'
 );
 
-/* What the button that goes ahead says. Never a bare "Delete": it
- * names what it is about to do, the way the send's does. */
+/* The confirm button's label, which must describe the action. */
 const CONFIRM = 'Delete this run';
 
 /** Return the sentence restating what is about to go.

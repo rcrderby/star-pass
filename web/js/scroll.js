@@ -1,38 +1,26 @@
 /** Where the reader was, per address.
  *
- * The address names the run and the view, so it is what a place is
- * remembered against.
+ * Uses the address, which includes the run and the tab.
  *
- * **Restoring waits for the content.** A screen is put on the page
- * before it has read anything and fills itself in when the read
- * lands, and nothing publishes "the screen is finished". What is
- * waited on is the page being tall enough to hold the offset, checked
- * on a short timer until it is or until waiting stops being welcome.
+ * **Waits for the content to load.** Checks whether the page is tall
+ * enough until it is, or until a time limit.
  *
- * **In memory, not in storage.** A place is remembered inside one
- * visit rather than across reloads: a position restored into a run
- * whose rows moved while the page was closed is a worse answer than
- * the top of the table.
+ * **Positions are in memory only**, because a run's rows can change
+ * before the page is loaded again.
  */
 
-/* Where each address was left, keyed by the whole path, so two views
- * of one run are two places and two runs are four. */
+/* The scroll position for each address. */
 const places = new Map();
 
-/* How long to keep waiting for the page to grow, in milliseconds, and
- * how often to look.  An offset applied long after the screen settled
- * would move somebody who had started reading.
+/* How long to wait for the page, and how often to check, in
+ * milliseconds. A late change would move the page while the user is
+ * reading.
  *
- * A timer rather than a 'ResizeObserver': what is wanted is the
- * moment *after* the last draw this code knows about, and an observer
- * would be the only thing this depends on. */
+ * Uses a timer, and not a 'ResizeObserver'. */
 const GIVE_UP = 2000;
 const LOOK_EVERY = 50;
 
-/* What is being waited on now, so a second navigation cancels the
- * first: going to a run and straight out of it again must not leave
- * an offset waiting to be applied to whatever is on screen when it
- * finally fits. */
+/* The current wait. A new address cancels it. */
 let waiting = null;
 
 /** Stop waiting for the page to grow.
@@ -52,10 +40,10 @@ function stop() {
   waiting = null;
 }
 
-/** Return whether the page can hold an offset yet.
+/** Return whether the page is tall enough for a scroll position.
  *
- * @param {number} wanted The offset to reach.
- * @returns {boolean} Whether scrolling there would land there.
+ * @param {number} wanted The scroll position.
+ * @returns {boolean} Whether the page can scroll to it.
  */
 function reaches(wanted) {
   return (
@@ -74,10 +62,8 @@ export function remember(path) {
 
 /** Put the reader back where they were at an address.
  *
- * An address nobody has been to opens at the top, which is not the
- * same as doing nothing: the page keeps its offset across a drawing,
- * so a screen entered from halfway down another one would start
- * halfway down itself.
+ * Go to the top for a new address. Otherwise, the browser keeps the
+ * previous scroll position.
  *
  * @param {string} path The address being entered.
  * @returns {void}
@@ -93,10 +79,7 @@ export function restore(path) {
     return;
   }
 
-  /* The reader's own scroll wins.  They are looking at what did
-   * arrive, and moving them once the rest lands would take the screen
-   * away from them -- so any of the three ways of asking for a
-   * different place gives this up. */
+  /* Stop waiting if the user scrolls. */
   const give = () => stop();
 
   waiting = {

@@ -1,21 +1,15 @@
 /* The runs list, which is where the page opens.
  *
- * Every run the service holds, newest first: what each one collected,
- * what it holds now, where it is, and the two things you can do to
- * one from outside it -- open it, or delete it.
+ * Shows all runs, newest first, with buttons to open or delete each
+ * one.
  *
- * **A run is opened by its own address**, so a row is a link to a
- * path rather than a control that swaps the screen underneath. That
- * is what makes the middle-click, the bookmark and the second tab
- * work, and it is why the row is an `<a>` and not a `<button>`.
+ * **Each run is a link**, so that it can open in a new tab or be
+ * bookmarked.
  *
- * **The delete control is drawn from the run's own answer.**  A run
- * says whether it may be deleted with `mayDelete`, and one that may
- * not is offered nothing rather than something that fails.  Nothing
- * here works that rule out.
+ * **Use `mayDelete` to show the delete button.** Do not use other
+ * values to decide this.
  *
- * A refusal is the service's own sentence: a screen must never invent
- * a reason for a failure.
+ * Always show the service's reason for a refusal.
  */
 
 import { counted } from '../format.js';
@@ -35,29 +29,23 @@ const LEDE = (
   + 'before sending them to Amplify as volunteer shifts.'
 );
 
-/* What the button above the list says. */
+/* The label of the button above the list. */
 const COLLECT = 'Start a new run';
 
-/* Said above the list when an address named a run that is not there.
- * A refusal rather than the newest run drawn quietly in its place:
- * a bookmark to a deleted run is a question with an answer, and the
- * answer is that it is gone. */
+/* The message when the address has a run that does not exist. Do not
+ * open a different run. */
 const NO_SUCH_RUN = 'There is no run with that identifier. It may have been deleted.';
 
-/* What a deletion that was refused is introduced by. The reason
- * itself is the service's. */
+/* The message above the service's reason when a deletion is refused. */
 const NOT_DELETED = 'That run was not deleted.';
 
-/* What a row's delete control says to something that cannot see it.
- * The label names the run, because a list of controls all saying
- * "Delete" is a list nothing can tell apart. */
+/* The delete button's screen reader label, which includes the run. */
 const DELETE_LABEL = 'Delete';
 
 /** Return the line under a run's name.
  *
- * The counts are what tell two runs apart when their windows do not:
- * a run holding a reviewed month and a run holding nothing read the
- * same way in a calendar and a date range alone.
+ * Includes the counts, because runs can have the same calendar and
+ * dates.
  *
  * @param {Object} run A run from the API.
  * @returns {string} The text.
@@ -81,19 +69,19 @@ function metaText(run) {
  * The list, and what it is in the middle of doing.
  */
 export class RunsScreen {
-  /** Hold the runs and draw them.
+  /** Save the runs and show them.
    *
-   * @param {Object} answers What the service said.
-   * @param {Array<Object>} answers.runs Every run, newest first.
-   * @param {boolean} [answers.missing] Whether the address named a
-   *     run the service does not hold.
+   * @param {Object} answers Data from the API.
+   * @param {Array<Object>} answers.runs All runs, newest first.
+   * @param {boolean} [answers.missing] Whether the address has a run
+   *     that does not exist.
    * @param {Object} handlers What the screen's exits do.
    * @param {Function} handlers.onOpenRun Open one, by its path.
    * @param {Function} handlers.onCollectNew Open the collect drawer.
-   * @param {Function} handlers.onChanged Read the runs again, after
-   *     one of them has gone.
-   * @param {Function} handlers.pathForRun Where a run lives, so a row
-   *     can be a link to it rather than a control that swaps screens.
+   * @param {Function} handlers.onChanged Reads the runs again after a
+   *     deletion.
+   * @param {Function} handlers.pathForRun Returns a run's address, for
+   *     its link.
    */
   constructor({ runs, missing = false }, handlers) {
     this.state = {
@@ -116,9 +104,8 @@ export class RunsScreen {
   draw() {
     const { runs, missing, refusal } = this.state;
 
-    /* The empty state says what a run is, at length and with the
-     * three steps. Saying it above as well would be saying it twice
-     * on the one screen where there is nothing else to read. */
+    /* The message for an empty list already describes a run, so do not
+     * show the description above the list. */
     const empty = runs.length === 0;
 
     fill(
@@ -176,9 +163,7 @@ export class RunsScreen {
   row(run) {
     const { info, callout } = runIdCallout(run, runLabel(run));
 
-    /* A group holding the row and what opens under it, the way the
-     * run picker's rows are built: the callout wants the width of
-     * the whole row rather than the corner its control sits in. */
+    /* The run ID opens below the row, and is as wide as the row. */
     return el(
       'div',
       { class: 'runs-row-group' },
@@ -230,7 +215,7 @@ export class RunsScreen {
     );
   }
 
-  /** Ask whether to delete a run.
+  /** Open the dialog to delete a run.
    *
    * @param {Object} run The run the control was pressed on.
    * @returns {void}
@@ -249,13 +234,11 @@ export class RunsScreen {
 
   /** Delete a run and read the list again.
    *
-   * The list is re-read rather than having the row taken out of it:
-   * what else changed while somebody was reading this screen is the
-   * service's answer, not an edit to a copy of it.
+   * Read the list again after a deletion, because other runs may have
+   * changed.
    *
-   * **A refusal re-reads it too.**  Both reasons a deletion is
-   * refused are things that happened to the run after this screen was
-   * drawn, so the refusal is evidence that the row is out of date.
+   * **Read it again after a refusal too**, because the run changed
+   * after the list was read.
    *
    * @param {Object} run The run to delete.
    * @returns {Promise<void>} When it has gone, or been refused.
@@ -278,9 +261,8 @@ export class RunsScreen {
     try {
       this.state.runs = await listRuns();
     } catch {
-      /* The rows on screen are the ones that were true a moment ago,
-       * and a second failure is no reason to throw them away: what
-       * this screen has to say is the refusal above them. */
+      /* If the list cannot be read, keep the current rows and show the
+       * refusal. */
     }
 
     this.state.busy = false;
