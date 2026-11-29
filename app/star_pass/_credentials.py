@@ -1,16 +1,11 @@
 #!/usr/bin/env python3
-""" Asking Amplify and the League Calendar whether the credentials
-    this process holds still work.
+""" Tests the Amplify credential and the League Calendar key.
 
-    The answer is whether a request carrying the credential succeeded,
-    plus its last four characters.  Never more of the credential, and
-    nothing about the account it belongs to.  No endpoint replaces a
-    credential: rotation is changing the secret and restarting.
+    Returns each test's result and the credential's last four
+    characters.  Never return any other part of a credential.
 
-    The Amplify request is a one-row read of what Amplify already
-    holds.  The League Calendar request is a one-event read of each
-    configured calendar, and each calendar answers on its own.  Both
-    bodies are discarded unread.
+    Reads one row from Amplify, and one event from each calendar. Does
+    not read the responses' bodies.
 """
 
 # Imports - Python Standard Library
@@ -30,38 +25,33 @@ BASE_GCAL_ENDPOINT = _defaults.BASE_GCAL_ENDPOINT
 BASE_GCAL_URL = _defaults.BASE_GCAL_URL
 HTTP_TIMEOUT = _defaults.HTTP_TIMEOUT
 
-# Where each credential comes from.  Named here rather than read from
-# '_defaults', which holds no secret.
+# The environment variables for the credentials.
 CREDENTIAL_VARIABLE = 'AMPLIFY_TOKEN'
 CALENDAR_CREDENTIAL_VARIABLE = 'GCAL_TOKEN'
 
-# How much of a credential may be shown.  Enough to tell two apart at
-# a glance, and no use to whoever reads it.
+# The number of characters of a credential that can be shown.
 VISIBLE_CHARACTERS = 4
 
-# The read the check is made with, and the smallest one there is:
-# active rows only, one of them, and the body discarded.
+# The Amplify path to read one active row from.
 CHECK_PATH = 'responses'
 CHECK_PARAMETERS = {
     'per_page': 1,
     'show_inactive': 'No'
 }
 
-# The calendar read: one event, and the body discarded.  The key is
-# added at the call, so this holds no secret.
+# The parameters to read one event from a calendar.  Do not add the key
+# here.
 CALENDAR_CHECK_PARAMETERS = {
     'maxResults': 1
 }
 
-# What is said when nothing was configured, rather than sending
-# "Bearer None" and reporting what Amplify made of it.
+# The message when there is no Amplify credential.
 NOT_CONFIGURED = (
     f'No Amplify token. Configure the {CREDENTIAL_VARIABLE} environment '
     'variable and restart the application.'
 )
 
-# The same for the League Calendar key, and for a calendar with no
-# identifier to read.
+# The messages when there is no key, and when a calendar has no ID.
 CALENDAR_NOT_CONFIGURED = (
     f'No League Calendar key. Configure the {CALENDAR_CREDENTIAL_VARIABLE} '
     'environment variable and restart the application.'
@@ -77,19 +67,17 @@ logger = get_logger(__name__)
 
 @dataclass(frozen=True)
 class CredentialCheck:
-    """ What asking Amplify about the credential answered.
+    """ The result of testing the Amplify credential.
 
         Attributes:
             working (bool):
-                Whether Amplify accepted a request carrying it.
+                Whether Amplify accepted the credential.
 
             last_four (str | None):
-                The last four characters of the credential, or None
-                when there is none to show.
+                The credential's last four characters, or None.
 
             reason (str | None):
-                Why it did not work, written for a person, or None
-                when it did.
+                The reason the test failed, or None.
     """
 
     working: bool
@@ -100,22 +88,19 @@ class CredentialCheck:
 def check_credential(
         timeout: int = HTTP_TIMEOUT
 ) -> CredentialCheck:
-    """ Ask Amplify whether the configured credential is accepted.
+    """ Test the Amplify credential.
 
-        A failed request is reported as an answer rather than raised.
-        "Amplify would not take it" is what was asked about, and the
-        reason is one of the core's own messages, which is written for
-        a person and has already been through redaction.
+        Returns a failed request as a result, with a redacted reason.
 
         Args:
             timeout (int, optional):
-                How long to wait for Amplify.  Defaults to the
-                configured value.
+                The request's timeout.  Defaults to the configured
+                value.
 
         Returns:
             checked (CredentialCheck):
-                Whether it works, its last four characters, and why
-                not when it does not.
+                The result, the last four characters, and any reason for
+                a failure.
     """
 
     credential = getenv(CREDENTIAL_VARIABLE)
@@ -163,18 +148,17 @@ def check_credential(
 
 @dataclass(frozen=True)
 class CalendarAccess:
-    """ What one configured calendar answered to the key.
+    """ The result of reading one calendar with the key.
 
         Attributes:
             calendar (str):
                 The configured calendar's name, such as 'events'.
 
             working (bool):
-                Whether a read of it carrying the key succeeded.
+                Whether the read succeeded.
 
             reason (str | None):
-                Why it did not, written for a person, or None when it
-                did.
+                The reason the read failed, or None.
     """
 
     calendar: str
@@ -184,23 +168,21 @@ class CalendarAccess:
 
 @dataclass(frozen=True)
 class CalendarCredentialCheck:
-    """ What asking the League Calendar about the key answered.
+    """ The result of testing the League Calendar key.
 
         Attributes:
             working (bool):
                 Whether every configured calendar accepted it.
 
             last_four (str | None):
-                The last four characters of the key, or None when
-                there is none to show.
+                The key's last four characters, or None.
 
             reason (str | None):
-                Why nothing was asked, written for a person, or None
-                when the calendars were asked.
+                The reason the test could not run, or None.
 
             calendars (Tuple[CalendarAccess, ...]):
-                What each configured calendar answered, in the order
-                they are configured.  Empty when nothing was asked.
+                The results, in the order of the configured calendars.
+                Empty when the test could not run.
     """
 
     working: bool
@@ -215,12 +197,10 @@ def check_calendar(
         key: str,
         timeout: int
 ) -> CalendarAccess:
-    """ Ask one calendar whether it accepts the key.
+    """ Test the key with one calendar.
 
-        A failed request is reported as an answer rather than raised,
-        for the reason 'check_credential' gives.  The reason has been
-        through redaction, which removes the key from the request
-        address it quotes.
+        Returns a failed request as a result.  The reason is redacted,
+        because the request's URL includes the key.
 
         Args:
             calendar (str):
@@ -237,8 +217,7 @@ def check_calendar(
 
         Returns:
             access (CalendarAccess):
-                Whether the read succeeded, and why not when it did
-                not.
+                The result, and any reason for a failure.
     """
 
     if not gcal_id:
@@ -273,17 +252,17 @@ def check_calendar(
 def check_calendar_credential(
         timeout: int = HTTP_TIMEOUT
 ) -> CalendarCredentialCheck:
-    """ Ask each configured calendar whether the key is accepted.
+    """ Test the key with each configured calendar.
 
         Args:
             timeout (int, optional):
-                How long to wait for each calendar.  Defaults to the
-                configured value.
+                Each request's timeout.  Defaults to the configured
+                value.
 
         Returns:
             checked (CalendarCredentialCheck):
-                Whether every calendar accepts it, its last four
-                characters, and what each calendar answered.
+                The overall result, the last four characters, and each
+                calendar's result.
     """
 
     key = getenv(CALENDAR_CREDENTIAL_VARIABLE)

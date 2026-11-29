@@ -1,21 +1,17 @@
 #!/usr/bin/env python3
 """ Turning a calendar window into a stored run.
 
-    Read the calendar, match each event to a category, and work out
-    the shift each of its roles would create.  A revision holds one
-    event carrying a role per need ID rather than a row per need ID,
-    so a reviewer edits the event rather than the rows it produced.
+    Reads the calendar, matches each event to a category, and creates
+    its roles.  Each event has a role for each need ID.
 
-    A collection also records what it did **not** collect.  The window
-    is read twice - once as the deployment searches it and once whole
-    - and everything the run will not hold is stored with the reason.
+    Also stores the events that were not collected, and the reason for
+    each.  Reads the calendar with the search terms, and again without
+    them.
 
-    **What stops the run.**  An event that cannot become a correct
-    shift is named rather than dropped.  A category whose need IDs
-    disagree about their offsets describes two different shifts and
-    cannot be stored as one event; a shift running past midnight
-    cannot be read back, because the times are stored as times of day.
-    Both are refused here, where the run can still be corrected.
+    **A collection stops if an event cannot create a correct shift.**
+    This includes a shift that ends after midnight, because shift times
+    do not include a date, and a category whose need IDs have different
+    offsets.
 """
 
 # Imports - Python Standard Library
@@ -82,16 +78,16 @@ def _read_moment(
 
         Args:
             value (Any):
-                What the calendar gave, which is an ISO 8601 datetime
-                when the calendar is behaving.
+                The calendar's value, which should be an ISO 8601
+                datetime.
 
             timezone (ZoneInfo):
                 The zone to read it in.
 
         Returns:
             moment (datetime | None):
-                The same instant in the league's zone, or None when
-                the value is not a date and time.
+                The time in the league's time zone, or None when the
+                value is invalid.
     """
 
     try:
@@ -107,10 +103,8 @@ def _local_moment(
 ) -> datetime:
     """ Return a calendar time, or stop the run for want of one.
 
-        The reading an event needs.  A time that cannot be read is a
-        shift that cannot be built.  An event the run is only
-        describing reads the same value through '_read_moment' and
-        settles for not knowing.
+        Raises an error for an invalid time.  Use '_read_moment' for an
+        event that is not collected.
 
         Args:
             value (str):
@@ -147,10 +141,9 @@ def _local_moment(
 def carries_notes(
         calendar: str
 ) -> bool:
-    """ Return whether this calendar's entries carry notes.
+    """ Return whether a calendar's events have notes.
 
-        Configuration rather than a name to test against, so that a
-        calendar added or renamed carries its own answer.
+        Uses the calendar's settings, and not its name.
 
         Args:
             calendar (str):
@@ -158,8 +151,7 @@ def carries_notes(
 
         Returns:
             carries (bool):
-                Whether a description on one of its entries is kept
-                with the event.
+                Whether to store notes for the calendar's events.
     """
 
     return bool(
@@ -175,16 +167,15 @@ def _note_of(
 
         Args:
             item (Dict[str, Any]):
-                A calendar item, whose description may be absent,
-                plain text, or a fragment of HTML.
+                A calendar item.  Its description may be text, HTML, or
+                missing.
 
             carries (bool):
-                Whether this calendar carries notes at all.
+                Whether the calendar's events have notes.
 
         Returns:
             note (str | None):
-                The description as text, or None where the calendar
-                carries no notes or the item has none.
+                The note, or None when there is no note.
     """
 
     if not carries:
@@ -199,26 +190,23 @@ def _event_from(
         timezone: ZoneInfo,
         note: Optional[str]
 ) -> Event:
-    """ Return one calendar item as a revision holds it.
+    """ Convert a calendar item to an event.
 
-        The reading of the item is here and the making of the event
-        is below, so that pulling an event in by hand from a stored
-        row produces the same event.
+        Uses the same function as adding an event.
 
         Args:
             item (Dict[str, Any]):
-                A calendar item that passed the filter, so it has a
-                title and both of its times.
+                A filtered calendar item, with a title, a start time,
+                and an end time.
 
             matched (CategoryMatch):
-                The category its title reached.
+                The category that matches the title.
 
             timezone (ZoneInfo):
                 The zone its times are read in.
 
             note (str | None):
-                What the calendar's description said, already text,
-                or None where this calendar carries no notes.
+                The note, or None when there is no note.
 
         Raises:
             ValidationError:
@@ -229,10 +217,8 @@ def _event_from(
                 The event, with a role per need ID it serves.
     """
 
-    # Attached rather than passed in: the note takes no part in
-    # working out a shift, and 'event_from' is where a shift is worked
-    # out.  What it is part of is the event, which is why it is here
-    # and not on the row alone.
+    # Add the note here, because 'event_from' calculates only the
+    # event's shifts.
     return replace(
         event_from(
             identifier=item['id'],
@@ -257,13 +243,10 @@ def _uncollected_from(
         timezone: ZoneInfo,
         note: Optional[str]
 ) -> UncollectedEvent:
-    """ Return one calendar item as the record of a thing left out.
+    """ Convert a calendar item to an uncollected event.
 
-        Every field but the identifier and the reason may be absent,
-        because the reasons name exactly the items missing something.
-        A value that cannot be read is recorded as absent rather than
-        stopping the run: this item is not becoming a shift either
-        way.
+        Only the ID and the reason are required.  Missing or invalid
+        values are None.
 
         Args:
             item (Dict[str, Any]):
@@ -276,11 +259,8 @@ def _uncollected_from(
                 The zone its times are read in.
 
             note (str | None):
-                What the calendar's description said, already text,
-                or None where this calendar carries no notes.  Kept
-                here as well as on the event so that pulling this row
-                in by hand produces the event a collection would:
-                adding reads this row and never the calendar.
+                The note, or None when there is no note.  Adding the
+                event later uses this note.
 
         Returns:
             uncollected (UncollectedEvent):
@@ -304,8 +284,7 @@ def _uncollected_from(
         reason=reason,
         calendar_note=note,
         title=item.get('summary'),
-        # An all-day event carries the day it covers instead of a time,
-        # which is the one thing worth saying about it.
+        # An all-day event has a date and no times.
         date=(
             start.strftime(ISO_DATE_FORMAT)
             if start is not None
@@ -329,11 +308,10 @@ def _uncollected(
         timezone: ZoneInfo,
         carries: bool
 ) -> List[UncollectedEvent]:
-    """ Return what the window held that the run will not collect.
+    """ Return the events in a window that the run does not collect.
 
-        Three reasons come from the item itself.  The fourth cannot:
-        an event the query strings never returned is one nobody looked
-        for, and only the whole window says which those are.
+        An event that is only in the results without search terms has
+        the 'search' reason.
 
         Args:
             read (WindowRead):
@@ -344,15 +322,14 @@ def _uncollected(
 
         Returns:
             uncollected (List[UncollectedEvent]):
-                One record per thing left out, without repeats.
+                The uncollected events, without duplicates.
     """
 
     searched = {item['id'] for item in read.searched}
     left_out: Dict[str, UncollectedEvent] = {}
 
-    # The whole window is the only half to walk.  It holds everything
-    # the searches returned as well, so what the searches found is
-    # read off it by identifier rather than by looking at it twice.
+    # 'read.everything' includes the search results, so compare the
+    # event IDs.
     for item in read.everything:
         identifier = item['id']
 
@@ -379,19 +356,16 @@ def _window_contents(
         timezone: ZoneInfo,
         reporter: Reporter
 ) -> Tuple[List[Dict[str, Any]], List[UncollectedEvent]]:
-    """ Return what a run's window holds, collected and not.
+    """ Return a window's collected and uncollected events.
 
-        The calendar is searched once per query string and the
-        results are concatenated, so an event matching two arrives
-        twice.  The first arrival is kept.
+        Searches the calendar for each search term, and removes
+        duplicate events.
 
-        What is left out is worked out here from the same reading,
-        never from a second read when somebody asks.
+        Uses the same results for the uncollected events.
 
         Args:
             run (Run):
-                The run being collected, which names the calendar and
-                the days.
+                The run, which has the calendar and the dates.
 
             timezone (ZoneInfo):
                 The zone the calendar's times are read in.
@@ -411,8 +385,8 @@ def _window_contents(
 
         Returns:
             contents (Tuple[List[Dict[str, Any]], List[UncollectedEvent]]):
-                The items that can become shifts, without repeats, and
-                a record of everything else the window held.
+                The collected events and the uncollected events, without
+                duplicates.
     """
 
     calendar = GCALData(
@@ -452,24 +426,22 @@ def _collected(
         helpers: Helpers,
         reporter: Reporter
 ) -> Tuple[List[Event], List[Opportunity]]:
-    """ Return the events a run holds and the opportunities they name.
+    """ Return a run's events and opportunities.
 
-        The titles are read from Amplify here, so every review row
-        can be labelled with one.
+        Reads the opportunities' titles from Amplify.
 
         Args:
             items (Sequence[Dict[str, Any]]):
                 The calendar items to build events from.
 
             run (Run):
-                The run being collected, which names the calendar the
-                titles are matched against.
+                The run, which has the calendar to use for matches.
 
             timezone (ZoneInfo):
                 The zone the calendar's times are read in.
 
             helpers (Helpers):
-                What the opportunity reads are sent through.
+                Sends the requests to Amplify.
 
             reporter (Reporter):
                 Reports the progress.
@@ -506,10 +478,7 @@ def _collected(
             )
         )
 
-        # The need IDs alone.  How each one is timed is the business of
-        # the role that names it, which the event carries: two
-        # categories may time one listing differently, so there is
-        # nothing left here for the categories to disagree about.
+        # Add only the need IDs, because each role has its own timing.
         need_ids.update(
             role.need_id
             for role in role_timings(
@@ -539,17 +508,13 @@ def collect(
 ) -> Run:
     """ Fill in a run from the calendar it names.
 
-        The run exists before this is called, holding the calendar
-        and the window asked for, which is what makes the collection
-        watchable: the job is recorded against a run.
+        Requires an existing run, so that a job can be created for the
+        collection.
 
-        The same work whether the run is new or collected again.  A
-        run collected again gains a revision holding what the calendar
-        has now, and the revisions before it stay readable.
+        Adds a revision with the calendar's current events. Earlier
+        revisions do not change.
 
-        Everything the collection produces is written in one
-        transaction, because it all describes one reading of one
-        window.
+        Writes the results in one transaction.
 
         Args:
             connection (sqlite3.Connection):
@@ -562,25 +527,23 @@ def collect(
                 Reports the progress.
 
             principal_id (str):
-                Who asked for the collection.  Recorded against
-                the titles it finds the data model has no match for.
+                Who started the collection, to record with unmatched
+                titles.
 
         Raises:
             ValidationError:
-                If there is no such run, or an event cannot become a
+                If there is no such run, or an event cannot create a
                 correct shift.
 
             ConfigurationError:
-                If the run names a calendar the deployment has not
-                configured.
+                If the run's calendar is not configured.
 
             UpstreamError:
                 If the calendar or an opportunity cannot be read.
 
         Returns:
             run (Run):
-                The run as it now stands, with a revision holding what
-                the calendar has now.
+                The run, with its new revision.
     """
 
     runs = RunRepository(connection=connection)
@@ -591,11 +554,8 @@ def collect(
         logger.error(message)
         raise ValidationError(message)
 
-    # Whatever went wrong, the run must not be left saying it is
-    # being collected.  Broad on purpose: a status corrected only for
-    # the failures somebody thought of is a status that strands the
-    # run on the first one nobody did.  The failure itself is the
-    # caller's to report, so it goes on up.
+    # Catch every exception, so that the run's status does not stay
+    # 'collecting'.  Then raise the exception again.
     try:
         return _into(
             connection=connection,
@@ -611,18 +571,14 @@ def collect(
 def _after_failing(
         run: Run
 ) -> str:
-    """ Return the status a run takes when its collection fails.
+    """ Return the run's status after a failed collection.
 
-        The run answers which case this is: by the time the work
-        runs the status is already 'collecting', and the one before it
-        is gone.
+        The run's status is already 'collecting', so use its current
+        revision to select the new status.
 
-        A run that never completed a collection has no revision to go
-        back to, so 'failed' is where it rests.  A recollection has at
-        least one complete revision, so the run goes back to holding
-        it.  'unsent' is the only status a recollection can have begun
-        from, because 'why_not_recollect' refuses any run already
-        sent.
+        A run with no revisions becomes 'failed'.  Any other run becomes
+        'unsent', because a run that sent shifts cannot be collected
+        again.
 
         Args:
             run (Run):
@@ -645,10 +601,10 @@ def _into(
         reporter: Reporter,
         principal_id: str
 ) -> Run:
-    """ Collect the run's window into it, and return what it holds.
+    """ Collect the run's events, and save the results.
 
-        The body of 'collect', which holds it to one job: correcting
-        the status when this raises.
+        'collect' updates the status if this function raises an
+        exception.
 
         Args:
             connection (sqlite3.Connection):
@@ -661,15 +617,14 @@ def _into(
                 Reports the progress.
 
             principal_id (str):
-                Who asked for the collection.
+                Who started the collection.
 
         Raises:
             ValidationError:
                 If an event cannot become a correct shift.
 
             ConfigurationError:
-                If the run names a calendar the deployment has not
-                configured.
+                If the run's calendar is not configured.
 
             UpstreamError:
                 If the calendar or an opportunity cannot be read.
@@ -698,9 +653,8 @@ def _into(
     reporter.step_started(step=STEP_STORE_EVENTS)
 
     with transaction(connection=connection):
-        # Replacing, not continuing.  What the calendar says now is
-        # the whole of the revision, so carrying the previous events
-        # forward would leave behind ones the calendar no longer has.
+        # Do not copy the previous events, because the calendar may no
+        # longer have them.
         revision = RevisionRepository(connection=connection).create(
             run_id=run_id,
             replacing=True
@@ -747,29 +701,25 @@ def _record_unmatched(
         events: Sequence[Event],
         principal_id: str
 ) -> None:
-    """ Keep the titles this window held that the model did not match.
+    """ Record the window's titles that do not match the data model.
 
-        An event the model matched nothing for is collected under
-        the fallback category, whose need IDs are empty, so it has no
-        roles and blocks the send.  The log is what survives the run,
-        for the next edit of the model.
+        An unmatched event has no roles and blocks the run.  The log
+        keeps its title for use in updating the data model.
 
-        One sighting per title, however many events carry it and
-        however often the window is collected again.
+        Records each title once for a run.
 
         Args:
             connection (sqlite3.Connection):
                 Connection to write on.
 
             run (Run):
-                The run being collected, which says which calendar the
-                titles belong to.
+                The run, which has the titles' calendar.
 
             events (Sequence[Event]):
-                What the collection produced.
+                The collected events.
 
             principal_id (str):
-                Who asked for the collection.
+                Who started the collection.
 
         Raises:
             UpstreamError:
