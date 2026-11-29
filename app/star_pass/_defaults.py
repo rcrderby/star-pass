@@ -94,8 +94,6 @@ def int_env(
 ) -> int:
     """ Return a whole-number setting, or raise an error that names it.
 
-        Raises an error that names the variable and its invalid value.
-
         Args:
             var_name (str):
                 The environment variable's name.
@@ -125,8 +123,6 @@ def float_env(
         default: str
 ) -> float:
     """ Return a numeric setting, or raise an error that names it.
-
-        Raises an error that names the variable and its invalid value.
 
         Args:
             var_name (str):

@@ -591,7 +591,7 @@ def _send(
                 If there is no such run, or it cannot be sent.
 
             ConfirmationUnavailable:
-                If there is no terminal for the user's answer.
+                If there is no terminal to confirm the send.
 
             StarPassError:
                 If the client's settings are invalid.
@@ -655,7 +655,7 @@ def _delete(
                 If there is no such run, or it cannot be deleted.
 
             ConfirmationUnavailable:
-                If there is no terminal for the user's answer.
+                If there is no terminal to confirm the deletion.
 
             StarPassError:
                 If the client's settings are invalid.

@@ -658,13 +658,13 @@ def query(
 
         Args:
             connection (sqlite3.Connection):
-                The connection to use.
+                The connection to read from.
 
             statement (str):
-                The SQL, with a placeholder for each value.
+                The query, with a placeholder for each value.
 
             parameters (Sequence[Any], optional):
-                The placeholder values. Defaults to none.
+                The values for the placeholders. Defaults to none.
 
         Raises:
             UpstreamError:

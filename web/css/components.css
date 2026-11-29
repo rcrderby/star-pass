@@ -305,8 +305,7 @@ select.input {
   background: color-mix(in srgb, var(--color-text) 5%, transparent);
 }
 
-/* The `display` value overrides the `hidden` attribute, so hide the
- * element here. */
+/* Hide the closed panel, because `display` overrides `hidden`. */
 .run-id-callout[hidden] {
   display: none;
 }

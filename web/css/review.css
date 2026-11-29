@@ -331,8 +331,7 @@ button.picker-row:hover {
   text-wrap: pretty;
 }
 
-/* The `display` value overrides the `hidden` attribute, so hide the
- * element here. */
+/* `display` overrides `hidden`, so this hides the message. */
 .table-hint[hidden] {
   display: none;
 }

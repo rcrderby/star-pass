@@ -81,7 +81,8 @@ To delete a run:
 ```
 
 The command describes the run and asks you to confirm. Deleting a run
-removes its revisions, events, opportunities, change log, and jobs. Any unmatched titles from the run remain in the unmatched title log.
+removes its revisions, events, opportunities, `change_log` rows, and
+jobs. Any unmatched titles from the run remain in the unmatched title log.
 
 You may not delete a run that:
 

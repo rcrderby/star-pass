@@ -125,8 +125,8 @@ def revert(
 
         Returns:
             revision (Revision | None):
-                The new current revision, or None when there is no such
-                run.
+                The copy of the earlier revision, or None when there is
+                no such run.
     """
 
     if RunRepository(connection=connection).get(run_id=run_id) is None:

@@ -47,7 +47,7 @@ makes through Caddy and the frontend.
   Calendar, reads the Amplify opportunities for their categories, and
   writes a revision.
 - **Reviewing** only reads and writes the database. Every edit adds an
-  entry to the change log.
+  entry to `change_log`.
 - **Previewing** only reads Amplify and the database, before it displays
   the shifts to create.
 - **Sending** writes to Amplify one opportunity at a time. It reads each
