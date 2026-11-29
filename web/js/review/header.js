@@ -14,9 +14,12 @@ import { counted, moment, windowText } from '../format.js';
 import { Popover } from '../popover.js';
 import { filled, phrase } from '../phrases.js';
 
-/* What the two tabs are called. The count belongs to the second. */
+/* What the tabs are called. The count belongs to the second. A run
+ * that has sent shifts uses 'SHIFTS_TAB_SENT' for the first. */
 const SHIFTS_TAB = 'Shifts to Create';
+const SHIFTS_TAB_SENT = 'Events';
 const UNCOLLECTED_TAB = 'Not Collected';
+const SENT_TAB = 'Sent';
 
 /* The last entry in the run picker. */
 const NEW_RUN = 'Start a new run';
@@ -36,6 +39,12 @@ const REVERT = 'Revert';
 const ABOUT_REVISIONS = (
   'Reverting restores an earlier revision as a new revision. Other '
   + 'revisions do not change.'
+);
+
+/* Shown instead when the run has sent shifts. */
+const ABOUT_SENT_REVISIONS = (
+  'This run sent shifts to Amplify, so its revisions are a record and '
+  + 'cannot be restored or saved.'
 );
 
 /** Return the sentence under the run label.
@@ -143,6 +152,8 @@ function runLine(run, current, onOpen, events) {
  * -- and it would spend a revision to arrive at the revision it
  * started from. So the row that is current says so instead.
  *
+ * A run that has sent shifts has no revert buttons.
+ *
  * @param {Object} revision A revision, as the contract lists it.
  * @param {Object} run The run, for the count on the current one.
  * @param {boolean} busy Whether a call is already in the air.
@@ -183,7 +194,7 @@ function revisionLine(revision, run, busy, onRevert) {
     ),
     revision.current
       ? el('span', { class: 'tag tag-outline', text: 'Current' })
-      : el(
+      : (run.mayChange === false ? null : el(
         'button',
         {
           type: 'button',
@@ -193,7 +204,7 @@ function revisionLine(revision, run, busy, onRevert) {
         },
         icon('arrow-counter-clockwise'),
         REVERT
-      )
+      ))
   );
 }
 
@@ -297,7 +308,7 @@ function revisionPicker(state, handlers) {
         )
       ),
       el('div', { class: 'popover-rule' }),
-      el(
+      run.mayChange === false ? null : el(
         'button',
         {
           type: 'button',
@@ -313,13 +324,15 @@ function revisionPicker(state, handlers) {
       ),
       el('p', {
         class: 'popover-note muted micro',
-        text: ABOUT_REVISIONS
+        text: run.mayChange === false ? ABOUT_SENT_REVISIONS : ABOUT_REVISIONS
       })
     ]
   }).element;
 }
 
-/** Return the two-tab control.
+/** Return the tab control.
+ *
+ * The Sent tab is only for a run that has sent shifts.
  *
  * @param {Object} state What the screen is showing.
  * @param {Function} onView What changing tab does.
@@ -327,6 +340,7 @@ function revisionPicker(state, handlers) {
  */
 function tabs(state, onView) {
   const uncollected = state.run.counts.uncollected;
+  const sent = Boolean(state.run.sentAt);
 
   return el(
     'div',
@@ -341,7 +355,7 @@ function tabs(state, onView) {
         'aria-pressed': String(state.view === 'shifts'),
         onclick: () => onView('shifts')
       },
-      SHIFTS_TAB
+      state.run.mayChange === false ? SHIFTS_TAB_SENT : SHIFTS_TAB
     ),
     el(
       'button',
@@ -360,7 +374,21 @@ function tabs(state, onView) {
           text: String(uncollected)
         })
         : null
-    )
+    ),
+    sent
+      ? el(
+        'button',
+        {
+          type: 'button',
+          class: 'seg-opt',
+          role: 'tab',
+          'aria-selected': String(state.view === 'sent'),
+          'aria-pressed': String(state.view === 'sent'),
+          onclick: () => onView('sent')
+        },
+        SENT_TAB
+      )
+      : null
   );
 }
 
@@ -397,7 +425,9 @@ export function reviewHeader(state, handlers) {
     el(
       'div',
       { class: 'run-header-actions' },
-      el(
+
+      /* A partly sent run has the second button but not the first. */
+      run.mayChange === false ? null : el(
         'button',
         {
           type: 'button',
@@ -407,7 +437,7 @@ export function reviewHeader(state, handlers) {
         icon('arrows-clockwise'),
         'Collect again'
       ),
-      el(
+      run.maySend === false ? null : el(
         'button',
         {
           type: 'button',
@@ -415,7 +445,7 @@ export function reviewHeader(state, handlers) {
           onclick: handlers.onPreview
         },
         icon('arrow-right'),
-        'Preview shifts'
+        run.sentAt ? 'Finish sending' : 'Preview shifts'
       )
     )
   );

@@ -33,6 +33,7 @@ These commands display runs and jobs:
 ./app/__main__.py runs revisions <run_id>
 ./app/__main__.py runs uncollected <run_id>
 ./app/__main__.py runs preview <run_id>
+./app/__main__.py runs sent <run_id>
 ./app/__main__.py jobs show <job_id>
 ```
 
@@ -43,6 +44,7 @@ These commands display runs and jobs:
 | `runs revisions` | A run's revisions, oldest to newest, and the number of changes in each revision |
 | `runs uncollected` | Events in the run's date range that are not in the run, grouped by reason: outside the calendar search, excluded by title, all-day event, or untitled |
 | `runs preview` | Shifts a send operation would create in Amplify for each opportunity, the shifts already in Amplify, and reasons any events may not be sent to Amplify |
+| `runs sent` | Shifts the run created in Amplify for each opportunity, with the volunteer count each shift was sent with, when, and by whom |
 | `jobs show` | A job's progress |
 
 ## Collecting a Run
@@ -105,6 +107,11 @@ from a script, a scheduled job, or a pipe.
 
 If there are changes to the run or Amplify shifts before you respond to the confirmation prompt, the send is refused.
 Run `runs send` again to see the current number of shifts.
+
+A run that sent shifts to Amplify may not be changed or sent again. To
+correct something, start a new run. The one exception is a run whose
+send stopped partway: `runs send` finishes it by creating only the
+shifts that are missing. Use `runs sent` to see what a run created.
 
 ## Watching and Resuming a Job
 

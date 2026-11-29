@@ -68,7 +68,8 @@ EARLIER_VERSIONS = (
             ('change_log', 'slots'),
             ('change_log', 'need_id')
         )
-    )
+    ),
+    (11, (), (('sent_shifts', 'slots'),))
 )
 
 

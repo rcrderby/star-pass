@@ -3,7 +3,7 @@
 
 # Imports - Python Standard Library
 import sqlite3
-from typing import List, Sequence, Set
+from typing import List, Optional, Sequence, Set
 
 # Imports - Local
 from .._database import execute_many, query
@@ -24,7 +24,8 @@ SENT_SHIFT_COLUMNS = (
     'shift_end',
     'sent_at',
     'principal_id',
-    'idempotency_key'
+    'idempotency_key',
+    'slots'
 )
 
 # Module logger
@@ -53,7 +54,8 @@ def _to_sent_shift(
         shift_end=row['shift_end'],
         sent_at=row['sent_at'],
         principal_id=row['principal_id'],
-        idempotency_key=row['idempotency_key']
+        idempotency_key=row['idempotency_key'],
+        slots=row['slots']
     )
 
 
@@ -77,7 +79,8 @@ class SentShiftRepository(Repository):
             run_id: str,
             identities: Sequence[ShiftIdentity],
             principal_id: str,
-            idempotency_key: str
+            idempotency_key: str,
+            slots: Optional[Sequence[int]] = None
     ) -> List[SentShift]:
         """ Record shifts a send has created.
 
@@ -101,7 +104,15 @@ class SentShiftRepository(Repository):
                 idempotency_key (str):
                     The key the send was made under.
 
+                slots (Sequence[int], optional):
+                    Volunteer count for each shift, in the order of
+                    'identities'.  Defaults to None, which records no
+                    counts.
+
             Raises:
+                ValueError:
+                    If 'slots' and 'identities' differ in length.
+
                 ValidationError:
                     If there is no such run, or one of the shifts is
                     already recorded.
@@ -114,6 +125,16 @@ class SentShiftRepository(Repository):
                     The records as stored, in the order supplied.
         """
 
+        wanted: Sequence[Optional[int]] = (
+            [None] * len(identities) if slots is None else slots
+        )
+
+        if len(wanted) != len(identities):
+            raise ValueError(
+                f'{len(wanted)} slot counts were supplied for '
+                f'{len(identities)} shifts.'
+            )
+
         sent_at = utc_now()
         shifts = [
             SentShift(
@@ -124,9 +145,13 @@ class SentShiftRepository(Repository):
                 shift_end=shift_end,
                 sent_at=sent_at,
                 principal_id=principal_id,
-                idempotency_key=idempotency_key
+                idempotency_key=idempotency_key,
+                slots=count
             )
-            for need_id, date, shift_start, shift_end in identities
+            for (need_id, date, shift_start, shift_end), count in zip(
+                identities,
+                wanted
+            )
         ]
 
         execute_many(
@@ -144,7 +169,8 @@ class SentShiftRepository(Repository):
                     shift.shift_end,
                     shift.sent_at,
                     shift.principal_id,
-                    shift.idempotency_key
+                    shift.idempotency_key,
+                    shift.slots
                 )
                 for shift in shifts
             ]

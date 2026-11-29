@@ -29,6 +29,7 @@ from ._records import (
     Opportunity,
     Revision,
     Run,
+    SentShift,
     UncollectedEvent
 )
 from ._repository import (
@@ -36,6 +37,7 @@ from ._repository import (
     EventRepository,
     RevisionRepository,
     RunRepository,
+    SentShiftRepository,
     UncollectedRepository
 )
 
@@ -163,10 +165,14 @@ class RunUncollected:
 
             in_revision (FrozenSet[str]):
                 The identifiers the current revision holds.
+
+            run (Run):
+                The run the events belong to.
     """
 
     uncollected: List[UncollectedEvent]
     in_revision: FrozenSet[str]
+    run: Run
 
 
 def read_run_uncollected(
@@ -212,7 +218,46 @@ def read_run_uncollected(
                 run_id=run_id,
                 revision=run.current_revision
             )
-        )
+        ),
+        run=run
+    )
+
+
+def read_run_sent(
+        connection: sqlite3.Connection,
+        run_id: str
+) -> Optional[Tuple[List[SentShift], List[Opportunity]]]:
+    """ Read the shifts a run created in Amplify, and its opportunities.
+
+        The list of shifts is empty for a run that sent nothing.
+
+        Args:
+            connection (sqlite3.Connection):
+                Connection to read on.
+
+            run_id (str):
+                Run to read.
+
+        Raises:
+            UpstreamError:
+                If the run or its record cannot be read.
+
+        Returns:
+            gathered (Tuple[List[SentShift], List[Opportunity]] | None):
+                The sent record and the opportunities, or None when
+                there is no such run.
+    """
+
+    runs = RunRepository(connection=connection)
+
+    if runs.get(run_id=run_id) is None:
+        return None
+
+    return (
+        SentShiftRepository(connection=connection).list_for_run(
+            run_id=run_id
+        ),
+        runs.get_opportunities(run_id=run_id)
     )
 
 

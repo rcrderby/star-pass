@@ -42,6 +42,7 @@ from star_pass._reading import (
     read_run_detail,
     read_run_for_send,
     read_run_history,
+    read_run_sent,
     read_run_uncollected
 )
 from star_pass._records import (
@@ -60,12 +61,15 @@ from star_pass_contract import (
     PreviewView,
     RunDetailView,
     RunView,
+    SentOpportunityView,
     to_detail_view,
     to_job_view,
     to_preview_view,
     to_run_view,
+    to_sent_views,
     to_uncollected_views,
     UncollectedGroupView,
+    why_not_change,
     why_not_delete,
     why_not_recollect,
     WriteRefusals
@@ -325,8 +329,65 @@ async def list_uncollected(
 
     return to_uncollected_views(
         uncollected=found.uncollected,
-        in_revision=found.in_revision
+        in_revision=found.in_revision,
+        may_change=why_not_change(run=found.run) is None
     )
+
+
+@router.get(
+    '/runs/{run_id}/sent',
+    summary='List the shifts this run created in Amplify',
+    description=(
+        'The shifts this run\'s sends created in Amplify, grouped by '
+        'opportunity, earliest first within each. This is the record '
+        'of the shifts sent, not the run\'s current events. Shifts '
+        'already in Amplify before the send are not listed.\n\nA run '
+        'that has sent nothing answers with an empty list. `slots` is '
+        'null when the volunteer count was not recorded.'
+    ),
+    response_model=List[SentOpportunityView]
+)
+async def list_sent(
+        run_id: str = Path(
+            description='Identifier the run was created with.'
+        ),
+        principal: Principal = requires(SCOPE_RUNS_READ)
+) -> List[SentOpportunityView]:
+    """ Return what a run created in Amplify.
+
+        Args:
+            run_id (str):
+                Identifier of the run to read.
+
+            principal (Principal):
+                The authenticated caller, which the dependency supplies
+                after checking the scope.
+
+        Raises:
+            HTTPException:
+                404 when there is no such run.  A run that has sent
+                nothing answers with an empty list.
+
+        Returns:
+            groups (List[SentOpportunityView]):
+                One group per opportunity the run created shifts under.
+    """
+
+    del principal
+
+    found = await in_the_database(
+        lambda connection: read_run_sent(
+            connection=connection,
+            run_id=run_id
+        )
+    )
+
+    if found is None:
+        raise missing_run(run_id=run_id)
+
+    sent, opportunities = found
+
+    return to_sent_views(sent=sent, opportunities=opportunities)
 
 
 @router.get(

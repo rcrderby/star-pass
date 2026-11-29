@@ -12,6 +12,9 @@
  * one is in flight the controls are disabled: two edits in the air at
  * once would each be applied to a revision the other had already
  * changed.
+ *
+ * When `context.locked` is true, each field is text, and the select,
+ * remove, and undo cells are empty.
  */
 
 import { chooser, el, icon } from '../dom.js';
@@ -177,6 +180,17 @@ const UNASSIGNED = '';
  * @returns {HTMLElement} The chooser.
  */
 function opportunityChooser(event, context) {
+  if (context.locked) {
+    const category = context.categoriesByKey.get(event.category);
+
+    return el('span', {
+      class: 'locked-value',
+      text: event.category === null
+        ? phrase('row', 'unassigned')
+        : (category ? category.label : event.category)
+    });
+  }
+
   return chooser(el('select', {
     class: 'input',
     disabled: context.busy,
@@ -253,43 +267,48 @@ function roleRow(event, role, context) {
     el(
       'span',
       { class: 'role-slots', role: 'cell' },
-      el('input', {
-        class: 'input mono',
-        type: 'text',
-        inputMode: 'numeric',
-        value: String(role.slots),
-        disabled: context.busy,
-        'aria-label': `Volunteer count for ${
-          opportunity ? opportunity.title : role.needId
-        }`,
-        onchange: (changed) => {
-          const wanted = Number(changed.target.value);
+      context.locked
+        ? el('span', { class: 'mono', text: String(role.slots) })
+        : el('input', {
+          class: 'input mono',
+          type: 'text',
+          inputMode: 'numeric',
+          value: String(role.slots),
+          disabled: context.busy,
+          'aria-label': `Volunteer count for ${
+            opportunity ? opportunity.title : role.needId
+          }`,
+          onchange: (changed) => {
+            const wanted = Number(changed.target.value);
 
-          /* Put back what it was rather than sending something the
-           * service would refuse: slots is a count, and a count is a
-           * whole number above nothing. */
-          if (!Number.isInteger(wanted) || wanted < 1) {
-            changed.target.value = String(role.slots);
+            /* Put back what it was rather than sending something the
+             * service would refuse: slots is a count, and a count is a
+             * whole number above nothing. */
+            if (!Number.isInteger(wanted) || wanted < 1) {
+              changed.target.value = String(role.slots);
 
-            return;
+              return;
+            }
+
+            if (wanted !== role.slots) {
+              context.onEdit({
+                op: 'set_slots',
+                eventIds: [event.id],
+                needId: role.needId,
+                slots: wanted
+              });
+            }
           }
-
-          if (wanted !== role.slots) {
-            context.onEdit({
-              op: 'set_slots',
-              eventIds: [event.id],
-              needId: role.needId,
-              slots: wanted
-            });
-          }
-        }
-      }),
+        }),
       el('span', { class: 'muted micro', text: 'slots' })
     ),
     el(
       'span',
       { class: 'role-edited', role: 'cell' },
-      role.edited
+      role.edited && context.locked
+        ? el('span', { class: 'muted micro', text: 'edited' })
+        : null,
+      role.edited && !context.locked
         ? [
           el('span', { class: 'muted micro', text: 'edited,' }),
           el(
@@ -346,7 +365,7 @@ function eventRows(event, context) {
     el(
       'span',
       { class: 'cell-check', role: 'cell' },
-      el('button', {
+      context.locked ? null : el('button', {
         type: 'button',
         class: context.selection.has(event.id)
           ? 'checkbox checkbox-on'
@@ -392,49 +411,53 @@ function eventRows(event, context) {
     el(
       'span',
       { class: 'cell-time', role: 'cell' },
-      timeField({
-        value: event.shiftStart,
-        label: `Shift start for ${event.title}`,
-        busy: context.busy,
-        onChoose: (time) => {
-          const started = { op: 'set_start', eventIds: [event.id], time };
-          const landing = endFollowing(
-            event.shiftStart,
-            event.shiftEnd,
-            time
-          );
+      context.locked
+        ? el('span', { class: 'mono locked-value', text: event.shiftStart })
+        : timeField({
+          value: event.shiftStart,
+          label: `Shift start for ${event.title}`,
+          busy: context.busy,
+          onChoose: (time) => {
+            const started = { op: 'set_start', eventIds: [event.id], time };
+            const landing = endFollowing(
+              event.shiftStart,
+              event.shiftEnd,
+              time
+            );
 
-          /* The end moves first. The operations are applied in the
-           * order they arrive, each seeing what the one before it
-           * produced, and a shift that ends no later than it starts
-           * is refused wherever it appears -- so moving the start
-           * first would be refused on the way to a pair that is
-           * fine. */
-          context.onEdit(
-            landing === null
-              ? started
-              : [
-                { op: 'set_end', eventIds: [event.id], time: landing },
-                started
-              ]
-          );
-        }
-      }),
+            /* The end moves first. The operations are applied in the
+             * order they arrive, each seeing what the one before it
+             * produced, and a shift that ends no later than it starts
+             * is refused wherever it appears -- so moving the start
+             * first would be refused on the way to a pair that is
+             * fine. */
+            context.onEdit(
+              landing === null
+                ? started
+                : [
+                  { op: 'set_end', eventIds: [event.id], time: landing },
+                  started
+                ]
+            );
+          }
+        }),
       offsetNote('offsetStart', context.offsetOf(event).start)
     ),
     el(
       'span',
       { class: 'cell-time', role: 'cell' },
-      timeField({
-        value: event.shiftEnd,
-        label: `Shift end for ${event.title}`,
-        busy: context.busy,
-        onChoose: (time) => context.onEdit({
-          op: 'set_end',
-          eventIds: [event.id],
-          time
-        })
-      }),
+      context.locked
+        ? el('span', { class: 'mono locked-value', text: event.shiftEnd })
+        : timeField({
+          value: event.shiftEnd,
+          label: `Shift end for ${event.title}`,
+          busy: context.busy,
+          onChoose: (time) => context.onEdit({
+            op: 'set_end',
+            eventIds: [event.id],
+            time
+          })
+        }),
       offsetNote('offsetEnd', context.offsetOf(event).end)
     ),
     el(
@@ -460,7 +483,7 @@ function eventRows(event, context) {
     el(
       'span',
       { class: 'cell-remove', role: 'cell' },
-      el(
+      context.locked ? null : el(
         'button',
         {
           type: 'button',
@@ -484,7 +507,7 @@ function eventRows(event, context) {
        * whether it would change the row. The cell is drawn either way,
        * because the row is a grid and a missing cell would shift every
        * column after it. */
-      event.edited
+      event.edited && !context.locked
         ? el(
           'button',
           {

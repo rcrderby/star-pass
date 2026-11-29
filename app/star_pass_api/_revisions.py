@@ -112,7 +112,8 @@ async def list_revisions(
         'Saves the run\'s current events as a numbered revision, and '
         'continues editing in a new revision that copies it. The saved '
         'revision does not change, and you may revert to it later.\n\n'
-        'Refused for a run with no collected events.\n\nRequires an '
+        'Refused for a run with no collected events, and for a run '
+        'that sent shifts to Amplify.\n\nRequires an '
         '`Idempotency-Key` header. A retry with the same key receives '
         'the first answer. A key already used on this run is treated '
         'as a retry.'
@@ -151,8 +152,8 @@ async def seal_revision(
         Raises:
             HTTPException:
                 404 for a run that is not there, 409 for one with
-                nothing collected to seal, and 422 for a key already
-                carrying another request.
+                nothing collected to seal or one that has sent, and
+                422 for a key already carrying another request.
 
         Returns:
             opened (RevisionView):
@@ -181,7 +182,8 @@ async def seal_revision(
         'revision.\n\nReverting does not change any other revision. To '
         'undo a revert, revert to the revision that was current before '
         'it.\n\nReverting to revision 1 removes manually added events '
-        'and returns them to the run\'s uncollected list.\n\nAnswers '
+        'and returns them to the run\'s uncollected list.\n\nRefused '
+        'for a run that sent shifts to Amplify.\n\nAnswers '
         'with the full run.\n\nRequires an `Idempotency-Key` header. A '
         'retry with the same key receives the first answer. A key sent '
         'with a different revision number is refused.'
@@ -230,8 +232,9 @@ async def revert_revision(
         Raises:
             HTTPException:
                 404 for a run that is not there, 409 for a revision
-                the run has never had, and 422 for a key already
-                carrying a request for another revision.
+                the run has never had or a run that has sent, and
+                422 for a key already carrying a request for another
+                revision.
 
         Returns:
             run (RunDetailView):

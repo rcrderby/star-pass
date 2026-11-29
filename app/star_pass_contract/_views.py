@@ -40,6 +40,7 @@ from star_pass._derived import (
     blocks_the_run,
     capping_maximum,
     may_unassign,
+    minutes_between,
     repeated,
     shift_length
 )
@@ -53,13 +54,18 @@ from star_pass._records import (
     Opportunity,
     Revision,
     Run,
+    SentShift,
     ShiftIdentity,
     UncollectedEvent,
     UNCOLLECTED_REASONS,
     UNCOLLECTED_SEARCH,
     UnmatchedTitle
 )
-from ._messages import why_not_delete
+from ._messages import (
+    why_not_change,
+    why_not_delete,
+    why_not_send_run
+)
 from ._requests import EditRequest
 from ._preview_schemas import (
     BlockerView,
@@ -90,6 +96,8 @@ from ._schemas import (
     RunCountsView,
     RunDetailView,
     RunView,
+    SentOpportunityView,
+    SentShiftView,
     UncollectedEventView,
     UncollectedGroupView,
     UnmatchedTitleView,
@@ -264,7 +272,9 @@ def to_run_view(
         # question rather than restated as one. A predicate written
         # beside it would be a second copy of the rule, which is the
         # thing publishing this is meant to prevent.
-        may_delete=why_not_delete(run=run) is None
+        may_delete=why_not_delete(run=run) is None,
+        may_change=why_not_change(run=run) is None,
+        may_send=why_not_send_run(run=run) is None
     )
 
 
@@ -462,9 +472,75 @@ def to_revision_views(
     ]
 
 
+def to_sent_views(
+        sent: Sequence[SentShift],
+        opportunities: Sequence[Opportunity]
+) -> List[SentOpportunityView]:
+    """ Return what a run created in Amplify, by opportunity.
+
+        Built from the sent record, not the revision.  Opportunities
+        are in need ID order, with the earliest shifts first in each.
+
+        Args:
+            sent (Sequence[SentShift]):
+                The run's sent record.
+
+            opportunities (Sequence[Opportunity]):
+                The opportunities the run resolved, for their titles.
+
+        Raises:
+            ValueError:
+                If a recorded shift's times are not times.
+
+        Returns:
+            views (List[SentOpportunityView]):
+                One group per opportunity the run created shifts under.
+    """
+
+    titles = {
+        opportunity.need_id: opportunity.title
+        for opportunity in opportunities
+    }
+    grouped: Dict[str, List[SentShift]] = {}
+
+    for shift in sent:
+        grouped.setdefault(shift.need_id, []).append(shift)
+
+    return [
+        SentOpportunityView(
+            need_id=need_id,
+            title=titles.get(need_id),
+            shifts=[
+                SentShiftView(
+                    date=shift.date,
+                    shift_start=shift.shift_start,
+                    shift_end=shift.shift_end,
+                    length_minutes=minutes_between(
+                        start=shift.shift_start,
+                        end=shift.shift_end
+                    ),
+                    slots=shift.slots,
+                    sent_at=shift.sent_at,
+                    sent_by=shift.principal_id
+                )
+                for shift in sorted(
+                    grouped[need_id],
+                    key=lambda shift: (
+                        shift.date,
+                        shift.shift_start,
+                        shift.shift_end
+                    )
+                )
+            ]
+        )
+        for need_id in sorted(grouped)
+    ]
+
+
 def to_uncollected_views(
         uncollected: Sequence[UncollectedEvent],
-        in_revision: AbstractSet[str] = frozenset()
+        in_revision: AbstractSet[str] = frozenset(),
+        may_change: bool = True
 ) -> List[UncollectedGroupView]:
     """ Return what a run's window held and the run left out.
 
@@ -490,6 +566,10 @@ def to_uncollected_views(
                 The identifiers the run's current revision holds.
                 Defaults to none, for a caller asking about a run that
                 holds nothing.
+
+            may_change (bool):
+                Whether the run may be changed.  Defaults to True.  No
+                event is addable when False.
 
         Returns:
             views (List[UncollectedGroupView]):
@@ -519,7 +599,8 @@ def to_uncollected_views(
                         calendar_end=event.calendar_end,
                         calendar_note=event.calendar_note,
                         addable=(
-                            reason == UNCOLLECTED_SEARCH
+                            may_change
+                            and reason == UNCOLLECTED_SEARCH
                             and event.id not in in_revision
                         )
                     )

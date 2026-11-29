@@ -29,9 +29,13 @@ from star_pass._records import (
     Run,
     RUN_STATUS_COLLECTING,
     RUN_STATUS_FAILED,
+    RUN_STATUS_SENT,
     RUN_STATUSES_SENT
 )
-from star_pass._send import blocked_message  # noqa: F401
+from star_pass._send import (  # noqa: F401
+    blocked_message,
+    finished_message
+)
 
 # Constants
 # What a request arriving on an idempotency key that is already in use
@@ -125,6 +129,45 @@ def already_sent(
         f'Run ID {run_id} sent shifts to Amplify and may not be '
         'collected again. Start a new run to collect events.'
     )
+
+
+def run_is_sent(
+        run_id: str
+) -> str:
+    """ Return what to say when a sent run is asked to change.
+
+        Args:
+            run_id (str):
+                Run the caller asked about.
+
+        Returns:
+            message (str):
+                What to tell them.
+    """
+
+    return (
+        f'Run ID {run_id} sent shifts to Amplify and may not be '
+        'changed. Start a new run to collect events.'
+    )
+
+
+def run_was_sent(
+        run_id: str
+) -> str:
+    """ Return what to say when a finished send is asked for again.
+
+        The same message the send uses.
+
+        Args:
+            run_id (str):
+                Run the caller asked about.
+
+        Returns:
+            message (str):
+                What to tell them.
+    """
+
+    return finished_message(run_id=run_id)
 
 
 def has_moved(
@@ -232,6 +275,72 @@ def shift_count_moved(
     )
 
 
+def why_not_change(
+        run: Run
+) -> Optional[str]:
+    """ Return why a run's events cannot be changed, if they cannot.
+
+        Refuses a run that sent shifts to Amplify, partly or fully.
+        Both set 'sent_at'.
+
+        Args:
+            run (Run):
+                The run the caller asked to change.
+
+        Returns:
+            reason (str | None):
+                What to tell them, or None when the run may change.
+    """
+
+    if run.sent_at is not None:
+        return run_is_sent(run_id=run.id)
+
+    return None
+
+
+def why_not_send_run(
+        run: Run
+) -> Optional[str]:
+    """ Return why a run cannot be sent, judged from the run alone.
+
+        Refuses a run with an active job, a run that is collecting, a
+        run whose collection failed, and a sent run.  A partly sent run
+        may be sent, which creates its missing shifts.
+
+        Does not read Amplify.
+
+        Args:
+            run (Run):
+                The run being sent.
+
+        Returns:
+            reason (str | None):
+                What to tell them, or None when the run may be sent.
+    """
+
+    if run.active_job_id is not None:
+        return already_working(
+            run_id=run.id,
+            job_id=run.active_job_id
+        )
+
+    if run.status == RUN_STATUS_COLLECTING:
+        return still_collecting(run_id=run.id)
+
+    # Refused rather than allowed to send nothing.  A run whose first
+    # collection failed holds no revision, and a send of nothing would
+    # still stamp 'sent_at', which is what refuses a deletion, so the
+    # run would become permanent litter.
+    if run.status == RUN_STATUS_FAILED:
+        return collection_failed(run_id=run.id)
+
+    # Sending again would recreate shifts deleted in Amplify.
+    if run.status == RUN_STATUS_SENT:
+        return run_was_sent(run_id=run.id)
+
+    return None
+
+
 def why_not_send(
         run: Run,
         blocking: int,
@@ -240,11 +349,9 @@ def why_not_send(
 ) -> Optional[str]:
     """ Return why a run cannot be sent, if it cannot.
 
-        Four refusals: a run something is already working on would
-        have two sends writing into Amplify at once; a run still being
-        collected has no settled revision; a run holding an event that
-        cannot become a shift sends nothing; and a count that has moved
-        says the caller confirmed against something that has changed.
+        Makes the 'why_not_send_run' checks, then refuses a run with
+        events that cannot become shifts, and a run whose shift count
+        differs from the count the caller confirmed.
 
         In that order, because each earlier one makes the next
         meaningless.
@@ -268,21 +375,10 @@ def why_not_send(
                 What to tell them, or None when the run may be sent.
     """
 
-    if run.active_job_id is not None:
-        return already_working(
-            run_id=run.id,
-            job_id=run.active_job_id
-        )
+    refusal = why_not_send_run(run=run)
 
-    if run.status == RUN_STATUS_COLLECTING:
-        return still_collecting(run_id=run.id)
-
-    # Refused rather than allowed to send nothing.  A run whose first
-    # collection failed holds no revision, and a send of nothing would
-    # still stamp 'sent_at', which is what refuses a deletion, so the
-    # run would become permanent litter.
-    if run.status == RUN_STATUS_FAILED:
-        return collection_failed(run_id=run.id)
+    if refusal is not None:
+        return refusal
 
     if blocking:
         return blocked_message(blocking=blocking)

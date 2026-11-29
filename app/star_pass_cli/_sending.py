@@ -17,7 +17,7 @@
 """
 
 # Imports - Python Standard Library
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Sequence
 
 # Imports - Local
 from star_pass._preview import (
@@ -33,9 +33,26 @@ from star_pass._reporting import (
     STEP_READ_OPPORTUNITY,
     STEP_STORE_EVENTS
 )
-from ._render import labelled, section, shown, window_text
+from ._render import (
+    labelled,
+    NOTHING,
+    section,
+    shown,
+    table,
+    window_text
+)
 
 # Constants
+# What a sent shift's row shows, in order.
+SENT_HEADERS = (
+    'DATE',
+    'WHEN',
+    'MINUTES',
+    'SLOTS',
+    'SENT',
+    'BY'
+)
+
 # What a previewed opportunity's row shows, in order.  'SHIFTS' is
 # what would arrive and 'EXISTS' is what is already there, kept apart
 # because a reader adding them together would be counting a send twice.
@@ -442,4 +459,65 @@ def send_restatement(
                 empty='This run will create no shifts.'
             )
         )
+    )
+
+
+def sent_row(
+        shift: Dict[str, Any]
+) -> List[str]:
+    """ Return one shift a run created in Amplify, as a row.
+
+        Args:
+            shift (Dict[str, Any]):
+                A sent shift from an answer.
+
+        Returns:
+            row (List[str]):
+                One value per column in 'SENT_HEADERS'.
+    """
+
+    return [
+        shift['date'],
+        f'{shift["shiftStart"]}-{shift["shiftEnd"]}',
+        str(shift['lengthMinutes']),
+        NOTHING if shift['slots'] is None else str(shift['slots']),
+        shift['sentAt'],
+        shift['sentBy']
+    ]
+
+
+def sent_text(
+        answer: Sequence[Dict[str, Any]]
+) -> str:
+    """ Return what a run created in Amplify.
+
+        One table per opportunity, under its title and need ID.
+
+        Args:
+            answer (Sequence[Dict[str, Any]]):
+                The groups a client answered with.
+
+        Returns:
+            text (str):
+                A headed table per opportunity, or a sentence when the
+                run has created nothing in Amplify.
+    """
+
+    if not answer:
+        return 'This run has not created any shifts in Amplify.'
+
+    return '\n\n'.join(
+        '\n'.join(
+            (
+                f'{shown(group["title"])} ({group["needId"]})',
+                table(
+                    headers=SENT_HEADERS,
+                    rows=[
+                        sent_row(shift=shift)
+                        for shift in group['shifts']
+                    ]
+                )
+            )
+        )
+        for group in answer
     )

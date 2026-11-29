@@ -667,6 +667,11 @@ button.picker-row:hover {
   font-size: 12px;
 }
 
+/* A read-only value, in the same text size as its control. */
+.locked-value {
+  font-size: 13px;
+}
+
 .role-slots {
   display: flex;
   gap: 7px;
@@ -956,6 +961,11 @@ button.picker-row:hover {
 
 .uncollected-title {
   font-size: 13px;
+}
+
+/* Aligns the times beside each date. */
+.sent-day {
+  min-width: 96px;
 }
 
 .uncollected-actions {

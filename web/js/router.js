@@ -28,6 +28,7 @@ export const RUNS = 'runs';
 export const RUN = 'run';
 export const RUN_UNCOLLECTED = 'runUncollected';
 export const RUN_PREVIEW = 'runPreview';
+export const RUN_SENT = 'runSent';
 export const SETTINGS = 'settings';
 
 /* The screens that have an address.
@@ -44,6 +45,7 @@ export const ROUTES = [
   { name: RUNS, path: '/runs' },
   { name: RUN_UNCOLLECTED, path: '/runs/{runId}/uncollected' },
   { name: RUN_PREVIEW, path: '/runs/{runId}/preview' },
+  { name: RUN_SENT, path: '/runs/{runId}/sent' },
   { name: RUN, path: '/runs/{runId}' },
   { name: SETTINGS, path: '/settings' }
 ];

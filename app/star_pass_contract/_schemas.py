@@ -215,6 +215,22 @@ class RunView(ApiModel):
             'it sent shifts to Amplify.'
         )
     )
+    may_change: bool = Field(
+        description=(
+            'Whether this run\'s events may be changed: edited, added '
+            'to, sealed, or reverted. False once any of its shifts '
+            'reached Amplify, partly or fully.'
+        )
+    )
+    may_send: bool = Field(
+        description=(
+            'Whether the run\'s status allows a send. False while the '
+            'run has an active job or is collecting events, after its '
+            'collection failed, and after it was fully sent. True for '
+            'a partly sent run. The preview reports events that block '
+            'a send.'
+        )
+    )
 
 
 class MatchView(ApiModel):
@@ -516,6 +532,57 @@ class RunDetailView(RunView):
     )
 
 
+class SentShiftView(ApiModel):
+    """ One shift a run created in Amplify. """
+
+    date: str = Field(
+        description='Day of the shift, as an ISO date.'
+    )
+    shift_start: str = Field(
+        description='Start time of the shift, as sent to Amplify.'
+    )
+    shift_end: str = Field(
+        description='End time of the shift, as sent to Amplify.'
+    )
+    length_minutes: int = Field(
+        description='The shift\'s length in minutes, as sent to Amplify.'
+    )
+    slots: int | None = Field(
+        default=None,
+        description=(
+            'Volunteer count sent with the shift, or null when it was '
+            'not recorded.'
+        )
+    )
+    sent_at: str = Field(
+        description=(
+            'When the shift was created in Amplify, as an ISO-8601 UTC '
+            'timestamp.'
+        )
+    )
+    sent_by: str = Field(
+        description='Identifier of whoever sent the shift.'
+    )
+
+
+class SentOpportunityView(ApiModel):
+    """ The shifts a run created under one Amplify opportunity. """
+
+    need_id: str = Field(
+        description='The Amplify need ID the shifts were created under.'
+    )
+    title: str | None = Field(
+        default=None,
+        description=(
+            'The opportunity\'s title, or null when the run does not '
+            'have one.'
+        )
+    )
+    shifts: List[SentShiftView] = Field(
+        description='The shifts, earliest first.'
+    )
+
+
 class RevisionView(ApiModel):
     """ One numbered version of a run's events. """
 
@@ -603,7 +670,8 @@ class UncollectedEventView(ApiModel):
             'event with the `search` reason until it is added.\n\nAn '
             'added event stays in this list, and is not addable. '
             'Reverting to revision 1 removes added events, and they '
-            'become addable again.'
+            'become addable again.\n\nNo event is addable on a run '
+            'that sent shifts to Amplify.'
         )
     )
 

@@ -109,6 +109,44 @@ class TestTheTwoModesAgree:
         assert local[0]['reason'] == 'search'
         assert local[0]['events'][0]['addable'] is False
 
+    def test_what_a_run_sent_reads_the_same(
+        self,
+        both: Callable[..., Tuple[Any, Any]],
+        sent: Any,
+        populated: str
+    ) -> None:
+        sent.record(
+            run_id=populated,
+            identities=[
+                ('905196', '2026-09-03', '19:15', '21:30'),
+                ('905197', '2026-09-10', '18:00', '20:00')
+            ],
+            principal_id='both-modes',
+            idempotency_key='two-mode-send',
+            slots=[4, 2]
+        )
+
+        local, remote = both('list_sent', run_id=populated)
+
+        assert local == remote
+        # Guard against both answering an empty document identically.
+        assert [len(group['shifts']) for group in local] == [1, 1]
+
+    def test_a_sent_run_offers_nothing_to_pull_in_in_both(
+        self,
+        both: Callable[..., Tuple[Any, Any]],
+        not_collected: Callable[[str], list],
+        runs: Any,
+        populated: str
+    ) -> None:
+        not_collected(populated)
+        runs.mark_sent(run_id=populated, status='sent')
+
+        local, remote = both('list_uncollected', run_id=populated)
+
+        assert local == remote
+        assert local[0]['events'][0]['addable'] is False
+
     def test_the_preview_reads_the_same(
         self,
         both: Callable[..., Tuple[Any, Any]],

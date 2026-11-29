@@ -102,12 +102,27 @@ function seeWhatHappened(onSee) {
   );
 }
 
+/** Return the control that opens the Sent tab.
+ *
+ * @param {Function} onSee What pressing it does.
+ * @returns {HTMLElement} The control.
+ */
+function seeWhatWasSent(onSee) {
+  return el(
+    'button',
+    { type: 'button', class: 'btn btn-secondary', onclick: onSee },
+    icon('arrow-right'),
+    'See what was sent'
+  );
+}
+
 /** Return the banners this run wants, in order.
  *
  * @param {Object} state What the screen is showing.
  * @param {Object} handlers What the filters do.
  * @param {Function} handlers.onSeeInterrupted Open the job the
  *     service stopped in the middle of.
+ * @param {Function} handlers.onSeeSent Open the Sent tab.
  * @returns {Array<HTMLElement>} The banners.
  */
 export function reviewBanners(state, handlers) {
@@ -164,7 +179,9 @@ export function reviewBanners(state, handlers) {
       tone: ACCENT,
       glyph: 'circle-half-tilt',
       words: 'Some shifts in this run reached Amplify before the send '
-        + 'stopped. Sending again creates only the missing shifts.'
+        + 'stopped. The run can\'t be changed. Finishing the send '
+        + 'creates only the missing shifts.',
+      action: seeWhatWasSent(handlers.onSeeSent)
     }));
   }
 
@@ -172,8 +189,9 @@ export function reviewBanners(state, handlers) {
     banners.push(banner({
       tone: ACCENT,
       glyph: 'check-circle',
-      words: 'The run was sent to Amplify. Sending again will not create '
-        + 'duplicate shifts.'
+      words: 'This run was sent to Amplify and can\'t be changed. To '
+        + 'correct something, start a new run.',
+      action: seeWhatWasSent(handlers.onSeeSent)
     }));
   }
 

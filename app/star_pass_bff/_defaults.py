@@ -186,5 +186,6 @@ SCREEN_PATHS = (
     '/runs/{run_id}',
     '/runs/{run_id}/uncollected',
     '/runs/{run_id}/preview',
+    '/runs/{run_id}/sent',
     '/settings'
 )

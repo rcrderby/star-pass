@@ -343,6 +343,31 @@ class Operations:
             path='/v1/runs'
         )
 
+    def list_sent(
+            self,
+            run_id: str
+    ) -> Any:
+        """ List the shifts this run created in Amplify.
+
+            Args:
+                run_id (str):
+                    Value for the path.
+
+            Raises:
+                ApiProblem:
+                    If the service reported a failure.
+
+            Returns:
+                answer (Any):
+                    What the service answered.
+        """
+
+        return self._call(
+            method='GET',
+            path='/v1/runs/{run_id}/sent',
+            run_id=run_id
+        )
+
     def list_uncollected(
             self,
             run_id: str

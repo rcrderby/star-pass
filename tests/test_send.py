@@ -31,7 +31,12 @@ from star_pass._reporting import (
     STEP_READ_OPPORTUNITY
 )
 from star_pass._repository import RunRepository, SentShiftRepository
-from star_pass._send import blocked_message, send
+from star_pass._send import (
+    blocked_message,
+    finished_message,
+    send,
+    shifts_url
+)
 
 # Constants
 # The opportunity the default event sends to, the row it would create
@@ -380,6 +385,19 @@ class TestWhatIsWrittenDown:
 
         assert sent.already_sent(run_id=collected) == {IDENTITY}
 
+    def test_the_record_says_how_many_slots_each_shift_asked_for(
+        self,
+        amplify_holds: Callable[..., list],
+        sending: Callable[..., Any],
+        sent: SentShiftRepository,
+        collected: str
+    ) -> None:
+        amplify_holds()
+
+        sending(collected)
+
+        assert sent.list_for_run(run_id=collected)[0].slots == 4
+
     def test_the_record_says_who_sent_it_and_under_which_key(
         self,
         amplify_holds: Callable[..., list],
@@ -569,3 +587,40 @@ class TestWhatStopsASend:
             'The run was not sent because 3 events cannot become shifts. '
             'Correct the events, then send the run again.'
         )
+
+    def test_a_run_whose_send_finished_is_refused(
+        self,
+        amplify_holds: Callable[..., list],
+        runs: RunRepository,
+        sending: Callable[..., Any],
+        collected: str
+    ) -> None:
+        # Refused before reading Amplify.
+        sent = amplify_holds()
+        runs.mark_sent(run_id=collected, status=RUN_STATUS_SENT)
+
+        with pytest.raises(ValidationError) as refused:
+            sending(collected)
+
+        assert str(refused.value) == finished_message(run_id=collected)
+        assert sent == []
+
+    def test_a_partly_sent_run_is_finished(
+        self,
+        half_sent: str,
+        already_there: list,
+        runs: RunRepository,
+        sent: SentShiftRepository,
+        sending: Callable[..., Any]
+    ) -> None:
+        # Amplify has the first shift, so the send creates the second.
+        sending(half_sent, key='send-attempt-two')
+
+        assert [
+            request['url'] for request in creates(already_there)
+        ] == [shifts_url(need_id=OTHER_NEED_ID)]
+
+        assert runs.get(run_id=half_sent).status == RUN_STATUS_SENT
+        assert {
+            shift.need_id for shift in sent.list_for_run(run_id=half_sent)
+        } == {NEED_ID, OTHER_NEED_ID}

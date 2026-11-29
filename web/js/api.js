@@ -435,6 +435,19 @@ export function listUncollected(runId, options = {}) {
   return ask(`/runs/${encodeURIComponent(runId)}/uncollected`, options);
 }
 
+/** Return what a run created in Amplify.
+ *
+ * Grouped by opportunity, from the run's sent record. Empty for a run
+ * that has sent nothing.
+ *
+ * @param {string} runId Which run.
+ * @param {Object} [options] Passed through to the request.
+ * @returns {Promise<Array<Object>>} One group per opportunity.
+ */
+export function listSentShifts(runId, options = {}) {
+  return ask(`/runs/${encodeURIComponent(runId)}/sent`, options);
+}
+
 /** Pull one event the search missed into a run's current revision.
  *
  * **No `Idempotency-Key`, and none is needed**: naming an event the

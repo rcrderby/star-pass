@@ -1432,9 +1432,19 @@
             "title": "Log",
             "type": "array"
           },
+          "mayChange": {
+            "description": "Whether this run's events may be changed: edited, added to, sealed, or reverted. False once any of its shifts reached Amplify, partly or fully.",
+            "title": "Maychange",
+            "type": "boolean"
+          },
           "mayDelete": {
             "description": "Whether this run may be deleted. False while the run is collecting events or sending shifts to Amplify, and after it sent shifts to Amplify.",
             "title": "Maydelete",
+            "type": "boolean"
+          },
+          "maySend": {
+            "description": "Whether the run's status allows a send. False while the run has an active job or is collecting events, after its collection failed, and after it was fully sent. True for a partly sent run. The preview reports events that block a send.",
+            "title": "Maysend",
             "type": "boolean"
           },
           "opportunities": {
@@ -1482,6 +1492,8 @@
           "currentRevision",
           "counts",
           "mayDelete",
+          "mayChange",
+          "maySend",
           "events",
           "opportunities",
           "log"
@@ -1540,9 +1552,19 @@
             "description": "Identifier of the run's most recent job when it was interrupted, and null otherwise. A job is interrupted when the process running it stops before the job ends. You may resume it with `POST /v1/jobs/{job_id}/resume`.",
             "title": "Interruptedjobid"
           },
+          "mayChange": {
+            "description": "Whether this run's events may be changed: edited, added to, sealed, or reverted. False once any of its shifts reached Amplify, partly or fully.",
+            "title": "Maychange",
+            "type": "boolean"
+          },
           "mayDelete": {
             "description": "Whether this run may be deleted. False while the run is collecting events or sending shifts to Amplify, and after it sent shifts to Amplify.",
             "title": "Maydelete",
+            "type": "boolean"
+          },
+          "maySend": {
+            "description": "Whether the run's status allows a send. False while the run has an active job or is collecting events, after its collection failed, and after it was fully sent. True for a partly sent run. The preview reports events that block a send.",
+            "title": "Maysend",
             "type": "boolean"
           },
           "revisedAt": {
@@ -1581,7 +1603,9 @@
           "revisedAt",
           "currentRevision",
           "counts",
-          "mayDelete"
+          "mayDelete",
+          "mayChange",
+          "maySend"
         ],
         "title": "RunView",
         "type": "object"
@@ -1604,6 +1628,99 @@
           "expectedShiftCount"
         ],
         "title": "SendRequest",
+        "type": "object"
+      },
+      "SentOpportunityView": {
+        "description": "The shifts a run created under one Amplify opportunity. ",
+        "properties": {
+          "needId": {
+            "description": "The Amplify need ID the shifts were created under.",
+            "title": "Needid",
+            "type": "string"
+          },
+          "shifts": {
+            "description": "The shifts, earliest first.",
+            "items": {
+              "$ref": "#/components/schemas/SentShiftView"
+            },
+            "title": "Shifts",
+            "type": "array"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The opportunity's title, or null when the run does not have one.",
+            "title": "Title"
+          }
+        },
+        "required": [
+          "needId",
+          "shifts"
+        ],
+        "title": "SentOpportunityView",
+        "type": "object"
+      },
+      "SentShiftView": {
+        "description": "One shift a run created in Amplify. ",
+        "properties": {
+          "date": {
+            "description": "Day of the shift, as an ISO date.",
+            "title": "Date",
+            "type": "string"
+          },
+          "lengthMinutes": {
+            "description": "The shift's length in minutes, as sent to Amplify.",
+            "title": "Lengthminutes",
+            "type": "integer"
+          },
+          "sentAt": {
+            "description": "When the shift was created in Amplify, as an ISO-8601 UTC timestamp.",
+            "title": "Sentat",
+            "type": "string"
+          },
+          "sentBy": {
+            "description": "Identifier of whoever sent the shift.",
+            "title": "Sentby",
+            "type": "string"
+          },
+          "shiftEnd": {
+            "description": "End time of the shift, as sent to Amplify.",
+            "title": "Shiftend",
+            "type": "string"
+          },
+          "shiftStart": {
+            "description": "Start time of the shift, as sent to Amplify.",
+            "title": "Shiftstart",
+            "type": "string"
+          },
+          "slots": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Volunteer count sent with the shift, or null when it was not recorded.",
+            "title": "Slots"
+          }
+        },
+        "required": [
+          "date",
+          "shiftStart",
+          "shiftEnd",
+          "lengthMinutes",
+          "sentAt",
+          "sentBy"
+        ],
+        "title": "SentShiftView",
         "type": "object"
       },
       "SkippedShiftView": {
@@ -1643,7 +1760,7 @@
         "description": "One event in the run's date range that is not in the run. ",
         "properties": {
           "addable": {
-            "description": "Whether this event may be added to the run. True for an event with the `search` reason until it is added.\n\nAn added event stays in this list, and is not addable. Reverting to revision 1 removes added events, and they become addable again.",
+            "description": "Whether this event may be added to the run. True for an event with the `search` reason until it is added.\n\nAn added event stays in this list, and is not addable. Reverting to revision 1 removes added events, and they become addable again.\n\nNo event is addable on a run that sent shifts to Amplify.",
             "title": "Addable",
             "type": "boolean"
           },
@@ -2390,7 +2507,7 @@
     },
     "/v1/runs/{run_id}/events": {
       "patch": {
-        "description": "One user action, as a list of operations: set the category, set a shift start or end, set a role's volunteer count, nudge, reset volunteer counts, remove events, or undo an event's changes.\n\nAn action over several rows is one request, one change log entry, and one revision change. The operations apply in order, and each sees the result of the previous operation.\n\n**The service applies the entire request or none of it.** If an operation would leave an event unable to become a correct shift, the service refuses the request and writes no changes.\n\n`set_start` and `set_end` set the **shift** times sent to Amplify. `undo` restores an event's collected opportunity, shift times, and volunteer count.\n\nRequires an `Idempotency-Key` header. A retry with the same key receives the first answer. A key sent with different operations is refused.",
+        "description": "One user action, as a list of operations: set the category, set a shift start or end, set a role's volunteer count, nudge, reset volunteer counts, remove events, or undo an event's changes.\n\nAn action over several rows is one request, one change log entry, and one revision change. The operations apply in order, and each sees the result of the previous operation.\n\n**The service applies the entire request or none of it.** If an operation would leave an event unable to become a correct shift, the service refuses the request and writes no changes.\n\n`set_start` and `set_end` set the **shift** times sent to Amplify. `undo` restores an event's collected opportunity, shift times, and volunteer count.\n\n**Refused for a run that sent shifts to Amplify**, partly or fully. Start a new run to collect events instead.\n\nRequires an `Idempotency-Key` header. A retry with the same key receives the first answer. A key sent with different operations is refused.",
         "operationId": "edit_events",
         "parameters": [
           {
@@ -2458,7 +2575,7 @@
         ]
       },
       "post": {
-        "description": "Adds an uncollected event to the run's current revision, by its identifier in the run's uncollected list.\n\n**Only an event with the `search` reason may be added**: an event no search term returned. Events excluded by title, all-day events, and untitled events are refused. An event already in the revision is also refused, so a repeated request does not add a duplicate row.\n\nThe added event is matched and timed the same way a collected event is, and is marked as manually added. Reverting to revision 1 removes the event and returns it to the uncollected list.\n\nIf the event has an Amplify opportunity the run has not read, the service reads its title from Amplify.\n\nAnswers with the current revision.",
+        "description": "Adds an uncollected event to the run's current revision, by its identifier in the run's uncollected list.\n\n**Only an event with the `search` reason may be added**: an event no search term returned. Events excluded by title, all-day events, and untitled events are refused. An event already in the revision is also refused, so a repeated request does not add a duplicate row. A run that sent shifts to Amplify, partly or fully, is refused.\n\nThe added event is matched and timed the same way a collected event is, and is marked as manually added. Reverting to revision 1 removes the event and returns it to the uncollected list.\n\nIf the event has an Amplify opportunity the run has not read, the service reads its title from Amplify.\n\nAnswers with the current revision.",
         "operationId": "add_event",
         "parameters": [
           {
@@ -2672,7 +2789,7 @@
         ]
       },
       "post": {
-        "description": "Saves the run's current events as a numbered revision, and continues editing in a new revision that copies it. The saved revision does not change, and you may revert to it later.\n\nRefused for a run with no collected events.\n\nRequires an `Idempotency-Key` header. A retry with the same key receives the first answer. A key already used on this run is treated as a retry.",
+        "description": "Saves the run's current events as a numbered revision, and continues editing in a new revision that copies it. The saved revision does not change, and you may revert to it later.\n\nRefused for a run with no collected events, and for a run that sent shifts to Amplify.\n\nRequires an `Idempotency-Key` header. A retry with the same key receives the first answer. A key already used on this run is treated as a retry.",
         "operationId": "seal_revision",
         "parameters": [
           {
@@ -2732,7 +2849,7 @@
     },
     "/v1/runs/{run_id}/revisions/{number}/revert": {
       "post": {
-        "description": "Restores the events of an earlier revision by adding a new revision that copies it. Editing continues in the new revision.\n\nReverting does not change any other revision. To undo a revert, revert to the revision that was current before it.\n\nReverting to revision 1 removes manually added events and returns them to the run's uncollected list.\n\nAnswers with the full run.\n\nRequires an `Idempotency-Key` header. A retry with the same key receives the first answer. A key sent with a different revision number is refused.",
+        "description": "Restores the events of an earlier revision by adding a new revision that copies it. Editing continues in the new revision.\n\nReverting does not change any other revision. To undo a revert, revert to the revision that was current before it.\n\nReverting to revision 1 removes manually added events and returns them to the run's uncollected list.\n\nRefused for a run that sent shifts to Amplify.\n\nAnswers with the full run.\n\nRequires an `Idempotency-Key` header. A retry with the same key receives the first answer. A key sent with a different revision number is refused.",
         "operationId": "revert_revision",
         "parameters": [
           {
@@ -2867,6 +2984,58 @@
           }
         ],
         "summary": "Create this run's shifts in Amplify",
+        "tags": [
+          "runs"
+        ]
+      }
+    },
+    "/v1/runs/{run_id}/sent": {
+      "get": {
+        "description": "The shifts this run's sends created in Amplify, grouped by opportunity, earliest first within each. This is the record of the shifts sent, not the run's current events. Shifts already in Amplify before the send are not listed.\n\nA run that has sent nothing answers with an empty list. `slots` is null when the volunteer count was not recorded.",
+        "operationId": "list_sent",
+        "parameters": [
+          {
+            "description": "Identifier the run was created with.",
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "description": "Identifier the run was created with.",
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SentOpportunityView"
+                  },
+                  "title": "Response List Sent",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {}
+            },
+            "description": "A problem document (RFC 9457)."
+          }
+        },
+        "security": [
+          {
+            "Bearer token": [
+              "runs:read"
+            ]
+          }
+        ],
+        "summary": "List the shifts this run created in Amplify",
         "tags": [
           "runs"
         ]
