@@ -12,10 +12,10 @@ const ALERT = 'banner banner-alert';
 
 /** Return the message for a refused request.
  *
- * @param {Object} options What was refused.
+ * @param {Object} options The error's details.
  * @param {string} options.said The action that failed, as a sentence.
- * @param {ApiError} options.failure Why not.
- * @returns {HTMLElement} The notice.
+ * @param {ApiError} options.failure The error.
+ * @returns {HTMLElement} The message.
  */
 export function refusalNotice({ said, failure }) {
   return el(

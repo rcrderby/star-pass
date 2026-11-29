@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """ Tests for checking the League Calendar key.
 
-    Never return more than the key's last four characters.  Return a
-    refused request as a result.  Check each calendar separately.
+    Never return more than the key's last four characters. Return a
+    refused request as a result. Check each calendar separately.
 """
 
 # pylint: disable=missing-function-docstring,missing-class-docstring
@@ -29,7 +29,7 @@ KEY = 'test-gcal-token'
 EVENTS_ID = 'test-events-calendar-id'
 PRACTICES_ID = 'test-practices-calendar-id'
 
-# Do not calculate this value.  It tests the number of characters that
+# Do not calculate this value. It tests the number of characters that
 # can be shown.
 KEY_ENDS = 'oken'
 
@@ -181,7 +181,7 @@ class TestARefusalQuotingTheKey:
             """ An HTTP session that always returns 400. """
 
             def request(self, **request: Any) -> Response:
-                """ Refuse one read, quoting its address. """
+                """ Raise an error that includes the request's URL. """
                 del self
                 refused = Response()
                 refused.status_code = 400

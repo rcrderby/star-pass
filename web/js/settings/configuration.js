@@ -17,7 +17,7 @@ const EVERYTHING = 'All events';
 /* The text for an empty list. */
 const NOTHING = '—';
 
-/* How a list of terms is joined. */
+/* The text between search terms. */
 const TERM_GAP = ', ';
 
 /* The text below the table, which explains that the time zone is the
@@ -26,7 +26,7 @@ const TIMEZONE_NOTE = (
   'Runs use this time zone to read and display League Calendar events.'
 );
 
-/* The note under the calendars table, one line per sentence. */
+/* The text below the calendars table, with one sentence on each line. */
 const SEARCH_NOTE = [
   'Each search term is a separate request to the League Calendar.',
   'Events that do not match a search term are not collected. You may '
@@ -54,7 +54,7 @@ const SETTINGS = [
 const STORES = [
   {
     name: 'Job logs',
-    kept: (retention) => `${counted(retention.jobLogDays, 'day')} after the `
+    kept: (retention) => `${counted(retention.jobLogDays, 'day')} after a `
       + 'job finishes',
     note: 'The job itself remains.'
   },
@@ -77,10 +77,10 @@ const STORES = [
   }
 ];
 
-/** Return what one calendar's window is searched for.
+/** Return the text for a calendar's search terms.
  *
- * @param {Object} calendar A calendar, as the configuration lists it.
- * @returns {string} The terms, or what an empty one means.
+ * @param {Object} calendar The calendar from the configuration.
+ * @returns {string} The search terms, or the text for none.
  */
 function searchedFor(calendar) {
   const terms = calendar.searchTerms.filter((term) => term !== '');
@@ -92,11 +92,11 @@ function searchedFor(calendar) {
   return terms.map((term) => `"${term}"`).join(TERM_GAP);
 }
 
-/** Return a two-column table of names and values.
+/** Return a table of names and values.
  *
- * @param {string} heading What the first column is called.
- * @param {string} second What the second column is called.
- * @param {Array<Array<string>>} rows The pairs, in order.
+ * @param {string} heading The first column's heading.
+ * @param {string} second The second column's heading.
+ * @param {Array<Array<string>>} rows The names and values, in order.
  * @returns {HTMLElement} The table.
  */
 function pairTable(heading, second, rows) {
@@ -128,10 +128,10 @@ function pairTable(heading, second, rows) {
   );
 }
 
-/** Return the note under a table, saying what it means.
+/** Return the text below a table.
  *
- * @param {...string} lines The sentences, each on its own line.
- * @returns {HTMLElement} The note.
+ * @param {...string} lines The sentences, with one on each line.
+ * @returns {HTMLElement} The text.
  */
 function tableNote(...lines) {
   return el(
@@ -146,10 +146,10 @@ function tableNote(...lines) {
   );
 }
 
-/** Return the settings this service resolved.
+/** Return the service's settings.
  *
- * @param {Object} config What the deployment was configured with.
- * @returns {Array<Node>} The two tables and what they mean.
+ * @param {Object} config The service's settings.
+ * @returns {Array<Node>} The two tables and their text.
  */
 export function resolvedSettings(config) {
   return [

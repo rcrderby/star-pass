@@ -1,4 +1,4 @@
-/* What has been done to this run, newest first.
+/* A run's change log, newest to oldest.
  *
  * Shows the change log from the API, so that all clients show the same
  * entries.
@@ -16,10 +16,10 @@ const NOTHING_YET = (
   'This run has no changes. Your changes will display here.'
 );
 
-/* Shown instead when the run has sent shifts. */
+/* The message when the run has sent shifts. */
 const NOTHING_CHANGED = 'This run was sent with no changes.';
 
-/** Return how many changes were made in the revision being edited.
+/** Return the number of changes in the current revision.
  *
  * Counts the change log's entries, which include new edits. Use this
  * only for the current revision. Other revisions have a final count.
@@ -27,7 +27,7 @@ const NOTHING_CHANGED = 'This run was sent with no changes.';
  * The toolbar and the revision picker both use this count.
  *
  * @param {Object} run The run, with its change log.
- * @returns {number} Entries made in the current revision.
+ * @returns {number} The number of changes.
  */
 export function changesNow(run) {
   return run.log.filter(
@@ -35,13 +35,13 @@ export function changesNow(run) {
   ).length;
 }
 
-/** Return what an entry was done to.
+/** Return the text for an entry's events.
  *
  * Shows the title of one event, or the number of events. Only an entry
  * for one event has a title.
  *
- * @param {Object} entry A change log entry.
- * @returns {string} The title in quotes, or a count.
+ * @param {Object} entry The change log entry.
+ * @returns {string} The title in quotes, or the number of events.
  */
 function subjectOf(entry) {
   if (entry.subject !== null) {
@@ -56,9 +56,9 @@ function subjectOf(entry) {
  * Shows the names of categories and opportunities, or their IDs if the
  * run does not have their names.
  *
- * @param {Object} entry A change log entry.
+ * @param {Object} entry The change log entry.
  * @param {Object} context The table's data and event handlers.
- * @returns {string} The sentence.
+ * @returns {string} The text.
  */
 function wordsOf(entry, context) {
   const category = context.categoriesByKey.get(entry.category);
@@ -71,18 +71,18 @@ function wordsOf(entry, context) {
       ? opportunity.title
       : filled('logValue', 'unknownOpportunity', { needId: entry.needId }),
     time: entry.shiftTime,
-    /* Filled with their noun, so one reads as `1 volunteer`. */
+    /* These values include a noun, such as `1 volunteer`. */
     slots: counted(entry.slots, 'volunteer'),
     minutes: counted(Math.abs(entry.minutes), 'minute'),
     direction: phrase('logDirection', entry.minutes > 0 ? 'later' : 'earlier')
   });
 }
 
-/** Return one entry.
+/** Return a change log entry.
  *
- * @param {Object} entry A change log entry.
+ * @param {Object} entry The change log entry.
  * @param {Object} context The table's data and event handlers.
- * @param {string} timeZone The run's zone.
+ * @param {string} timeZone The run's time zone.
  * @returns {HTMLElement} The entry.
  */
 function logEntry(entry, context, timeZone) {
@@ -105,7 +105,7 @@ function logEntry(entry, context, timeZone) {
  * @param {Object} state The screen's state.
  * @param {Object} context The table's data, which has the names to
  *     show.
- * @param {Function} onClose What closing it does.
+ * @param {Function} onClose Closes the panel.
  * @returns {HTMLElement} The panel.
  */
 export function changeLogPanel(state, context, onClose) {

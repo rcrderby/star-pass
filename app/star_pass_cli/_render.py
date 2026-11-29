@@ -3,9 +3,10 @@
 
     These functions convert a response to text.
 
-    The API's window has an exclusive end.  The text shows the last day.
+    The API's date range has an exclusive end. The text shows the last
+    day.
 
-    A list is a table.  One item is a column of labels and values.
+    A list is a table. One item is a column of labels and values.
 
     The functions for commands have an 'answer' argument, for use in
     'COMMANDS'.
@@ -56,7 +57,7 @@ RUN_HEADERS = (
     'REVISED'
 )
 
-# The columns for an event.  The notes do not include keyword matches.
+# The columns for an event. The notes do not include keyword matches.
 EVENT_HEADERS = (
     'ID',
     'DATE',
@@ -68,7 +69,7 @@ EVENT_HEADERS = (
     'NOTES'
 )
 
-# The columns for an opportunity.  Events show the timing of their
+# The columns for an opportunity. Events show the timing of their
 # shifts.
 OPPORTUNITY_HEADERS = (
     'NEED ID',
@@ -92,7 +93,7 @@ REVISION_HEADERS = (
     'CURRENT'
 )
 
-# The columns for an uncollected event.  The API sets 'addable'.
+# The columns for an uncollected event. The API sets 'addable'.
 UNCOLLECTED_HEADERS = (
     'ID',
     'DATE',
@@ -118,10 +119,10 @@ REVISION_PHRASES = {
     REVISION_REVERTED: 'Reverted to revision {number}'
 }
 
-# The text for each change log action.  A test checks that every action
+# The text for each change log action. A test checks that every action
 # has text.
 #
-# Categories and opportunities are shown by their IDs.  '{slots}' and
+# Categories and opportunities are shown by their IDs. '{slots}' and
 # '{minutes}' include a noun, such as '1 volunteer' or '1 minute'.
 LOG_ACTION_PHRASES = {
     OP_SET_CATEGORY: 'Set the opportunity for {subject} to {category}.',
@@ -138,16 +139,16 @@ LOG_ACTION_PHRASES = {
     LOG_ADDED: 'Added {subject} from the Not Collected tab.'
 }
 
-# The text for a change log entry's events.  Shows the title of one
+# The text for a change log entry's events. Shows the title of one
 # event, or the number of events.
 LOG_SUBJECT_ONE = '"{title}"'
 LOG_SUBJECT_MANY = '{count} events'
 
-# The direction of a nudge.  Positive minutes move a shift later.
+# The direction of a nudge. Positive minutes move a shift later.
 LOG_LATER = 'later'
 LOG_EARLIER = 'earlier'
 
-# The heading for each reason an event was not collected.  A test checks
+# The heading for each reason an event was not collected. A test checks
 # that every reason has a heading.
 UNCOLLECTED_PHRASES = {
     UNCOLLECTED_SEARCH:
@@ -166,17 +167,17 @@ UNCOLLECTED_PHRASES = {
 def last_day(
         window: Dict[str, Any]
 ) -> str:
-    """ Return the last day of a window.
+    """ Return the last day of a date range.
 
         Uses the last day in the response.
 
         Args:
             window (Dict[str, Any]):
-                A window from a response.
+                A date range from a response.
 
         Returns:
             day (str):
-                The last day covered, as an ISO date.
+                The last day of the date range, as an ISO date.
     """
 
     return window['lastDay']
@@ -185,13 +186,13 @@ def last_day(
 def after(
         last_day_covered: str
 ) -> str:
-    """ Return the exclusive end a window covering that last day has.
+    """ Return the day after the last day of a date range.
 
         Converts the last day to the API's exclusive end.
 
         Args:
             last_day_covered (str):
-                The last day to cover, as an ISO date.
+                The last day of the date range, as an ISO date.
 
         Raises:
             ValueError:
@@ -199,7 +200,7 @@ def after(
 
         Returns:
             end (str):
-                The day after it, as an ISO date.
+                The next day, as an ISO date.
     """
 
     return str(
@@ -210,15 +211,15 @@ def after(
 def window_text(
         window: Dict[str, Any]
 ) -> str:
-    """ Return the text for a window.
+    """ Return the text for a date range.
 
         Args:
             window (Dict[str, Any]):
-                A window from a response.
+                A date range from a response.
 
         Returns:
             text (str):
-                The first and last days it covers.
+                The first and last days of the date range.
     """
 
     return f'{window["start"]} to {last_day(window=window)}'
@@ -245,18 +246,18 @@ def counted(
         count: Optional[int],
         noun: str
 ) -> str:
-    """ Return a count with its noun, singular for one.
+    """ Return a number and its noun, such as '1 shift'.
 
         Args:
             count (Optional[int]):
-                How many, which may be null.
+                The number, which may be None.
 
             noun (str):
-                The singular noun, made plural by adding an 's'.
+                The singular noun. The plural adds an 's'.
 
         Returns:
             text (str):
-                The count and noun, such as '3 minutes'.  Uses 'NOTHING'
+                The count and noun, such as '3 minutes'. Uses 'NOTHING'
                 for a null count.
     """
 
@@ -269,18 +270,18 @@ def table(
         headers: Sequence[str],
         rows: Sequence[Sequence[str]]
 ) -> str:
-    """ Return rows as aligned columns under their headers.
+    """ Return rows in aligned columns, with their headers.
 
         Args:
             headers (Sequence[str]):
-                One name per column.
+                The name of each column.
 
             rows (Sequence[Sequence[str]]):
-                The rows, each as wide as the headers.
+                The rows, with a value for each column.
 
         Returns:
             text (str):
-                The table, without a trailing newline.
+                The table, with no newline at the end.
     """
 
     widths = [
@@ -303,17 +304,17 @@ def table(
 def labelled(
         pairs: Sequence[Tuple[str, str]]
 ) -> str:
-    """ Return named values, one to a line, aligned on their names.
+    """ Return names and values, with one pair on each line.
 
         Use this for one item, such as a run or a job.
 
         Args:
             pairs (Sequence[Tuple[str, str]]):
-                A name and its value, in the order to show them.
+                The names and values, in order.
 
         Returns:
             text (str):
-                The values, without a trailing newline.
+                The lines, with no newline at the end.
     """
 
     width = max(len(name) for name, _ in pairs)
@@ -330,7 +331,8 @@ def section(
         rows: Sequence[Sequence[str]],
         empty: str
 ) -> str:
-    """ Return one headed table, or a sentence when it has no rows.
+    """ Return a table with a heading, or a message if there are no
+        rows.
 
         Shows a message when there are no rows.
 
@@ -339,17 +341,17 @@ def section(
                 The section's heading.
 
             headers (Sequence[str]):
-                One name per column.
+                The name of each column.
 
             rows (Sequence[Sequence[str]]):
-                The rows, which may be none.
+                The rows, if any.
 
             empty (str):
                 The message when there are no rows.
 
         Returns:
             text (str):
-                The heading and what belongs under it.
+                The heading, and the table or message.
     """
 
     return '\n'.join(
@@ -363,7 +365,7 @@ def section(
 def run_row(
         run: Dict[str, Any]
 ) -> List[str]:
-    """ Return one run as a row.
+    """ Return a run as a row.
 
         Args:
             run (Dict[str, Any]):
@@ -371,7 +373,7 @@ def run_row(
 
         Returns:
             row (List[str]):
-                One value per column in 'RUN_HEADERS'.
+                A value for each column in 'RUN_HEADERS'.
     """
 
     counts = run['counts']
@@ -391,7 +393,7 @@ def run_row(
 def runs_table(
         answer: Sequence[Dict[str, Any]]
 ) -> str:
-    """ Return every run as a table.
+    """ Return all runs as a table.
 
         Args:
             answer (Sequence[Dict[str, Any]]):
@@ -414,7 +416,7 @@ def runs_table(
 def roles_text(
         event: Dict[str, Any]
 ) -> str:
-    """ Return the opportunities an event creates shifts for.
+    """ Return the opportunities for an event's shifts.
 
         Includes the sign of each offset.
 
@@ -448,7 +450,7 @@ def event_notes(
 
         Returns:
             text (str):
-                The notes, or a dash when there are none.
+                The notes, or a dash if there are none.
     """
 
     match = event['match']
@@ -479,7 +481,7 @@ def event_notes(
 def event_row(
         event: Dict[str, Any]
 ) -> List[str]:
-    """ Return one event as a row.
+    """ Return an event as a row.
 
         Args:
             event (Dict[str, Any]):
@@ -487,7 +489,7 @@ def event_row(
 
         Returns:
             row (List[str]):
-                One value per column in 'EVENT_HEADERS'.
+                A value for each column in 'EVENT_HEADERS'.
     """
 
     return [
@@ -505,7 +507,7 @@ def event_row(
 def opportunity_row(
         opportunity: Dict[str, Any]
 ) -> List[str]:
-    """ Return one opportunity as a row.
+    """ Return an opportunity as a row.
 
         Args:
             opportunity (Dict[str, Any]):
@@ -513,7 +515,7 @@ def opportunity_row(
 
         Returns:
             row (List[str]):
-                One value per column in 'OPPORTUNITY_HEADERS'.
+                A value for each column in 'OPPORTUNITY_HEADERS'.
     """
 
     return [
@@ -525,7 +527,7 @@ def opportunity_row(
 def log_subject(
         entry: Dict[str, Any]
 ) -> str:
-    """ Return what a change log entry was done to.
+    """ Return the text for a change log entry's events.
 
         Args:
             entry (Dict[str, Any]):
@@ -577,7 +579,7 @@ def log_words(
 def log_row(
         entry: Dict[str, Any]
 ) -> List[str]:
-    """ Return one change log entry as a row.
+    """ Return a change log entry as a row.
 
         Args:
             entry (Dict[str, Any]):
@@ -585,7 +587,7 @@ def log_row(
 
         Returns:
             row (List[str]):
-                One value per column in 'LOG_HEADERS'.
+                A value for each column in 'LOG_HEADERS'.
     """
 
     return [
@@ -601,7 +603,7 @@ def run_summary(
 ) -> str:
     """ Return a run's summary.
 
-        Includes the time zone of the window's dates.
+        Includes the date range's time zone.
 
         Includes the ID of an interrupted job, for use with 'jobs
         resume'.
@@ -612,7 +614,7 @@ def run_summary(
 
         Returns:
             text (str):
-                The run's own values, one to a line.
+                The run's values, with one on each line.
     """
 
     counts = run['counts']
@@ -649,7 +651,7 @@ def run_detail(
 
         Returns:
             text (str):
-                The run in full.
+                The run and its details.
     """
 
     return '\n\n'.join(
@@ -689,7 +691,7 @@ def run_detail(
 def revision_words(
         revision: Dict[str, Any]
 ) -> str:
-    """ Return what a revision is, in words.
+    """ Return the text for a revision's kind.
 
         Revisions from a collection do not have a source revision.
 
@@ -711,7 +713,7 @@ def revision_words(
 def revision_row(
         revision: Dict[str, Any]
 ) -> List[str]:
-    """ Return one revision as a row.
+    """ Return a revision as a row.
 
         Shows the number of changes, including 0.
 
@@ -721,7 +723,7 @@ def revision_row(
 
         Returns:
             row (List[str]):
-                One value per column in 'REVISION_HEADERS'.
+                A value for each column in 'REVISION_HEADERS'.
     """
 
     return [
@@ -770,7 +772,7 @@ def delete_restatement(
 def deleted_text(
         answer: None
 ) -> str:
-    """ Return what to say when a run has been deleted.
+    """ Return the message for a deleted run.
 
         The API's response has no body.
 
@@ -780,7 +782,7 @@ def deleted_text(
 
         Returns:
             text (str):
-                A line saying the run is gone.
+                The message.
     """
 
     del answer
@@ -826,7 +828,7 @@ def uncollected_row(
 
         Returns:
             row (List[str]):
-                One value per column in 'UNCOLLECTED_HEADERS'.
+                A value for each column in 'UNCOLLECTED_HEADERS'.
     """
 
     times = (
@@ -847,7 +849,7 @@ def uncollected_row(
 def uncollected_text(
         answer: Sequence[Dict[str, Any]]
 ) -> str:
-    """ Return the events in a run's window that the run did not
+    """ Return the events in a run's date range that the run did not
         collect.
 
         One table for each reason.

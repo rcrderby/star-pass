@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-""" The two modes read a run the same way.
+""" Tests that both modes return the same data.
 
     These tests run each read in both modes and compare the results.
 
-    The fixtures are in 'conftest.py'.  'test_writes.py' compares the
+    The fixtures are in 'conftest.py'. 'test_writes.py' compares the
     writes.
 """
 
@@ -348,7 +348,7 @@ class TestWhatLocalModeCannotDo:
         self,
         local_client: LocalClient
     ) -> None:
-        # The command line does not need every web UI operation.  The
+        # The command line does not need every web UI operation. The
         # message must explain where to do this.
         with pytest.raises(LocalOperationUnavailable) as error:
             local_client.edit_events(
@@ -391,7 +391,7 @@ class TestWhatLocalModeCannotDo:
         self,
         local_client: LocalClient
     ) -> None:
-        # Reverting is done in the web interface.
+        # You may only revert to a revision in the web UI.
         with pytest.raises(LocalOperationUnavailable) as error:
             local_client.revert_revision(
                 run_id='r-1',

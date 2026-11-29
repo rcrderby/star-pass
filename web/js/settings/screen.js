@@ -1,4 +1,5 @@
-/* Settings: what this service is running on, and what it will not do.
+/* The settings screen, which shows the settings and tests the
+ * credentials.
  *
  * Read-only. **Do not add a way to change a credential.** To change
  * one, change the secret and restart the service.
@@ -26,7 +27,7 @@ import { el, fill, icon } from '../dom.js';
 import { failureState } from '../screens.js';
 import { resolvedSettings, stateRows } from './configuration.js';
 
-/* The three levels the page moves at, in the order they escalate. */
+/* The motion levels, from least to most. */
 const MOTIONS = [
   { key: 'off', word: 'Off' },
   { key: 'subtle', word: 'Subtle' },
@@ -36,7 +37,7 @@ const MOTIONS = [
 /* The heading when the settings cannot be read. */
 const UNREADABLE = 'These settings could not be read';
 
-/* The heading and the line under it. */
+/* The heading and the text below it. */
 const TITLE = 'Settings';
 const LEDE = (
   'View the settings and test the credentials'
@@ -89,7 +90,7 @@ const CREDENTIALS = [
   }
 ];
 
-/* How each calendar is named under the League Calendar card. */
+/* The text for each calendar in a League Calendar key test. */
 const CALENDAR_LABEL = '{calendar} calendar';
 
 /* The text for a credential test's rate limit. */
@@ -118,7 +119,7 @@ const COME_BACK_SOON = 'Try again later.';
 /* The button's label during the wait. */
 const COME_BACK = 'Try again in {seconds} s';
 
-/* Where the version is shown, and what it is called. */
+/* The label for the version. */
 const VERSION_LABEL = 'star-pass version';
 
 /** Return the state of a credential that has not been tested.
@@ -135,7 +136,7 @@ function untested() {
   };
 }
 
-/** Return how many whole seconds the caller still has to wait.
+/** Return the number of seconds to wait, as a whole number.
  *
  * Uses the end time, because browsers can delay timers in background
  * tabs.
@@ -151,12 +152,12 @@ function secondsLeft(test) {
   return Math.max(0, Math.ceil((test.waitUntil - Date.now()) / 1000));
 }
 
-/** Return one section of the screen.
+/** Return a section of the screen.
  *
- * @param {Object} options What it is.
- * @param {string} options.heading What it is called.
- * @param {string} [options.tag] The pill beside the heading.
- * @param {string} options.note The line under the heading.
+ * @param {Object} options The section's options.
+ * @param {string} options.heading The heading.
+ * @param {string} [options.tag] The label next to the heading.
+ * @param {string} options.note The text below the heading.
  * @param {...(Node|Array|null)} contents The section's contents.
  * @returns {HTMLElement} The section.
  */
@@ -177,8 +178,8 @@ function section({ heading, tag = '', note }, ...contents) {
 
 /** Return the text and icon for a test's result.
  *
- * @param {boolean} working Whether it worked.
- * @returns {Object} The words and the icon beside them.
+ * @param {boolean} working Whether the credential works.
+ * @returns {Object} The text and its icon.
  */
 function answeredStatus(working) {
   return working
@@ -189,7 +190,7 @@ function answeredStatus(working) {
 /** Return the credential's status.
  *
  * @param {Object} test A credential test's state.
- * @returns {Object} The words and the icon beside them.
+ * @returns {Object} The text and its icon.
  */
 function credentialStatus(test) {
   if (test.testing) {
@@ -206,8 +207,8 @@ function credentialStatus(test) {
 /** Return the CSS class for a status.
  *
  * @param {Object} status The status.
- * @param {boolean} [checking] Whether a test is in the air.
- * @returns {string} Its classes.
+ * @param {boolean} [checking] Whether a test is in progress.
+ * @returns {string} The CSS classes.
  */
 function statusClass(status, checking = false) {
   const classes = ['settings-status', 'note'];
@@ -223,11 +224,11 @@ function statusClass(status, checking = false) {
   return classes.join(' ');
 }
 
-/** Return a status line: an icon and the words beside it.
+/** Return a status with an icon and text.
  *
  * @param {Object} status The status.
- * @param {boolean} [checking] Whether a test is in the air.
- * @returns {HTMLElement} The line.
+ * @param {boolean} [checking] Whether a test is in progress.
+ * @returns {HTMLElement} The row.
  */
 function statusLine(status, checking = false) {
   return el(
@@ -262,8 +263,8 @@ function maskedValue(test) {
  * says that the credential could not be tested.
  *
  * @param {ApiError} refusal The error from the request.
- * @param {boolean} waiting Whether the button is counting down.
- * @returns {HTMLElement} The line.
+ * @param {boolean} waiting Whether the user must wait to test again.
+ * @returns {HTMLElement} The row.
  */
 function refusalLine(refusal, waiting) {
   /* The button shows the time to wait. If there is no time, say to
@@ -293,7 +294,7 @@ function refusalLine(refusal, waiting) {
  * limit.
  *
  * @param {Object} test A credential test's state.
- * @param {Function} onTest What pressing it does.
+ * @param {Function} onTest Starts a test.
  * @returns {HTMLElement} The button.
  */
 function testButton(test, onTest) {
@@ -383,10 +384,10 @@ function calendarList(test) {
   );
 }
 
-/** Return a rate limit's window, worded to follow "per".
+/** Return the text for a rate limit's period, to use after "per".
  *
- * @param {number} seconds The window's length.
- * @returns {string} Such as 'minute' or '30 seconds'.
+ * @param {number} seconds The length of the period.
+ * @returns {string} The text, such as 'minute' or '30 seconds'.
  */
 function perWindow(seconds) {
   if (seconds === 60) {
@@ -400,7 +401,7 @@ function perWindow(seconds) {
   return `${seconds} seconds`;
 }
 
-/** Return how often each credential may be tested.
+/** Return the text for the credential tests' rate limit.
  *
  * @param {Object|null} limit The service's 'credentialTestLimit'.
  * @returns {string|null} The text, or null when there is no limit.
@@ -416,12 +417,12 @@ function testNote(limit) {
     .replace('{window}', perWindow(limit.windowSeconds));
 }
 
-/** Return one credential's card.
+/** Return a credential's card.
  *
- * @param {Object} credential Which credential, from 'CREDENTIALS'.
- * @param {Object} test Its test, as the card shows it.
- * @param {string|null} note How often it may be tested.
- * @param {Function} onTest What the button does.
+ * @param {Object} credential The credential, from 'CREDENTIALS'.
+ * @param {Object} test The state of its test.
+ * @param {string|null} note The text about the rate limit.
+ * @param {Function} onTest Starts a test.
  * @returns {HTMLElement} The card.
  */
 function credentialCard(credential, test, note, onTest) {
@@ -458,10 +459,10 @@ function credentialCard(credential, test, note, onTest) {
   );
 }
 
-/** Return the control that sets how much the page moves.
+/** Return the field for the motion level.
  *
- * @param {Appearance} appearance The page's settings.
- * @param {Function} onChoose What choosing one does.
+ * @param {Appearance} appearance The web UI's theme and motion.
+ * @param {Function} onChoose Sets the motion level.
  * @returns {HTMLElement} The row.
  */
 function motionControl(appearance, onChoose) {
@@ -493,7 +494,7 @@ export class SettingsScreen {
   /** Set up the screen, and load the settings.
    *
    * @param {Object} what The screen's data.
-   * @param {Appearance} what.appearance The page's theme and motion.
+   * @param {Appearance} what.appearance The web UI's theme and motion.
    * @param {Object} handlers The screen's navigation handlers.
    * @param {Function} handlers.onBack Returns to the previous screen.
    */
@@ -505,7 +506,8 @@ export class SettingsScreen {
       config: null,
       version: '',
       failure: null,
-      /* Each credential's test, by its key in 'CREDENTIALS'. */
+      /* The state of each credential's test, by its key in
+       * 'CREDENTIALS'. */
       tests: Object.fromEntries(
         CREDENTIALS.map((credential) => [credential.key, untested()])
       )
@@ -519,7 +521,7 @@ export class SettingsScreen {
     this.read();
   }
 
-  /** Read the settings and the version, and draw them.
+  /** Read the settings and the version, and show them.
    *
    * Sends both requests at the same time, so that their results are
    * consistent.
@@ -542,10 +544,10 @@ export class SettingsScreen {
     this.draw();
   }
 
-  /** Return an error as a screen can show one.
+  /** Convert an error to one that a screen can show.
    *
-   * @param {Error} error What went wrong.
-   * @returns {ApiError} The failure, shaped for a screen.
+   * @param {Error} error The error.
+   * @returns {ApiError} The error.
    */
   asApiError(error) {
     if (error instanceof ApiError) {
@@ -564,7 +566,7 @@ export class SettingsScreen {
    *
    * Replaces the previous result and any error.
    *
-   * @param {Object} credential Which credential, from 'CREDENTIALS'.
+   * @param {Object} credential The credential, from 'CREDENTIALS'.
    * @returns {Promise<void>} Resolves when the result is shown.
    */
   async test(credential) {
@@ -631,7 +633,7 @@ export class SettingsScreen {
     );
   }
 
-  /** Let go of the tick.
+  /** Stop the timer.
    *
    * @returns {void}
    */
@@ -653,9 +655,9 @@ export class SettingsScreen {
     this.stopTicking();
   }
 
-  /** Set how much the page moves, and show which is chosen.
+  /** Set the motion level, and show it.
    *
-   * @param {string} motion One of the three levels.
+   * @param {string} motion The motion level.
    * @returns {void}
    */
   moveBy(motion) {
@@ -666,7 +668,7 @@ export class SettingsScreen {
   /** Return the top of the screen, which is shown before the settings
    * load.
    *
-   * @returns {HTMLElement} The heading, its line, and the way back.
+   * @returns {HTMLElement} The heading, its text, and the Back button.
    */
   head() {
     return el(
@@ -751,7 +753,7 @@ export class SettingsScreen {
 
   /** Return the sections, an error, or nothing while the settings load.
    *
-   * @returns {Array<Node>|Node|null} The body.
+   * @returns {Array<Node>|Node|null} The content.
    */
   body() {
     if (this.state.failure !== null) {
@@ -765,7 +767,7 @@ export class SettingsScreen {
     return this.sections();
   }
 
-  /** Draw the screen.
+  /** Show the screen's content.
    *
    * @returns {void}
    */

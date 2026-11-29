@@ -18,7 +18,7 @@ let open = null;
  * Check this before Escape clears the selection, because Escape must
  * close an open panel first.
  *
- * @returns {boolean} Whether a popover is showing.
+ * @returns {boolean} Whether the popover is open.
  */
 export function anyPopoverOpen() {
   return open !== null;
@@ -60,12 +60,13 @@ document.addEventListener('pointerdown', (event) => {
 export class Popover {
   /** Create the control and set the panel's contents.
    *
-   * @param {Object} options How it behaves.
+   * @param {Object} options The modal's options.
    * @param {HTMLElement} options.trigger The button that opens it.
    * @param {Function} options.contents Returns the panel's contents.
    *     Called each time it opens, so that they are current.
-   * @param {number} options.width How wide the panel is, in pixels.
-   * @param {number} [options.top] How far below the trigger it sits.
+   * @param {number} options.width The panel's width, in pixels.
+   * @param {number} [options.top] The space below the trigger, in
+   *     pixels.
    * @param {boolean} [options.bindClick] Whether a click on the control
    *     opens the panel. Use false for a field that opens on focus,
    *     because the click would close it.
@@ -85,7 +86,7 @@ export class Popover {
     }
   }
 
-  /** Open it if closed, close it if open.
+  /** Open the popover if it is closed, or close it if it is open.
    *
    * @returns {void}
    */
@@ -97,7 +98,7 @@ export class Popover {
     }
   }
 
-  /** Open it, closing whatever else was open.
+  /** Open the popover, and close any other open one.
    *
    * @returns {void}
    */
@@ -123,7 +124,7 @@ export class Popover {
     open = this;
   }
 
-  /** Put the panel where its anchor is.
+  /** Move the panel to its anchor.
    *
    * Uses the control's position. 'top' is the distance from its top
    * edge.

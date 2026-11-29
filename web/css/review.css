@@ -1,4 +1,5 @@
-/* The review screen: header, banners, toolbar, table, change log.
+/* The review screen: the header, banners, toolbar, table, and change
+ * log.
  *
  * The table is a grid, because each event has two rows, and the second
  * is as wide as the table. The headings, rows, and day headings all use
@@ -19,7 +20,7 @@
 
 /* — the run header — */
 
-/* The actions stay reachable down a long review.
+/* Keep the buttons visible when the user scrolls.
  *
  * The buttons are inside the header, so the header is sticky. It moves
  * up until only its last row is on the screen. Measure this distance,
@@ -111,7 +112,7 @@
   color: var(--color-accent);
 }
 
-/* — the pickers' rows — */
+/* — picker rows — */
 
 .picker-row {
   display: flex;
@@ -577,7 +578,7 @@ button.picker-row:hover {
   border-color: var(--color-accent);
 }
 
-/* — the role sub-rows — */
+/* — opportunity rows — */
 
 .event-details {
   padding: 0 12px;
@@ -620,7 +621,7 @@ button.picker-row:hover {
   font-size: 12px;
 }
 
-/* A read-only value, in the same text size as its control. */
+/* A read-only value has the same text size as its control. */
 .locked-value {
   font-size: 13px;
 }
@@ -801,7 +802,7 @@ button.picker-row:hover {
   overflow-y: auto;
 }
 
-/* — the row's own edit controls — */
+/* — the Undo and Remove buttons — */
 
 .row-remove {
   width: 28px;
@@ -822,7 +823,7 @@ button.picker-row:hover {
   align-items: center;
 }
 
-/* — the Not collected tab —
+/* — the Not Collected tab —
  *
  * Each reason has its own section. The rows use `.row-card` from
  * `components.css`. */
@@ -894,7 +895,7 @@ button.picker-row:hover {
   font-size: 13px;
 }
 
-/* Aligns the times beside each date. */
+/* Aligns the times next to each date. */
 .sent-day {
   min-width: 96px;
 }

@@ -25,7 +25,7 @@ RUNS_PATH = f'{_defaults.API_VERSION_PREFIX}/runs'
 
 
 def run_path(run_id: str) -> str:
-    """ Return the address of one run. """
+    """ Return the URL for a run. """
     return f'{RUNS_PATH}/{run_id}'
 
 
@@ -47,7 +47,7 @@ def fixture_collecting(
         reporter: Any,
         principal_id: str
     ) -> None:
-        """ Stand in for the collection, recording the run. """
+        """ Replace the collection, and record the run. """
         del connection, reporter, principal_id
         collected.append(run_id)
 
@@ -188,7 +188,7 @@ class TestCollectingARun:
         self,
         collecting: Callable[..., Any]
     ) -> None:
-        # The end is exclusive, so one day is two consecutive dates.
+        # The end is not included, so one day is two consecutive dates.
         response, _ = collecting(start='2026-09-01', end='2026-09-02')
 
         assert response.status_code == 202
@@ -197,7 +197,7 @@ class TestCollectingARun:
         self,
         collecting: Callable[..., Any]
     ) -> None:
-        # An earlier design invented a cap; it is not real.
+        # A date range has no maximum length.
         response, _ = collecting(start='2026-01-01', end='2026-12-31')
 
         assert response.status_code == 202
@@ -288,7 +288,7 @@ class TestCollectingARunAgain:
         self,
         recollecting: Any
     ) -> None:
-        # The stale-tab case a confirmation dialog cannot see.
+        # The run changed after the user opened the confirmation.
         _, again, _collected = recollecting
 
         response = again(expected=3)

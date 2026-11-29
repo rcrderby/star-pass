@@ -1,5 +1,5 @@
 #!/usr/local/bin/python3
-""" Terminal progress display.
+""" Show progress in the terminal.
 
     Reading Amplify's responses for a sign-up summary can take more than
     10 seconds, because the API cannot filter them by opportunity or
@@ -21,12 +21,12 @@ from typing import Optional, TextIO, Type
 # display others.
 SPINNER_FRAMES = ('-', '\\', '|', '/')
 
-# Seconds between frames.
+# The number of seconds between frames.
 SPINNER_INTERVAL = 0.1
 
 
 class Spinner:
-    """ Animate a single line of progress text on a terminal. """
+    """ Show a line of animated progress text in a terminal. """
 
     def __init__(
             self,
@@ -39,18 +39,18 @@ class Spinner:
 
             Args:
                 message (str, optional):
-                    Initial status text.  Default is 'Working'.
+                    The first text to show. Defaults to 'Working'.
 
                 stream (TextIO, optional):
-                    The output stream.  Defaults to None, which uses the
+                    The output stream. Defaults to None, which uses the
                     current 'sys.stderr'.
 
                 interval (float, optional):
-                    The number of seconds between frames.  Defaults to
+                    The number of seconds between frames. Defaults to
                     'SPINNER_INTERVAL'.
 
                 enabled (bool, optional):
-                    Whether to show the animation.  Defaults to None,
+                    Whether to show the animation. Defaults to None,
                     which shows it only in a terminal.
 
             Returns:
@@ -78,11 +78,11 @@ class Spinner:
             self,
             message: str
     ) -> None:
-        """ Replace the status text shown beside the animation.
+        """ Replace the text next to the animation.
 
             Args:
                 message (str):
-                    The new status text.
+                    The new text.
 
             Returns:
                 None.
@@ -96,11 +96,11 @@ class Spinner:
             self,
             clear: bool = True
     ) -> None:
-        """ Halt the animation and wait for its thread to finish.
+        """ Stop the animation, and wait for its thread to end.
 
             Args:
                 clear (bool, optional):
-                    Whether to clear the status line.  Defaults to True.
+                    Whether to clear the status line. Defaults to True.
 
             Returns:
                 None.
@@ -119,7 +119,7 @@ class Spinner:
         return None
 
     def __enter__(self) -> 'Spinner':
-        """ Start animating on entry to a 'with' block.
+        """ Start the animation at the start of a 'with' block.
 
             Returns:
                 spinner (Spinner):
@@ -143,17 +143,18 @@ class Spinner:
             exc_value: Optional[BaseException],
             traceback: Optional[TracebackType]
     ) -> None:
-        """ Stop animating on exit, including when an error is raised.
+        """ Stop the animation at the end of a 'with' block, even after
+            an error.
 
             Args:
                 exc_type (Type[BaseException] | None):
-                    Type of any exception raised in the block.
+                    The type of the block's error, if any.
 
                 exc_value (BaseException | None):
-                    Any exception raised in the block.
+                    The block's error, if any.
 
                 traceback (TracebackType | None):
-                    Traceback of any exception raised in the block.
+                    The traceback of the block's error, if any.
 
             Returns:
                 None, so that exceptions are still raised.
@@ -167,11 +168,11 @@ class Spinner:
             self,
             text: str
     ) -> None:
-        """ Write text to the stream, tolerating a closed stream.
+        """ Write text to the stream, and ignore a closed stream.
 
             Args:
                 text (str):
-                    Content to write.
+                    The text to write.
 
             Returns:
                 None.
@@ -187,7 +188,7 @@ class Spinner:
         return None
 
     def _erase(self) -> None:
-        """ Clear the status line and return the cursor to its start.
+        """ Clear the line, and return the cursor to its start.
 
             Returns:
                 None.
@@ -200,7 +201,8 @@ class Spinner:
         return None
 
     def _spin(self) -> None:
-        """ Animate until stopped.  Runs on the spinner's thread.
+        """ Show the animation until it is stopped. Runs on its own
+            thread.
 
             Returns:
                 None.

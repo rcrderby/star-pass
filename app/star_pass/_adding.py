@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-""" Pulling into a run an event the search missed.
+""" Add an uncollected event to a run.
 
-    Adds a stored uncollected event to a revision.  Adds only an event
+    Adds a stored uncollected event to a revision. Adds only an event
     with the 'search' reason, because events with other reasons cannot
     create correct shifts.
 
     Uses '_building', as a collection does.
 
-    Does not delete the uncollected event.  Reverting to the first
+    Does not delete the uncollected event. Reverting to the first
     revision removes the added event.
 
     Reads an opportunity from Amplify if the run does not have it.
@@ -60,7 +60,7 @@ def _refuse(
 
         Returns:
             error (ValidationError):
-                The failure to raise.
+                The error to raise.
     """
 
     logger.error(message)
@@ -81,7 +81,7 @@ def _addable(
                 The uncollected event, if there is one.
 
             run_id (str):
-                Run being added to, for the message.
+                The run's ID, for the message.
 
             event_id (str):
                 The event's ID, for the message.
@@ -92,7 +92,7 @@ def _addable(
 
         Returns:
             uncollected (UncollectedEvent):
-                The row to build an event from.
+                The uncollected event.
     """
 
     if uncollected is None:
@@ -127,7 +127,7 @@ def _moments(
 
         Args:
             uncollected (UncollectedEvent):
-                The row to read.
+                The uncollected event to read.
 
         Raises:
             ValidationError:
@@ -135,7 +135,7 @@ def _moments(
 
         Returns:
             moments (Tuple[datetime, datetime]):
-                When the event starts and ends.
+                The event's start and end times.
     """
 
     if not (
@@ -164,7 +164,7 @@ def _opportunities_for(
         held: Dict[str, Opportunity],
         helpers: Helpers
 ) -> List[Opportunity]:
-    """ Return the opportunities the run has to gain, if any.
+    """ Return the opportunities to add to the run.
 
         Reads only the opportunities that the run does not have.
 
@@ -201,7 +201,7 @@ def _built(
         uncollected: UncollectedEvent,
         held: Dict[str, Opportunity]
 ) -> Tuple[Event, List[Opportunity]]:
-    """ Return what the row becomes and what the run gains for it.
+    """ Return the new event and the opportunities to add.
 
         Uses the title's category for the roles, the shift times, and
         the opportunities.
@@ -221,7 +221,7 @@ def _built(
                 If the event cannot create a correct shift.
 
             UpstreamError:
-                If an opportunity it names cannot be read.
+                If an opportunity cannot be read.
 
         Returns:
             built (Tuple[Event, List[Opportunity]]):
@@ -236,7 +236,7 @@ def _built(
     start, end = _moments(uncollected=uncollected)
 
     return (
-        # Use the stored note.  Adding an event does not read the
+        # Use the stored note. Adding an event does not read the
         # calendar.
         replace(
             event_from(
@@ -270,10 +270,10 @@ def add_event(
 
         Args:
             connection (sqlite3.Connection):
-                Connection to write on.
+                The database connection to write to.
 
             run_id (str):
-                Run whose current revision to add to.
+                The ID of the run to add the event to.
 
             event_id (str):
                 The event's calendar ID.
@@ -287,7 +287,7 @@ def add_event(
                 event cannot be added, or it is already in the revision.
 
             UpstreamError:
-                If an opportunity the event names cannot be read.
+                If an opportunity cannot be read.
 
         Returns:
             added (Tuple[Event, LogEntry] | None):

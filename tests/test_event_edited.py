@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """ Tests for checking whether an event was edited.
 
-    An event was edited if an undo would change it.  The review screen
+    An event was edited if an undo would change it. The review screen
     uses this to show the undo button.
 
     These tests replace the data model.

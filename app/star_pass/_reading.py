@@ -65,10 +65,10 @@ def read_run_detail(
 
         Args:
             connection (sqlite3.Connection):
-                Connection to read on.
+                The database connection to read from.
 
             run_id (str):
-                Run to read.
+                The run's ID.
 
         Raises:
             UpstreamError:
@@ -110,10 +110,10 @@ def read_run_history(
 
         Args:
             connection (sqlite3.Connection):
-                Connection to read on.
+                The database connection to read from.
 
             run_id (str):
-                Run to read the history of.
+                The run's ID.
 
         Raises:
             UpstreamError:
@@ -138,7 +138,7 @@ def read_run_history(
 
 @dataclass(frozen=True)
 class RunUncollected:
-    """ The events in a run's window that the run did not collect.
+    """ The events in a run's date range that the run did not collect.
 
         Includes the current revision's event IDs, because an added
         event is still in the list of uncollected events.
@@ -151,7 +151,7 @@ class RunUncollected:
                 The event IDs in the current revision.
 
             run (Run):
-                The run the events belong to.
+                The run's ID.
     """
 
     uncollected: List[UncollectedEvent]
@@ -169,10 +169,10 @@ def read_run_uncollected(
 
         Args:
             connection (sqlite3.Connection):
-                Connection to read on.
+                The database connection to read from.
 
             run_id (str):
-                Run to read.
+                The run's ID.
 
         Raises:
             UpstreamError:
@@ -208,16 +208,17 @@ def read_run_sent(
         connection: sqlite3.Connection,
         run_id: str
 ) -> Optional[Tuple[List[SentShift], List[Opportunity]]]:
-    """ Read the shifts a run created in Amplify, and its opportunities.
+    """ Read the shifts a run created in Amplify, and the run's
+        opportunities.
 
-        The list of shifts is empty for a run that sent nothing.
+        The list of shifts is empty if the run has not created any.
 
         Args:
             connection (sqlite3.Connection):
-                Connection to read on.
+                The database connection to read from.
 
             run_id (str):
-                Run to read.
+                The run's ID.
 
         Raises:
             UpstreamError:
@@ -252,10 +253,10 @@ def read_run_for_send(
 
         Args:
             connection (sqlite3.Connection):
-                Connection to read on.
+                The database connection to read from.
 
             run_id (str):
-                Run to read.
+                The run's ID.
 
         Raises:
             UpstreamError:
@@ -263,8 +264,8 @@ def read_run_for_send(
 
         Returns:
             gathered (Tuple[List[Event], List[Opportunity]] | None):
-                The events and the opportunities, or None when there
-                is no such run.
+                The events and the opportunities, or None if the run
+                does not exist.
     """
 
     runs = RunRepository(connection=connection)
@@ -286,16 +287,16 @@ def changes_in_current(
         run: Run,
         revisions: Sequence[Revision]
 ) -> int:
-    """ Return how much has been done to a run's current revision.
+    """ Return the number of changes in a run's current revision.
 
         Returns 0 for a run with no revisions.
 
         Args:
             run (Run):
-                The run, which names its current revision.
+                The run, which has its current revision's number.
 
             revisions (Sequence[Revision]):
-                Its revisions, as 'read_run_history' returns them.
+                The run's revisions, from 'read_run_history'.
 
         Returns:
             changed (int):

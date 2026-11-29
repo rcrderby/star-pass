@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """ Changes one event.
 
-    '_editing' applies operations and creates change log entries.  This
+    '_editing' applies operations and creates change log entries. This
     module changes an event's shift times, roles, and volunteer counts.
 
-    **Never change the calendar times.**  An undo uses them with the
+    **Never change the calendar times.** An undo uses them with the
     offsets of the collected category, which is stored in the event.
 """
 
@@ -35,14 +35,14 @@ logger = get_logger(__name__)
 
 @dataclass(frozen=True)
 class EditContext:
-    """ What every operation needs and none of them decides.
+    """ The values that every operation uses.
 
         Attributes:
             calendar (str):
                 The run's calendar.
 
             helpers (Helpers):
-                Where the shift data model is read through.
+                The helper methods that read the shift data model.
     """
 
     calendar: str
@@ -53,14 +53,14 @@ def _minutes_of(
         time: str,
         label: str
 ) -> int:
-    """ Return a time of day as minutes since midnight.
+    """ Convert a time to minutes since midnight.
 
         Uses times without dates, so that Daylight Saving Time does not
         change them.
 
         Args:
             time (str):
-                A time of day, as 'HH:MM'.
+                A time, as 'HH:MM'.
 
             label (str):
                 The value's description for the error message.
@@ -71,7 +71,7 @@ def _minutes_of(
 
         Returns:
             minutes (int):
-                Minutes from midnight.
+                The number of minutes since midnight.
     """
 
     try:
@@ -91,15 +91,15 @@ def _minutes_of(
 def _as_time(
         minutes: int
 ) -> str:
-    """ Return minutes since midnight as a time of day.
+    """ Convert minutes since midnight to a time.
 
         Args:
             minutes (int):
-                Minutes from midnight, inside one day.
+                The number of minutes since midnight, in one day.
 
         Returns:
             time (str):
-                The same, as 'HH:MM'.
+                The time, as 'HH:MM'.
     """
 
     return f'{minutes // 60:02d}:{minutes % 60:02d}'
@@ -110,7 +110,7 @@ def timed(
         shift_start: str,
         shift_end: str
 ) -> Event:
-    """ Return an event with new shift times, checked as storable.
+    """ Return an event with new shift times, after checking them.
 
         Does not apply the maximum length, because the user set the
         time.
@@ -120,10 +120,10 @@ def timed(
                 The event.
 
             shift_start (str):
-                The shift start it should now have, as 'HH:MM'.
+                The new shift start time, as 'HH:MM'.
 
             shift_end (str):
-                The shift end it should now have.
+                The new shift end time.
 
         Raises:
             ValidationError:
@@ -131,7 +131,7 @@ def timed(
 
         Returns:
             event (Event):
-                The event, retimed.
+                The event, with its new shift times.
     """
 
     started = _minutes_of(time=shift_start, label='start time')
@@ -159,12 +159,12 @@ def timings_for(
 ) -> List[EventRole]:
     """ Return the timing for an event's category.
 
-        Reads the data model.  An event with no category uses its
+        Reads the data model. An event with no category uses its
         calendar times.
 
         Args:
             event (Event):
-                The event whose category to read.
+                The event to read the category of.
 
             calendar (str):
                 The run's calendar.
@@ -200,7 +200,7 @@ def under_category(
         calendar: str,
         helpers: Helpers
 ) -> Event:
-    """ Return an event placed under a category.
+    """ Return an event with a new category.
 
         Gets the event's shift times and roles from the category.
 
@@ -211,7 +211,7 @@ def under_category(
                 The event.
 
             category (str, optional):
-                The new category.  None removes the event's roles.
+                The new category. None removes the event's roles.
 
             calendar (str):
                 The run's calendar.
@@ -226,7 +226,7 @@ def under_category(
 
         Returns:
             event (Event):
-                The event, under that category.
+                The event, with its new category.
     """
 
     placed = replace(event, category=category)
@@ -273,7 +273,7 @@ def as_collected(
         calendar: str,
         helpers: Helpers
 ) -> Event:
-    """ Return an event with its edits undone.
+    """ Return an event with its changes undone.
 
         Uses the calendar times and the collected category.
 
@@ -312,14 +312,14 @@ def required(
         name: str,
         op: str
 ) -> object:
-    """ Return an operation's field, or say which one is missing.
+    """ Return an operation's field, or raise an error if it is missing.
 
         Args:
             value (object, optional):
                 The value to check.
 
             name (str):
-                The field's name, as a caller writes it.
+                The field's name in the API request.
 
             op (str):
                 The operation's name.
@@ -345,14 +345,15 @@ def nudged(
         event: Event,
         minutes: int
 ) -> Event:
-    """ Return an event with both shift times moved.
+    """ Return an event with both of its shift times moved.
 
         Args:
             event (Event):
                 The event.
 
             minutes (int):
-                How far to move them.  Negative moves them earlier.
+                The number of minutes. A negative number moves them
+                earlier.
 
         Raises:
             ValidationError:
@@ -360,7 +361,7 @@ def nudged(
 
         Returns:
             event (Event):
-                The event, moved.
+                The event, with its new shift times.
     """
 
     started = _minutes_of(time=event.shift_start, label='start time')
@@ -388,14 +389,14 @@ def with_slots(
         need_id: str,
         slots: int
 ) -> Event:
-    """ Return an event with one role's slots set.
+    """ Return an event with a new volunteer count for one role.
 
         Args:
             event (Event):
                 The event.
 
             need_id (str):
-                Which of its roles to set.
+                The role's need ID.
 
             slots (int):
                 The volunteer count.
@@ -407,7 +408,7 @@ def with_slots(
 
         Returns:
             event (Event):
-                The event, with that role changed and marked as edited.
+                The event, with the role marked as edited.
     """
 
     if slots < 0:
@@ -450,7 +451,8 @@ def slots_reset(
 
         Returns:
             event (Event):
-                The event, with every role back to its default.
+                The event, with the default volunteer count for each
+                role.
     """
 
     return replace(
@@ -465,18 +467,18 @@ def slots_reset(
 def _order_free(
         event: Event
 ) -> Event:
-    """ Return an event whose roles are in a settled order.
+    """ Return an event with its roles in order.
 
         Ignores the roles' order, which can change when the data model
         does.
 
         Args:
             event (Event):
-                The event to put in order.
+                The event to sort.
 
         Returns:
             event (Event):
-                The same event, its roles by need ID.
+                The event, with its roles in order of need ID.
     """
 
     return replace(
@@ -508,7 +510,7 @@ def was_edited(
 
         Returns:
             edited (bool):
-                Whether an undo would change the event.  False if the
+                Whether an undo would change the event. False if the
                 undo would fail, because its category is not in the data
                 model or the need IDs have different offsets.
     """

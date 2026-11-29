@@ -2,7 +2,7 @@
 """ Tests for commands that make changes.
 
     The collections, sends, and resumed jobs are replaced, because other
-    tests cover them.  These tests check the commands' arguments and
+    tests cover them. These tests check the commands' arguments and
     output.
 """
 
@@ -33,7 +33,7 @@ from star_pass_cli._commands import run_command
 from star_pass_client._stream import StreamEvent
 
 # Constants
-# The opportunity every fixture's events send to.
+# The need ID of the test events' opportunity.
 NEED_ID = '905196'
 
 
@@ -52,7 +52,7 @@ def fixture_collecting_locally(
         reporter: Any,
         principal_id: str
     ) -> None:
-        """ Stand in for the collection. """
+        """ Replace the collection. """
         del connection, run_id, reporter, principal_id
 
     monkeypatch.setattr('star_pass_client._local_writes.collect', nothing)
@@ -64,10 +64,10 @@ def fixture_collecting_locally(
 def fixture_resuming_locally(
     monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """ Replace the work a locally resumed job runs. """
+    """ Replace the function for a resumed local job. """
 
     def nothing(job: Any, principal_id: str) -> Callable[..., None]:
-        """ Stand in for the work. """
+        """ Replace the job's function. """
         del job, principal_id
 
         return lambda _connection, _reporter: None
@@ -85,7 +85,7 @@ def fixture_interrupted_locally(
     jobs: JobRepository,
     collected: str
 ) -> str:
-    """ Return a job an earlier command left interrupted. """
+    """ Return an interrupted job from an earlier command. """
     job = jobs.create(
         run_id=collected,
         kind=JOB_KIND_COLLECT,
@@ -108,11 +108,11 @@ def fixture_watching(
     """
 
     class Watched:
-        """ A client that reports twice and stops. """
+        """ A client that returns two events. """
 
         @staticmethod
         def stream_job_events(job_id: str) -> Any:
-            """ Yield what a job reported. """
+            """ Return the job's events. """
             del job_id
 
             yield StreamEvent(
@@ -195,8 +195,8 @@ class TestCollectingFromTheCommandLine:
         collecting_locally: None,
         runs: RunRepository
     ) -> None:
-        # The command uses the window's last day, and the API uses the
-        # day after it.
+        # The command uses the date range's last day, and the API uses
+        # the day after it.
         del collecting_locally
 
         cli(
@@ -448,13 +448,13 @@ def fixture_sending_locally(
 ) -> None:
     """ Replace a local send.
 
-        'test_send.py' tests sends.  Amplify still returns the existing
+        'test_send.py' tests sends. Amplify still returns the existing
         shifts, because the command uses them for the number of shifts.
     """
     amplify_holds()
 
     def nothing(**parameters: Any) -> None:
-        """ Stand in for the send. """
+        """ Replace the send. """
         del parameters
 
     monkeypatch.setattr('star_pass_client._local_writes.send', nothing)
@@ -471,7 +471,7 @@ def fixture_asking_to_send(
 ) -> Callable[[], Tuple[int, str]]:
     """ Return a function that sends the collected run.
 
-        The send does not change Amplify.  Each test sets the user's
+        The send does not change Amplify. Each test sets the user's
         answer.
     """
     del sending_locally
@@ -495,11 +495,13 @@ def fixture_asked_to_send(
     asked: List[Dict[str, Any]] = []
 
     class Sending:
-        """ A client with one run, three shifts to create, and a memory. """
+        """ A client with one run and three new shifts. It records each
+            send.
+        """
 
         @staticmethod
         def get_run(run_id: str) -> Dict[str, Any]:
-            """ Return the run being sent. """
+            """ Return the run to send. """
             return {
                 'id': run_id,
                 'calendar': 'events',

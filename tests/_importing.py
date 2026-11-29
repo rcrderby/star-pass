@@ -19,15 +19,17 @@ IMPORT_ROOT = REPOSITORY_ROOT / 'app'
 def imported_modules(
         statement: str
 ) -> List[str]:
-    """ Return the modules a statement leaves loaded, in its own process.
+    """ Run a statement in a new process, and return the modules it
+        imports.
 
         Args:
             statement (str):
-                Python to run with the import root on the path.
+                The Python statement to run. 'app' is on the import
+                path.
 
         Returns:
             loaded (List[str]):
-                Top-level names of every module then in memory.
+                The names of the imported packages.
     """
 
     program = (

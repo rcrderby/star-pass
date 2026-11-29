@@ -1,19 +1,19 @@
 #!/usr/bin/env python3
-""" Progress and result reporting for the core.
+""" Report the core's progress and results.
 
-    The core calls a 'Reporter' to report its progress.  The command
+    The core calls a 'Reporter' to report its progress. The command
     line prints the progress, and the API service records it as job
     events.
 
-    Each method reports an event, and not its text.  The reporter
+    Each method reports an event, and not its text. The reporter
     decides what to show.
 
-    Clients have the text for each step.  Tests check that
+    Clients have the text for each step. Tests check that
     'star_pass_cli._sending' and 'web/phrases.json' include every step.
 
     'Reporter' does nothing, so it is the default.
 """
-# These methods do not use their arguments.  Subclasses do.
+# These methods do not use their arguments. Subclasses do.
 # pylint: disable=unused-argument
 
 # Imports - Python Standard Library
@@ -21,7 +21,7 @@ from dataclasses import dataclass
 from typing import Any, Dict, List
 
 
-# The IDs of the steps.  Use a separate step for each task that can
+# The IDs of the steps. Use a separate step for each task that can
 # fail, such as reading from the calendar or from Amplify.
 STEP_READ_CALENDAR = 'read_calendar'
 STEP_FILTER_EVENTS = 'filter_events'
@@ -30,7 +30,7 @@ STEP_READ_OPPORTUNITIES = 'read_opportunities'
 STEP_STORE_EVENTS = 'store_events'
 STEP_READ_OPPORTUNITY = 'read_opportunity'
 
-# All steps.  Tests check that each client has text for every step.
+# All steps. Tests check that each client has text for every step.
 STEPS = (
     STEP_READ_CALENDAR,
     STEP_FILTER_EVENTS,
@@ -43,30 +43,31 @@ STEPS = (
 
 @dataclass(frozen=True)
 class ShiftBatch:
-    """ One opportunity's shifts, as they were sent.
+    """ The shifts that were sent for an opportunity.
 
         Attributes:
             index (int):
-                Position of this opportunity in the run, from one.
+                The opportunity's position in the send, which starts at
+                1.
 
             need_id (str | int):
-                Amplify need ID the shifts were created under.
+                The Amplify need ID for the shifts.
 
             title (str):
-                Amplify opportunity title.
+                The opportunity's title in Amplify.
 
             url (str):
-                Amplify API URL for the opportunity's shifts.
+                The Amplify API URL for the opportunity's shifts.
 
             shifts (List[Dict[str, Any]]):
                 The created shifts, each with a start time and a
-                duration.  Empty if they were all already in Amplify.
+                duration. Empty if they were all already in Amplify.
 
             skipped (int):
                 The number of shifts that were already in Amplify.
 
             payload (Dict[str, Any]):
-                The request body.  It has no shifts if no request was
+                The request body. It has no shifts if no request was
                 made.
     """
 
@@ -80,7 +81,7 @@ class ShiftBatch:
 
 
 class Reporter:
-    """ Accepts progress events and discards them.
+    """ Ignores all progress events.
 
         The default reporter, and the base class for other reporters.
     """
@@ -90,14 +91,14 @@ class Reporter:
             step: str,
             subject: str = ''
     ) -> None:
-        """ A named unit of work began.
+        """ A step started.
 
             Args:
                 step (str):
-                    The step's ID, from 'STEPS'.  Clients have its text.
+                    The step's ID, from 'STEPS'. Clients have its text.
 
                 subject (str, optional):
-                    The step's subject, such as a need ID.  Defaults to
+                    The step's subject, such as a need ID. Defaults to
                     an empty string, for a step with no subject.
 
             Returns:
@@ -107,7 +108,7 @@ class Reporter:
         return None
 
     def step_finished(self) -> None:
-        """ The step most recently started completed successfully.
+        """ The current step finished.
 
             Args:
                 None.
@@ -119,9 +120,9 @@ class Reporter:
         return None
 
     def step_failed(self) -> None:
-        """ The step most recently started did not complete.
+        """ The current step failed.
 
-            Call this before logging and raising the error.  The
+            Call this before logging and raising the error. The
             exception has the reason.
 
             Args:
@@ -137,10 +138,10 @@ class Reporter:
             self,
             opportunities: int
     ) -> None:
-        """ The run began sending shift data to Amplify.
+        """ The send started.
 
             **Report the total from the send itself**, so that a resumed
-            send has the correct total.  Do not read a preview for the
+            send has the correct total. Do not read a preview for the
             total, because the send may be writing to Amplify.
 
             Args:
@@ -157,7 +158,7 @@ class Reporter:
             self,
             payload: List[Dict[str, Any]]
     ) -> None:
-        """ A Slack post was prepared but not sent.
+        """ Check mode created a Slack message, but did not post it.
 
             Includes the message's blocks, and not their text.
 
@@ -172,7 +173,8 @@ class Reporter:
         return None
 
     def summary_skipped(self) -> None:
-        """ There were no shifts in the window, so there was no message.
+        """ There were no shifts in the summary's dates, so there was no
+            message.
 
             This is not an error.
 
@@ -189,7 +191,7 @@ class Reporter:
             self,
             batch: ShiftBatch
     ) -> None:
-        """ One opportunity's turn in the send is over.
+        """ The send finished with an opportunity.
 
             Call this for every opportunity, including one with no new
             shifts, so that the count reaches the total.

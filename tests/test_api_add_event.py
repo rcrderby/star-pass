@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """ Tests for adding an uncollected event with the API.
 
-    'test_adding.py' tests the changes to the run.  These tests check
+    'test_adding.py' tests the changes to the run. These tests check
     the response, the refusals, and that the event can no longer be
     added.
 """
@@ -44,12 +44,12 @@ MATCHED_TITLE = 'Wheels of Justice vs Rose City'
 
 
 def events_path(run_id: str) -> str:
-    """ Return the address a run's events are added to. """
+    """ Return the URL for adding events to a run. """
     return f'{RUNS_PATH}/{run_id}/events'
 
 
 def uncollected_path(run_id: str) -> str:
-    """ Return the address of what one run's window left out. """
+    """ Return the URL for a run's uncollected events. """
     return f'{RUNS_PATH}/{run_id}/uncollected'
 
 
@@ -62,7 +62,7 @@ def fixture_missed(
     """
 
     def record(run_id: str, **overrides: Any) -> str:
-        """ Store the row, replacing any overridden field. """
+        """ Store an uncollected event with the fields in 'overrides'. """
         fields: dict = {
             'id': MISSED_ID,
             'reason': UNCOLLECTED_SEARCH,
@@ -109,10 +109,10 @@ def fixture_add(
 def fixture_groups(
     authenticated_client: TestClient
 ) -> Callable[[str], List[Dict[str, Any]]]:
-    """ Return a way to read what a run's window left out. """
+    """ Return a function that reads a run's uncollected events. """
 
     def read(run_id: str) -> List[Dict[str, Any]]:
-        """ Read the groups, failing the test if they were refused. """
+        """ Read the groups, and fail the test if there is an error. """
         response = authenticated_client.get(uncollected_path(run_id=run_id))
 
         assert response.status_code == 200
@@ -231,7 +231,7 @@ class TestTheListItWasPulledFrom:
         groups: Callable[[str], List[Dict[str, Any]]],
         missed: Callable[..., str]
     ) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
-        """ Return the list as it stood before the pull-in and after. """
+        """ Return the list from before and after the event is added. """
         missed(run_id=collected)
         before = groups(collected)[0]['events']
         add(run_id=collected)

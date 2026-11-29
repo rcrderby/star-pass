@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-""" Putting a run's shifts into Amplify.
+""" Send a run's shifts to Amplify.
 
-    The endpoint to send a run.  A send cannot be undone.
+    The endpoint to send a run. A send cannot be undone.
 
-    **Two checks protect a send.**  This endpoint checks the run and the
-    confirmed shift count before it creates a job.  The core checks each
+    **Two checks protect a send.** This endpoint checks the run and the
+    confirmed shift count before it creates a job. The core checks each
     opportunity immediately before it writes to it.
 
-    Both protections are required.  The idempotency key stops a request
-    from running twice.  Reading Amplify stops a send from creating
+    Both protections are required. The idempotency key stops a request
+    from running twice. Reading Amplify stops a send from creating
     shifts that already exist.
 """
 
@@ -57,13 +57,13 @@ async def _handed_over(
                 The queued job.
 
             run_id (str):
-                Run to send.
+                The ID of the run to send.
 
             principal_id (str):
                 Who made the request.
 
             key (str):
-                The key the send is made under.
+                The send's idempotency key.
 
         Returns:
             job (JobView):
@@ -71,7 +71,7 @@ async def _handed_over(
     """
 
     def work(reporter: Reporter) -> None:
-        """ Send, on a connection belonging to the job's thread. """
+        """ Send shifts with the job's database connection. """
         in_database(
             lambda connection: send(
                 connection=connection,
@@ -112,8 +112,8 @@ async def _handed_over(
     summary="Send a run's shifts to Amplify",
     description=(
         "Creates each shift in the run's current revision that Amplify "
-        'does not have. **Sending creates shifts in Amplify, and it may '
-        'not be undone.**\n\n'
+        'does not have. **Sending creates shifts in Amplify, and this '
+        'cannot be undone.**\n\n'
         'Set `expectedShiftCount` to `totals.willCreate` from the '
         'preview. If there are changes to the run or Amplify shifts after '
         'the preview, the send is refused. Read the preview again to see '
@@ -152,7 +152,7 @@ async def send_run(
         ),
         principal: Principal = requires(SCOPE_SEND_EXECUTE)
 ) -> JobView:
-    """ Send a run's outstanding shifts to Amplify.
+    """ Send a run's missing shifts to Amplify.
 
         Args:
             request (Request):
@@ -162,10 +162,10 @@ async def send_run(
                 The number of shifts the caller confirmed.
 
             run_id (str):
-                Identifier of the run to send.
+                The run's ID.
 
             idempotency_key (str):
-                What this attempt is claimed under.
+                The send's idempotency key.
 
             principal (Principal):
                 The authenticated caller.
@@ -178,7 +178,7 @@ async def send_run(
 
         Returns:
             job (JobView):
-                The job sending the run, queued.
+                The send job, which is queued.
     """
 
     found = await in_the_database(

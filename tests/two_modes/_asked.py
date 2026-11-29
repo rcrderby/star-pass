@@ -11,7 +11,7 @@ A_COLLECTION = {
     'window': {'start': '2026-09-01', 'end': '2026-10-01'}
 }
 
-# The request to recollect a run with no changes.
+# The request to collect a run again with no changes.
 NO_CHANGES = {'expectedChangeCount': 0}
 
 # The request to send a run with no shifts.

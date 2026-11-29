@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-""" Which version of star-pass is serving.
+""" Return the service's version.
 
     Requires authentication, so that unauthenticated callers cannot see
     which version is running.
@@ -36,7 +36,7 @@ class Version(BaseModel):
 async def get_version(
         principal: Principal = requires(SCOPE_CONFIG_READ)
 ) -> Version:
-    """ Return the running version.
+    """ Return the service's version.
 
         Args:
             principal (Principal):

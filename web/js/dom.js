@@ -18,9 +18,9 @@ const CLASS = 'class';
 const TEXT = 'text';
 const DATASET = 'dataset';
 
-/** Return an element, built.
+/** Create an element.
  *
- * @param {string} tag Element to make.
+ * @param {string} tag The element's tag.
  * @param {Object} [properties] The element's properties. `class` and
  *     `text` set the class and text. `dataset` sets data attributes.
  *     Names that start with `aria-` set attributes. Other names, such
@@ -55,11 +55,11 @@ export function el(tag, properties = {}, ...children) {
   return element;
 }
 
-/** Put children into an element, flattening arrays and skipping gaps.
+/** Add child elements, including those in arrays, and skip empty values.
  *
- * @param {Node} parent What to fill.
- * @param {Array} children What to put in it.
- * @returns {Node} The parent.
+ * @param {Node} parent The element to add them to.
+ * @param {Array} children The elements and text to add.
+ * @returns {Node} The element they were added to.
  */
 export function append(parent, children) {
   for (const child of children.flat(Infinity)) {
@@ -78,7 +78,7 @@ export function append(parent, children) {
  * The page handles only plain clicks. The browser handles others, such
  * as those that open a new tab.
  *
- * @param {MouseEvent} event The click.
+ * @param {MouseEvent} event The click event.
  * @returns {boolean} Whether the page handles the click.
  */
 export function plainClick(event) {
@@ -91,7 +91,7 @@ export function plainClick(event) {
   );
 }
 
-/** Return one icon from the sprite.
+/** Return an icon.
  *
  * Screen readers ignore an icon with no label. Add a label if a control
  * has an icon and no text.
@@ -130,8 +130,8 @@ export function icon(name, label = null) {
  *
  * The arrow ignores clicks, so that they open the select element.
  *
- * @param {HTMLElement} select The select to dress.
- * @returns {HTMLElement} It, wrapped with its caret.
+ * @param {HTMLElement} select The select element.
+ * @returns {HTMLElement} The select element, with an arrow icon.
  */
 export function chooser(select) {
   return el('span', { class: 'chooser' }, select, icon('caret-down'));
@@ -142,10 +142,10 @@ export function chooser(select) {
  * Create the new children before this removes the old ones, so that an
  * error does not leave an empty element.
  *
- * @param {Node} parent Region to redraw.
+ * @param {Node} parent The element to update.
  * @param {...(Node|string|null|undefined|Array)} children The new
  *     children.
- * @returns {Node} The parent.
+ * @returns {Node} The element they were added to.
  */
 export function fill(parent, ...children) {
   const built = document.createDocumentFragment();

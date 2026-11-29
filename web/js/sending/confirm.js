@@ -1,6 +1,6 @@
 /* The details of a send to confirm.
  *
- * Shows the number of shifts, the run, its window, and each
+ * Shows the number of shifts, the run, its date range, and each
  * opportunity's new shifts.
  *
  * All of the numbers are from the preview. The request includes the
@@ -27,10 +27,10 @@ const CHECKED_AGAIN = (
   'star-pass checks Amplify for duplicate shifts again before it sends.'
 );
 
-/** Return the sentence restating what is about to happen.
+/** Return the text that describes the send.
  *
  * @param {Object} preview A preview from the API.
- * @returns {string} The line.
+ * @returns {string} The text.
  */
 export function restatement(preview) {
   const { totals } = preview;
@@ -52,15 +52,15 @@ export function restatement(preview) {
   return parts.join(' ');
 }
 
-/** Return the confirmation in front of a send.
+/** Return the confirmation for a send.
  *
  * @param {Object} what The action to confirm.
- * @param {Object} what.run The run, which names the window.
+ * @param {Object} what.run The run, which has the date range.
  * @param {Object} what.preview The preview of the send.
  * @param {Object} handlers The button handlers.
  * @param {Function} handlers.onConfirm Confirms the action.
  * @param {Function} handlers.onCancel Cancels the action.
- * @returns {ConfirmDialog} The dialog, ready to open.
+ * @returns {ConfirmDialog} The dialog.
  */
 export function sendDialog({ run, preview }, handlers) {
   const willCreate = preview.totals.willCreate;

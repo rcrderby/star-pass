@@ -2,7 +2,7 @@
 """ Tests for the script that creates '.env'.
 
     The script must not replace a value, must not print a value, and
-    must create a file that only its owner and group can read.  Its
+    must create a file that only its owner and group can read. Its
     minimum length must match the minimum length in both services.
 """
 
@@ -27,14 +27,14 @@ REPOSITORY_ROOT = Path(__file__).parent.parent
 SCRIPT = REPOSITORY_ROOT / 'scripts' / 'setup_env.py'
 TEMPLATE = REPOSITORY_ROOT / '.env.example'
 
-# The names the script sets.  Bandit reports a name that looks like a
+# The names the script sets. Bandit reports a name that looks like a
 # credential next to a string (B105).
 SIGNS_REQUESTS = 'STAR_PASS_API_TOKEN'
 SIGNS_SESSIONS = 'STAR_PASS_SESSION_SECRET'
 AMPLIFY = 'AMPLIFY_TOKEN'
 GCAL = 'GCAL_TOKEN'
 
-# A value long enough to pass, and one that is not.
+# A value that is long enough, and one that is too short.
 LONG_ENOUGH = 'a' * 40
 TOO_SHORT = 'a' * 8
 
@@ -138,7 +138,7 @@ class TestCopyingTheTemplateByHand:
         self
     ) -> None:
         # The application would use a placeholder as a real credential,
-        # so the template must not have any.  Read it in the same way as
+        # so the template must not have any. Read it in the same way as
         # the application.
         values = dotenv_values(TEMPLATE)
 
@@ -429,7 +429,7 @@ class TestWhatIsWritten:
     def test_a_calendar_identifier_carrying_a_slash_is_refused(
         self, setup
     ):
-        # The separator belongs to the address, not to the value.
+        # The URL already includes the '/'.
         complaint = setup.short('GCAL_EVENTS_CAL_ID', '/a-calendar')
 
         assert complaint is not None
@@ -474,7 +474,7 @@ class TestWhatIsWritten:
 
         monkeypatch.setattr(setup, 'ask', interrupted)
 
-        # Use a number, and not the constant, to check its value.  130
+        # Use a number, and not the constant, to check its value. 130
         # is the standard exit code for Ctrl+C.
         assert setup.run() == 130
         assert setup.INTERRUPTED == 130

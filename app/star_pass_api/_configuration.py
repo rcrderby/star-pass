@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """ The endpoint for the service's configuration.
 
-    Read-only.  To change a setting, change the environment and restart
+    Read-only. To change a setting, change the environment and restart
     the service.
 
     Do not return credentials, calendar IDs, or upstream addresses.
@@ -36,7 +36,7 @@ router = APIRouter(tags=[_defaults.API_TAG_SERVICE])
 async def get_config(
         principal: Principal = requires(SCOPE_CONFIG_READ)
 ) -> ConfigView:
-    """ Return the settings the service is running on.
+    """ Return the service's settings.
 
         Args:
             principal (Principal):

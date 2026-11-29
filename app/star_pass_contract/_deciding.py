@@ -55,7 +55,7 @@ from ._views import (
 # The status code for an edit.
 EDIT_STATUS_CODE = 200
 
-# The status code for a sealed revision.
+# The status code for a saved revision.
 SEAL_STATUS_CODE = 201
 
 # The status code for a revert, which returns the run.
@@ -68,7 +68,8 @@ class WriteRefusals:
 
         Attributes:
             missing (Callable):
-                Called with 'run_id' when there is no such run.
+                A function to call with 'run_id' when the run does not
+                exist.
 
             conflict (Callable):
                 Called with 'detail' when the write is refused.
@@ -88,20 +89,20 @@ def sendable(
         run_id: str,
         expected: int
 ) -> Optional[Tuple[Run, Optional[str]]]:
-    """ Read a run and decide whether a send may go ahead.
+    """ Read a run, and check whether it may be sent.
 
-        Checks the run before a send job starts.  The send also checks
+        Checks the run before a send job starts. The send also checks
         each opportunity before it writes to it.
 
         Args:
             connection (sqlite3.Connection):
-                The database to read.
+                The database connection to read from.
 
             run_id (str):
-                Run to send.
+                The ID of the run to send.
 
             expected (int):
-                How many shifts the caller was shown.
+                The number of shifts in the caller's preview.
 
         Raises:
             UpstreamError:
@@ -109,8 +110,8 @@ def sendable(
 
         Returns:
             found (Tuple[Run, str | None] | None):
-                The run and why it may not be sent, or None when there
-                is no such run.
+                The run and the reason it may not be sent, or None when
+                the run does not exist.
     """
 
     run = RunRepository(connection=connection).get(run_id=run_id)
@@ -144,16 +145,16 @@ def resumable(
         connection: sqlite3.Connection,
         job_id: str
 ) -> Optional[Tuple[Job, Optional[str]]]:
-    """ Read a job and decide whether it may be resumed.
+    """ Read a job, and check whether it may be resumed.
 
         Reads the job's run to check for another active job.
 
         Args:
             connection (sqlite3.Connection):
-                The database to read.
+                The database connection to read from.
 
             job_id (str):
-                Job to resume.
+                The job's ID.
 
         Raises:
             UpstreamError:
@@ -161,8 +162,8 @@ def resumable(
 
         Returns:
             found (Tuple[Job, str | None] | None):
-                The job and why it may not be resumed, or None when
-                there is no such job.
+                The job and the reason it may not be resumed, or None
+                when the job does not exist.
     """
 
     job = JobRepository(connection=connection).get(job_id=job_id)
@@ -194,7 +195,7 @@ def replayed(
                 The key's record.
 
             run_id (str):
-                Run this request is about.
+                The run's ID.
 
             fingerprint (str):
                 The request's fingerprint.
@@ -207,7 +208,7 @@ def replayed(
 
         Raises:
             Exception:
-                Whichever of the two the caller supplied.
+                The value that the caller provided.
 
         Returns:
             answer (Dict[str, Any]):
@@ -235,11 +236,11 @@ class KeyedWrite:
 
         Attributes:
             operation (str):
-                Which write, one of 'IDEMPOTENT_OPERATIONS'.  Each
+                Which write, one of 'IDEMPOTENT_OPERATIONS'. Each
                 operation has its own keys.
 
             fingerprint (str):
-                Identifies the request's content.  A request that reuses
+                Identifies the request's content. A request that reuses
                 the key with a different fingerprint is refused.
 
             status_code (int):
@@ -268,15 +269,15 @@ def keyed_write(
     """ Claim the key, perform the write, and record the response.
 
         Check the run, claim the key, write, and then record the
-        response, in that order.  Claiming the key before the write
+        response, in that order. Claiming the key before the write
         stops a retry from writing twice.
 
         Args:
             connection (sqlite3.Connection):
-                Connection to write on.
+                The database connection to write to.
 
             run_id (str):
-                Run the write acts on.
+                The run's ID.
 
             key (str):
                 The idempotency key.
@@ -300,7 +301,7 @@ def keyed_write(
                 The response, in the API's format.
     """
 
-    # Check the run before claiming the key.  Claiming a key for a
+    # Check the run before claiming the key. Claiming a key for a
     # missing run violates a foreign key.
     run = RunRepository(connection=connection).get(run_id=run_id)
 
@@ -363,14 +364,14 @@ def edited(
         *,
         refusals: WriteRefusals
 ) -> Dict[str, Any]:
-    """ Apply one action's operations to a run's current revision.
+    """ Edit a run's current revision.
 
         Args:
             connection (sqlite3.Connection):
-                Connection to write on.
+                The database connection to write to.
 
             run_id (str):
-                Run whose current revision to edit.
+                The ID of the run to edit.
 
             asked (EditRequest):
                 The edit request.
@@ -379,7 +380,7 @@ def edited(
                 The idempotency key.
 
             principal_id (str):
-                Who did it.
+                The ID of the user who made the change.
 
             refusals (WriteRefusals):
                 The exceptions the caller raises.
@@ -398,7 +399,7 @@ def edited(
     def apply_the_edit(
             open_connection: sqlite3.Connection
     ) -> Optional[Dict[str, Any]]:
-        """ Edit the run and return the revision it left. """
+        """ Edit a run, and return its current revision. """
         runs = RunRepository(connection=open_connection)
         run = runs.get(run_id=run_id)
         result = edit(
@@ -442,30 +443,30 @@ def sealed(
         *,
         refusals: WriteRefusals
 ) -> Dict[str, Any]:
-    """ Seal the revision a run is working in and open the next one.
+    """ Save the current revision, and add one that copies it.
 
         The fingerprint is the operation name, because the request has
         no other content.
 
         Args:
             connection (sqlite3.Connection):
-                Connection to write on.
+                The database connection to write to.
 
             run_id (str):
-                Run to seal the current revision of.
+                The ID of the run to save a revision of.
 
             key (str):
                 The idempotency key.
 
             principal_id (str):
-                Who sealed it.
+                The ID of the user who saved the revision.
 
             refusals (WriteRefusals):
                 The exceptions the caller raises.
 
         Raises:
             The exceptions in 'refusals', when there is no such run, the
-            run has no events to seal, or the key was used for a
+            run has no events to save, or the key was used for a
             different request.
 
         Returns:
@@ -476,7 +477,7 @@ def sealed(
     def seal_the_revision(
             open_connection: sqlite3.Connection
     ) -> Optional[Dict[str, Any]]:
-        """ Seal the current revision and return the one it opened. """
+        """ Save the current revision, and return the new one. """
         opened = seal(connection=open_connection, run_id=run_id)
 
         if opened is None:
@@ -522,19 +523,19 @@ def reverted(
 
         Args:
             connection (sqlite3.Connection):
-                Connection to write on.
+                The database connection to write to.
 
             run_id (str):
                 The run to revert.
 
             number (int):
-                Revision to go back to the contents of.
+                The number of the revision to copy.
 
             key (str):
                 The idempotency key.
 
             principal_id (str):
-                Who reverted it.
+                The ID of the user who reverted the run.
 
             refusals (WriteRefusals):
                 The exceptions the caller raises.

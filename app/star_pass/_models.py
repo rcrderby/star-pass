@@ -32,14 +32,14 @@ def _read_model(
         path: Path,
         description: str
 ) -> Any:
-    """ Read one YAML data model.
+    """ Read a YAML data model.
 
         Args:
             path (Path):
-                Full path to the model file.
+                The file's full path.
 
             description (str):
-                How to name the file in an error message.
+                The file's name, for an error message.
 
         Raises:
             ConfigurationError:
@@ -47,7 +47,7 @@ def _read_model(
 
         Returns:
             model (Any):
-                The parsed YAML content.
+                The data from the file.
     """
 
     try:
@@ -73,9 +73,9 @@ def _read_model(
 
 @cache
 def get_shifts_info() -> Any:
-    """ Return the Amplify shift data model.
+    """ Return the shift data model.
 
-        Reads the model once.  Raises an error if the file is missing.
+        Reads the model once. Raises an error if the file is missing.
 
         Args:
             None.
@@ -86,7 +86,7 @@ def get_shifts_info() -> Any:
 
         Returns:
             shifts_info (Any):
-                The parsed shift data model.
+                The data from the shift data model.
     """
 
     return _read_model(
@@ -99,8 +99,8 @@ def get_shifts_info() -> Any:
 def _get_role_label_model() -> dict:
     """ Return the Slack role label model.
 
-        The file is optional.  Without it, the summary uses the full
-        role text.  An invalid file raises an error.
+        The file is optional. Without it, the summary uses the full
+        role text. An invalid file raises an error.
 
         Args:
             None.
@@ -111,7 +111,8 @@ def _get_role_label_model() -> dict:
 
         Returns:
             model (dict):
-                The parsed model, or an empty dict when absent.
+                The data from the model, or an empty dictionary if there
+                is no file.
     """
 
     if not _defaults.SLACK_ROLE_LABELS_FILE.is_file():
@@ -124,7 +125,7 @@ def _get_role_label_model() -> dict:
 
 
 def get_slack_role_labels() -> dict:
-    """ Return the short label for each role, keyed on the role.
+    """ Return the short label for each role.
 
         A role without a label uses its full text.
 
@@ -133,7 +134,7 @@ def get_slack_role_labels() -> dict:
 
         Returns:
             labels (dict):
-                Role text mapped to its short form.
+                Each role and its short label.
     """
 
     return _get_role_label_model().get('labels') or {}
@@ -147,7 +148,7 @@ def get_slack_default_role_label() -> str:
 
         Returns:
             label (str):
-                The configured default, or 'Officials'.
+                The default label, or 'Officials'.
     """
 
     return _get_role_label_model().get('default') or 'Officials'

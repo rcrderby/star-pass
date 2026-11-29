@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-""" Running work in the background, and recording what it reported.
+""" Run jobs in the background and record their events.
 
     'JobReporter' saves progress to a job's event log.
 
@@ -7,8 +7,8 @@
 
     The API service and the command line both run jobs.
 
-    Do not share a SQLite connection between threads.  Each job opens
-    and closes its own connection.  With write-ahead logging, requests
+    Do not share a SQLite connection between threads. Each job opens
+    and closes its own connection. With write-ahead logging, requests
     can read while a job writes.
 """
 
@@ -34,15 +34,15 @@ JOB_WORKERS = _defaults.JOB_WORKERS
 # The name of job threads, for use in stack traces.
 THREAD_NAME_PREFIX = 'star-pass-job'
 
-# The message for an unexpected error.  Store the messages only of
-# 'ValidationError' and 'UpstreamError'.  Other messages can include
+# The message for an unexpected error. Store the messages only of
+# 'ValidationError' and 'UpstreamError'. Other messages can include
 # credentials or volunteers' data, so write them only to the log.
 UNEXPECTED_DETAIL = (
     'The job failed unexpectedly. The reason is in the service log.'
 )
 
-# The message for a configuration error.  Do not store the error's
-# message, because the API returns it.  Write it only to the log.
+# The message for a configuration error. Do not store the error's
+# message, because the API returns it. Write it only to the log.
 CONFIGURATION_DETAIL = (
     'The service is not configured correctly. The reason is in the '
     'service log.'
@@ -63,14 +63,14 @@ class JobReporter(Reporter):
             jobs: JobRepository,
             job_id: str
     ) -> None:
-        """ Record against one job.
+        """ Record a job's events.
 
             Args:
                 jobs (JobRepository):
-                    Where the events are written.
+                    The database connection to write to.
 
                 job_id (str):
-                    Job the events belong to.
+                    The job's ID.
 
             Returns:
                 None.
@@ -84,7 +84,7 @@ class JobReporter(Reporter):
             kind: str,
             **payload: Any
     ) -> None:
-        """ Write one event.
+        """ Record an event.
 
             Args:
                 kind (str):
@@ -110,14 +110,14 @@ class JobReporter(Reporter):
             step: str,
             subject: str = ''
     ) -> None:
-        """ A named unit of work began.
+        """ A step started.
 
-            Stores the step's ID and its subject.  Clients create the
+            Stores the step's ID and its subject. Clients create the
             text.
 
             Args:
                 step (str):
-                    Which one, from 'STEPS'.
+                    The step's name, from 'STEPS'.
 
                 subject (str, optional):
                     The step's subject, or an empty string.
@@ -133,7 +133,7 @@ class JobReporter(Reporter):
         )
 
     def step_finished(self) -> None:
-        """ The step most recently started completed.
+        """ The current step finished.
 
             Args:
                 None.
@@ -145,9 +145,9 @@ class JobReporter(Reporter):
         return self._record(kind='step_finished')
 
     def step_failed(self) -> None:
-        """ The step most recently started did not complete.
+        """ The current step failed.
 
-            Records the failed step.  The exception ends the job.
+            Records the failed step. The exception ends the job.
 
             Args:
                 None.
@@ -162,11 +162,11 @@ class JobReporter(Reporter):
             self,
             opportunities: int
     ) -> None:
-        """ The run began sending shift data to Amplify.
+        """ The send started.
 
             Args:
                 opportunities (int):
-                    How many opportunities the send will work through.
+                    The number of opportunities in the send.
 
             Returns:
                 None.
@@ -181,7 +181,7 @@ class JobReporter(Reporter):
             self,
             payload: List[Dict[str, Any]]
     ) -> None:
-        """ A Slack post was prepared but not sent.
+        """ Check mode created a Slack message, but did not post it.
 
             Stores the number of blocks, and not the blocks.
 
@@ -199,7 +199,8 @@ class JobReporter(Reporter):
         )
 
     def summary_skipped(self) -> None:
-        """ There were no shifts in the window, so there was no message.
+        """ There were no shifts in the summary's dates, so there was no
+            message.
 
             Args:
                 None.
@@ -214,9 +215,9 @@ class JobReporter(Reporter):
             self,
             batch: ShiftBatch
     ) -> None:
-        """ One opportunity's turn in the send is over.
+        """ The send finished with an opportunity.
 
-            Stores the shifts, and not the request body.  Stores the
+            Stores the shifts, and not the request body. Stores the
             need ID as text in 'needId', the field name that the API
             uses.
 
@@ -241,9 +242,9 @@ class JobReporter(Reporter):
 
 
 class JobRunner:
-    """ Runs a job's work on a thread and records how it ended.
+    """ Runs each job on a thread, and records its result.
 
-        Queues each job and returns before it finishes.  Runs one job at
+        Queues each job and returns before it finishes. Runs one job at
         a time by default.
     """
 
@@ -252,11 +253,11 @@ class JobRunner:
             connect: Callable[[], sqlite3.Connection],
             workers: int = JOB_WORKERS
     ) -> None:
-        """ Prepare to run jobs.
+        """ Create a thread pool for jobs.
 
             Args:
                 connect (Callable[[], sqlite3.Connection]):
-                    A function that opens a connection.  Each job calls
+                    A function that opens a connection. Each job calls
                     it on its own thread.
 
                 workers (int, optional):
@@ -278,19 +279,19 @@ class JobRunner:
             job_id: str,
             work: Callable[[Reporter], None]
     ) -> 'Future[None]':
-        """ Run a queued job's work, and return without waiting for it.
+        """ Start a queued job, and return before it finishes.
 
             Args:
                 job_id (str):
-                    Job to run, which must be queued.
+                    The ID of a queued job.
 
                 work (Callable[[Reporter], None]):
-                    The function to run on a worker thread.  It uses a
+                    The function to run on a worker thread. It uses a
                     reporter to record its progress.
 
             Returns:
                 future (Future[None]):
-                    A future that completes when the job ends.  API
+                    A future that completes when the job ends. API
                     clients use the job's status and events instead.
         """
 
@@ -304,12 +305,13 @@ class JobRunner:
             self,
             wait: bool = True
     ) -> None:
-        """ Stop accepting jobs, and optionally wait for the current one.
+        """ Stop accepting jobs, and optionally wait for the active
+            ones.
 
             Args:
                 wait (bool, optional):
                     Whether to wait for running jobs to finish and
-                    record their results.  Defaults to True.
+                    record their results. Defaults to True.
 
             Returns:
                 None.
@@ -324,14 +326,14 @@ class JobRunner:
             job_id: str,
             work: Callable[[Reporter], None]
     ) -> None:
-        """ Start the job, do the work, and record the outcome.
+        """ Start a job, run it, and record its result.
 
             Args:
                 job_id (str):
-                    Job being run.
+                    The job's ID.
 
                 work (Callable[[Reporter], None]):
-                    What to do.
+                    The function to run.
 
             Returns:
                 None.
@@ -360,17 +362,17 @@ class JobRunner:
             job_id: str,
             work: Callable[[Reporter], None]
     ) -> None:
-        """ Do the work and record whether it succeeded.
+        """ Run a job's function, and record whether it succeeded.
 
             Args:
                 jobs (JobRepository):
-                    Where the outcome is recorded.
+                    The repository that records the result.
 
                 job_id (str):
-                    Job being run.
+                    The job's ID.
 
                 work (Callable[[Reporter], None]):
-                    What to do.
+                    The function to run.
 
             Returns:
                 None.
@@ -398,7 +400,7 @@ class JobRunner:
             )
 
         except StarPassError as error:
-            # This message is safe to store.  It is already redacted.
+            # This message is safe to store. It is already redacted.
             message = f'Job ID {job_id} failed: {error}'
             logger.error(message)
             jobs.finish(
@@ -408,7 +410,7 @@ class JobRunner:
             )
 
         # Catch unexpected errors, so that the job does not stay
-        # 'running'.  Do not store the error's message.
+        # 'running'. Do not store the error's message.
         except Exception as error:  # pylint: disable=broad-except
             message = f'Job ID {job_id} failed unexpectedly: {error!r}'
             logger.exception(message)

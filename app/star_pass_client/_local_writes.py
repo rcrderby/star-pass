@@ -5,9 +5,9 @@
     Amplify.
 
     A local job runs before its operation returns, and the operation
-    returns the finished job.  Records match the API service's records.
+    returns the finished job. Records match the API service's records.
 
-    The job's holder is the command line.  The API service and the
+    The job's holder is the command line. The API service and the
     command line each end only their own unfinished jobs.
 
     'LocalClient' inherits from this class.
@@ -60,10 +60,10 @@ from ._client import ApiProblem
 
 # Constants
 # The status code for an operation that runs a job, which matches the
-# API's status code.  A local job is already finished.
+# API's status code. A local job is already finished.
 ACCEPTED = 202
 
-# The principal ID for local writes.  It must be different from the
+# The principal ID for local writes. It must be different from the
 # API's principal ID, to show which one made each change.
 LOCAL_PRINCIPAL_ID = 'local-cli'
 
@@ -87,15 +87,16 @@ class LocalWrites:
 
     @contextmanager
     def _writing(self) -> Iterator[sqlite3.Connection]:
-        """ Open a connection for a write, after sweeping up.
+        """ Open a connection for a write, and mark any interrupted
+            jobs.
 
             First ends any unfinished jobs from an earlier command line
-            process.  The API service does this at startup.
+            process. The API service does this at startup.
 
             Ends only the command line's jobs, because the API service
             may have an active send.
 
-            Do not run two write commands at the same time.  The second
+            Do not run two write commands at the same time. The second
             command ends the first command's job.
 
             Args:
@@ -140,11 +141,11 @@ class LocalWrites:
 
             Args:
                 body (Dict[str, Any]):
-                    Which calendar to collect, and over which days.
+                    The calendar and the date range.
 
             Raises:
                 ApiProblem:
-                    If the calendar or the window is invalid.
+                    If the calendar or the date range is invalid.
 
                 StarPassError:
                     If the collection fails.
@@ -192,11 +193,11 @@ class LocalWrites:
             run_id: str,
             reporter: Reporter
     ) -> None:
-        """ Collect a run on a connection of the job's own.
+        """ Collect a run with its own database connection.
 
             Args:
                 run_id (str):
-                    Run to collect into.
+                    The ID of the run to collect events into.
 
                 reporter (Reporter):
                     Records the job's progress.
@@ -234,7 +235,7 @@ class LocalWrites:
 
             Raises:
                 ApiProblem:
-                    If the calendar or the window is invalid.
+                    If the calendar or the date range is invalid.
 
             Returns:
                 None.
@@ -271,7 +272,7 @@ class LocalWrites:
 
             Args:
                 run_id (str):
-                    Run to delete.
+                    The run's ID.
 
             Raises:
                 ApiProblem:
@@ -303,13 +304,13 @@ class LocalWrites:
             run_id: str,
             body: Dict[str, Any]
     ) -> Dict[str, Any]:
-        """ Collect a run's window again.
+        """ Collect a run's date range again.
 
             Refuses the same runs as the API.
 
             Args:
                 run_id (str):
-                    Run to collect again.
+                    The run's ID.
 
                 body (Dict[str, Any]):
                     The number of changes the caller confirmed.
@@ -380,14 +381,14 @@ class LocalWrites:
             body: Dict[str, Any],
             headers: Dict[str, str]
     ) -> Dict[str, Any]:
-        """ Send a run's outstanding shifts to Amplify.
+        """ Send a run's missing shifts to Amplify.
 
             Makes the same checks as the API, and uses the idempotency
             key. Records the send with the 'local-cli' principal ID.
 
             Args:
                 run_id (str):
-                    Run to send.
+                    The ID of the run to send.
 
                 body (Dict[str, Any]):
                     The number of shifts the caller confirmed.
@@ -472,13 +473,13 @@ class LocalWrites:
 
             Args:
                 connection (sqlite3.Connection):
-                    The database to read.
+                    The database connection to read from.
 
                 run_id (str):
-                    Run to send.
+                    The ID of the run to send.
 
                 expected (int):
-                    How many shifts the caller was shown.
+                    The number of shifts in the caller's preview.
 
             Raises:
                 ApiProblem:
@@ -510,17 +511,17 @@ class LocalWrites:
             reporter: Reporter,
             key: str
     ) -> None:
-        """ Send a run on a connection of the job's own.
+        """ Send a run with its own database connection.
 
             Args:
                 run_id (str):
-                    Run to send.
+                    The ID of the run to send.
 
                 reporter (Reporter):
                     Records the job's progress.
 
                 key (str):
-                    The key the send is made under.
+                    The send's idempotency key.
 
             Raises:
                 StarPassError:
@@ -547,12 +548,12 @@ class LocalWrites:
     ) -> Dict[str, Any]:
         """ Resume an interrupted job.
 
-            Makes the same checks as the API.  The command line becomes
+            Makes the same checks as the API. The command line becomes
             the job's holder, so the API service does not end the job.
 
             Args:
                 job_id (str):
-                    Job to run again.
+                    The job's ID.
 
             Raises:
                 ApiProblem:
@@ -602,11 +603,11 @@ class LocalWrites:
             work: Callable[..., None],
             reporter: Reporter
     ) -> None:
-        """ Run resumed work on a connection of the job's own.
+        """ Resume a job with its own database connection.
 
             Args:
                 work (Callable[..., None]):
-                    What resuming the job runs.
+                    The function that runs the resumed job.
 
                 reporter (Reporter):
                     Records the job's progress.

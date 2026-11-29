@@ -30,13 +30,13 @@ export const FILTER_SELECTS = {
   repeated: (event) => event.duplicateOf !== null
 };
 
-/** Return one banner.
+/** Return a banner.
  *
  * @param {Object} options The banner's content and style.
  * @param {string} options.tone The banner's class.
- * @param {string} options.glyph Icon beside the words.
+ * @param {string} options.glyph The icon's name.
  * @param {string} options.words The banner's text.
- * @param {HTMLElement} [options.action] A control at its right.
+ * @param {HTMLElement} [options.action] A button on the right.
  * @returns {HTMLElement} The banner.
  */
 function banner({ tone, glyph, words, action = null }) {
@@ -49,11 +49,11 @@ function banner({ tone, glyph, words, action = null }) {
   );
 }
 
-/** Return the toggle that narrows the table to what a banner counted.
+/** Return the button that shows only a banner's events.
  *
  * @param {boolean} on Whether the filter is on.
- * @param {Function} onToggle What pressing it does.
- * @returns {HTMLElement} The toggle.
+ * @param {Function} onToggle Turns the filter on or off.
+ * @returns {HTMLElement} The button.
  */
 function showOnlyThese(on, onToggle) {
   return el(
@@ -72,10 +72,10 @@ function showOnlyThese(on, onToggle) {
   );
 }
 
-/** Return the control that opens the job a run was left with.
+/** Return the button that opens an interrupted job.
  *
- * @param {Function} onSee What pressing it does.
- * @returns {HTMLElement} The control.
+ * @param {Function} onSee Opens the job or the tab.
+ * @returns {HTMLElement} The button.
  */
 function seeWhatHappened(onSee) {
   return el(
@@ -86,10 +86,10 @@ function seeWhatHappened(onSee) {
   );
 }
 
-/** Return the control that opens the Sent tab.
+/** Return the button that opens the Sent tab.
  *
- * @param {Function} onSee What pressing it does.
- * @returns {HTMLElement} The control.
+ * @param {Function} onSee Opens the job or the tab.
+ * @returns {HTMLElement} The button.
  */
 function seeWhatWasSent(onSee) {
   return el(
@@ -103,10 +103,10 @@ function seeWhatWasSent(onSee) {
 /** Return the run's banners, in order.
  *
  * @param {Object} state The screen's state.
- * @param {Object} handlers What the filters do.
+ * @param {Object} handlers The banners' handlers.
  * @param {Function} handlers.onSeeInterrupted Opens the interrupted
  *     job.
- * @param {Function} handlers.onSeeSent Open the Sent tab.
+ * @param {Function} handlers.onSeeSent Opens the Sent tab.
  * @returns {Array<HTMLElement>} The banners.
  */
 export function reviewBanners(state, handlers) {

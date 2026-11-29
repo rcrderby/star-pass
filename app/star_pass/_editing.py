@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-""" Editing the events in a run's current revision.
+""" Edit the events in a run's current revision.
 
-    Each call applies a list of operations.  An operation on many events
+    Each call applies a list of operations. An operation on many events
     adds one change log entry.
 
     The API and the command line use the same code to edit a run.
@@ -64,26 +64,26 @@ class Operation:
 
         Attributes:
             op (str):
-                Which operation, from 'OPERATIONS'.
+                The operation's name, from 'OPERATIONS'.
 
             event_ids (Tuple[str, ...]):
                 The IDs of the events to change.
 
             category (str, optional):
-                Category to set, for 'set_category'.
+                The category to set, for 'set_category'.
 
             time (str, optional):
                 The time for 'set_start' and 'set_end', as 'HH:MM'.
 
             need_id (str, optional):
-                The need ID of the role for 'set_slots'.  An event's
+                The need ID of the role for 'set_slots'. An event's
                 roles can have different volunteer counts.
 
             slots (int, optional):
-                Volunteers wanted, for 'set_slots'.
+                The volunteer count, for 'set_slots'.
 
             minutes (int, optional):
-                The number of minutes for 'nudge'.  A negative number
+                The number of minutes for 'nudge'. A negative number
                 makes the shift earlier.
     """
 
@@ -98,17 +98,17 @@ class Operation:
 
 @dataclass(frozen=True)
 class Edit:
-    """ What applying operations produced.
+    """ The result of one or more operations.
 
         Attributes:
             events (Tuple[Event, ...]):
                 The revision's events, in order.
 
             removed (Tuple[str, ...]):
-                Identifiers of the events the operations took out.
+                The IDs of the events that were removed.
 
             entries (Tuple[LogEntry, ...]):
-                An entry for each operation.  The caller saves these to
+                An entry for each operation. The caller saves these to
                 the change log.
     """
 
@@ -126,10 +126,10 @@ class _Result:
                 The change log entry.
 
             changed (Dict[str, Event]):
-                The changed events, by ID.  Empty for 'remove'.
+                The changed events, by ID. Empty for 'remove'.
 
             removed (Tuple[str, ...]):
-                Identifiers it took out of the revision.
+                The IDs of the events that were removed.
     """
 
     entry: LogEntry
@@ -140,17 +140,17 @@ class _Result:
 def _named(
         events: Sequence[Event]
 ) -> str:
-    """ Return what to call a set of events in a refusal.
+    """ Return the text for one or more events in an error message.
 
-        Used in error messages.  '_recorded' creates change log entries.
+        Used in error messages. '_recorded' creates change log entries.
 
         Args:
             events (Sequence[Event]):
-                The events a refusal is about.
+                The events in the error message.
 
         Returns:
             name (str):
-                The title in quotes, or a count.
+                The event's title in quotes, or the number of events.
     """
 
     if len(events) == 1:
@@ -164,9 +164,9 @@ def _recorded(
         events: Sequence[Event],
         **values: Any
 ) -> LogEntry:
-    """ Return what an operation writes to the change log.
+    """ Return the change log entry for an operation.
 
-        Stores the title of one event, or the number of events.  Clients
+        Stores the title of one event, or the number of events. Clients
         use this to create the entry's text.
 
         Args:
@@ -174,14 +174,14 @@ def _recorded(
                 The action, one of 'LOG_ACTIONS'.
 
             events (Sequence[Event]):
-                The events it applied to.
+                The events the operation changed.
 
             **values:
                 The action's values, by 'LogEntry' field.
 
         Returns:
             entry (LogEntry):
-                The entry, less the identity the repository stamps on.
+                The entry, without the values that the repository adds.
     """
 
     return LogEntry(
@@ -246,9 +246,9 @@ def _unassign(
         events: Sequence[Event],
         context: EditContext
 ) -> '_Result':
-    """ Put the named events back to having no opportunity.
+    """ Remove the events' opportunities.
 
-        Allows only an event whose title did not match a category.  To
+        Allows only an event whose title did not match a category. To
         prevent a matched event from creating a shift, remove it from
         the revision.
     """
@@ -285,7 +285,7 @@ def _set_start(
         events: Sequence[Event],
         context: EditContext
 ) -> '_Result':
-    """ Set where the named events' shifts start. """
+    """ Set the shift start time of each event. """
 
     del context
     time = required(value=operation.time, name='time', op=operation.op)
@@ -312,7 +312,7 @@ def _set_end(
         events: Sequence[Event],
         context: EditContext
 ) -> '_Result':
-    """ Set where the named events' shifts end. """
+    """ Set the shift end time of each event. """
 
     del context
     time = required(value=operation.time, name='time', op=operation.op)
@@ -339,7 +339,7 @@ def _nudge(
         events: Sequence[Event],
         context: EditContext
 ) -> '_Result':
-    """ Move the named events' shifts by a number of minutes. """
+    """ Move the shift times of each event by a number of minutes. """
 
     del context
     minutes = required(
@@ -421,7 +421,7 @@ def _undo(
         events: Sequence[Event],
         context: EditContext
 ) -> '_Result':
-    """ Put the named events back as collection produced them. """
+    """ Restore the events to their collected values. """
 
     del operation
 
@@ -457,14 +457,14 @@ def _apply_one(
         events: Sequence[Event],
         context: EditContext
 ) -> '_Result':
-    """ Return what one operation does to the events it names.
+    """ Apply one operation to its events.
 
         Args:
             operation (Operation):
                 The operation.
 
             events (Sequence[Event]):
-                The events it names, in the revision's order.
+                The operation's events, in the revision's order.
 
             context (EditContext):
                 The calendar and the object that reads the data model.
@@ -476,7 +476,8 @@ def _apply_one(
 
         Returns:
             result (_Result):
-                What changed, what was removed, and the line to log.
+                The changed events, the removed events, and the log
+                entry.
     """
 
     handler = HANDLERS.get(operation.op)
@@ -502,10 +503,10 @@ def apply(
         calendar: str,
         helpers: Optional[Helpers] = None
 ) -> Edit:
-    """ Return what a call's operations do to a revision's events.
+    """ Apply a request's operations to a revision's events.
 
-        Applies the operations in order.  Each operation uses the
-        results of the previous operation.  Does not change the
+        Applies the operations in order. Each operation uses the
+        results of the previous operation. Does not change the
         database.
 
         Args:
@@ -513,13 +514,13 @@ def apply(
                 The operations, in order.
 
             events (Sequence[Event]):
-                The revision's events, in the order they are read.
+                The revision's events, in order.
 
             calendar (str):
                 The run's calendar.
 
             helpers (Helpers, optional):
-                Reads the data model.  Defaults to None, which creates a
+                Reads the data model. Defaults to None, which creates a
                 new 'Helpers'.
 
         Raises:
@@ -582,14 +583,14 @@ def _selected(
         operation: Operation,
         current: Dict[str, Event]
 ) -> List[Event]:
-    """ Return the events an operation names, in the revision's order.
+    """ Return an operation's events, in the revision's order.
 
         Args:
             operation (Operation):
                 The operation.
 
             current (Dict[str, Event]):
-                The events as they stand, by ID.
+                The current events, by ID.
 
         Raises:
             ValidationError:
@@ -598,7 +599,7 @@ def _selected(
 
         Returns:
             events (List[Event]):
-                The events it applies to.
+                The operation's events.
     """
 
     if not operation.event_ids:
@@ -632,7 +633,8 @@ def edit(
         operations: Sequence[Operation],
         principal_id: str
 ) -> Optional[Tuple[List[Event], List[LogEntry]]]:
-    """ Apply operations to a run's current revision and store them.
+    """ Apply operations to a run's current revision, and save the
+        result.
 
         The API and the command line both use this function.
 
@@ -640,16 +642,16 @@ def edit(
 
         Args:
             connection (sqlite3.Connection):
-                Connection to write on.
+                The database connection to write to.
 
             run_id (str):
-                Run whose current revision to edit.
+                The ID of the run to edit.
 
             operations (Sequence[Operation]):
                 The operations, in order.
 
             principal_id (str):
-                Who did it.
+                The ID of the user who made the change.
 
         Raises:
             ValidationError:

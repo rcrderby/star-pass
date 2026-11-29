@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """ Endpoints that test the service's credentials.
 
-    Tests the Amplify credential and the League Calendar key.  Do not
+    Tests the Amplify credential and the League Calendar key. Do not
     add an endpoint that changes a credential.
 
     Returns each test's result and the credential's last four
-    characters.  Do not return any other part of a credential.
+    characters. Do not return any other part of a credential.
 
     Each caller has a rate limit, because each test sends an upstream
     request.
@@ -35,15 +35,16 @@ router = APIRouter(tags=[_defaults.API_TAG_SERVICE])
 
 
 def per_window(seconds: float) -> str:
-    """ Name a rate limit's window, such as 'minute' or '30 seconds'.
+    """ Return the name of a rate limit period, such as 'minute' or '30
+        seconds'.
 
         Args:
             seconds (float):
-                The window's length.
+                The length of the period.
 
         Returns:
             window (str):
-                The window, worded to follow "per".
+                The text to use after "every" or "per".
     """
 
     whole = int(seconds)
@@ -57,7 +58,7 @@ def per_window(seconds: float) -> str:
     return f'{whole} seconds'
 
 
-# The message for a caller who exceeds the rate limit.  The
+# The message for a caller who exceeds the rate limit. The
 # 'Retry-After' header has the time to wait.
 TOO_OFTEN = (
     f'You have used all {_defaults.CREDENTIAL_TEST_ATTEMPTS} tests allowed '
@@ -65,7 +66,7 @@ TOO_OFTEN = (
     'again later.'
 )
 
-# The rate limits.  Each credential has its own limit.
+# The rate limits. Each credential has its own limit.
 TESTS = RateLimit(
     allowed=_defaults.CREDENTIAL_TEST_ATTEMPTS,
     window_seconds=_defaults.CREDENTIAL_TEST_WINDOW_SECONDS
@@ -80,14 +81,14 @@ def claim_or_refuse(
         limit: RateLimit,
         principal: Principal
 ) -> None:
-    """ Count one test against a caller, or refuse it.
+    """ Count a caller's credential test, or refuse it.
 
         Args:
             limit (RateLimit):
-                The allowance the test is counted against.
+                The credential test's rate limit.
 
             principal (Principal):
-                The caller it is counted for.
+                The caller to count the test for.
 
         Raises:
             HTTPException:
@@ -123,11 +124,11 @@ def claim_or_refuse(
 async def test_credential(
         principal: Principal = requires(SCOPE_CONFIG_READ)
 ) -> CredentialView:
-    """ Report whether Amplify accepts the configured credential.
+    """ Return whether Amplify accepts the configured token.
 
         Args:
             principal (Principal):
-                The authenticated caller.  The rate limit applies to
+                The authenticated caller. The rate limit applies to
                 each caller.
 
         Raises:
@@ -136,7 +137,7 @@ async def test_credential(
 
         Returns:
             checked (CredentialView):
-                Whether it works, and its last four characters.
+                Whether the token works, and its last four characters.
     """
 
     claim_or_refuse(limit=TESTS, principal=principal)
@@ -171,11 +172,11 @@ async def test_credential(
 async def test_calendar_credential(
         principal: Principal = requires(SCOPE_CONFIG_READ)
 ) -> CalendarCredentialView:
-    """ Report whether each calendar accepts the configured key.
+    """ Return whether each calendar accepts the configured key.
 
         Args:
             principal (Principal):
-                The authenticated caller.  The rate limit applies to
+                The authenticated caller. The rate limit applies to
                 each caller.
 
         Raises:

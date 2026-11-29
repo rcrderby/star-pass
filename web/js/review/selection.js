@@ -1,4 +1,4 @@
-/* What you can do to several rows at once.
+/* The toolbar for the selected events.
  *
  * Shown below the main toolbar, so that the user can search and change
  * the selection.
@@ -22,10 +22,10 @@ const NO_SHARED_ROLE = (
   + 'count, select events that share one.'
 );
 
-/** Return the events the selection names.
+/** Return the selected events.
  *
  * @param {Object} state The screen's state.
- * @returns {Array<Object>} Them, in the run's own order.
+ * @returns {Array<Object>} The events, in the run's order.
  */
 function selected(state) {
   return state.events.filter((event) => state.selection.has(event.id));
@@ -37,7 +37,7 @@ function selected(state) {
  * include others.
  *
  * @param {Object} state The screen's state.
- * @returns {Array<string>} Their identifiers.
+ * @returns {Array<string>} The events' IDs.
  */
 export function undoable(state) {
   return selected(state)
@@ -45,14 +45,14 @@ export function undoable(state) {
     .map((event) => event.id);
 }
 
-/** Return the opportunities every selected event serves.
+/** Return the opportunities that the selected events share.
  *
  * Returns only the roles that every selected event has. The service
  * refuses the entire 'set_slots' operation if an event does not have
  * the role.
  *
  * @param {Array<Object>} events The selected events.
- * @returns {Array<string>} Need IDs, in the first event's own order.
+ * @returns {Array<string>} The need IDs, in the first event's order.
  */
 function sharedRoles(events) {
   const [first, ...rest] = events;
@@ -68,7 +68,7 @@ function sharedRoles(events) {
     ));
 }
 
-/** Return the slots controls: which opportunity, and how many.
+/** Return the fields for an opportunity and its volunteer count.
  *
  * Each role has its own field, because its volunteer count can be
  * different.
@@ -76,11 +76,11 @@ function sharedRoles(events) {
  * The field is cleared after use, because the selected events can have
  * different counts.
  *
- * @param {Array<string>} shared Need IDs every selected event serves.
- * @param {Map} opportunities What each need ID is called.
- * @param {boolean} busy Whether a call is in flight.
- * @param {Function} onSetSlots What applying does.
- * @returns {HTMLElement} The pair, wrapped so they wrap together.
+ * @param {Array<string>} shared The need IDs that the events share.
+ * @param {Map} opportunities The opportunities, by need ID.
+ * @param {boolean} busy Whether a request is in progress.
+ * @param {Function} onSetSlots Sets the volunteer count.
+ * @returns {HTMLElement} The fields, which wrap together.
  */
 function slotsControls(shared, opportunities, busy, onSetSlots) {
   const none = shared.length === 0;
@@ -132,12 +132,12 @@ function slotsControls(shared, opportunities, busy, onSetSlots) {
   );
 }
 
-/** Return the toolbar shown while rows are selected.
+/** Return the toolbar for the selected events.
  *
  * @param {Object} state The screen's state.
  * @param {Object} context The table's data, which has the categories
  *     and opportunities.
- * @param {Object} handlers What each control does.
+ * @param {Object} handlers The toolbar's handlers.
  * @param {number} hidden The number of selected events that are hidden.
  * @returns {HTMLElement} The toolbar.
  */

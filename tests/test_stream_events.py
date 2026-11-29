@@ -2,7 +2,7 @@
 """ Tests for reading events from a stream.
 
     Only the remote client reads this format, because the local client
-    reads the database.  Other tests check that both clients return the
+    reads the database. Other tests check that both clients return the
     same events.
 """
 
@@ -61,7 +61,7 @@ class TestReadingAFrame:
     def test_the_break_between_data_lines_is_part_of_the_value(
         self
     ) -> None:
-        # Join the lines with a newline.  Otherwise, '1' and '2' would
+        # Join the lines with a newline. Otherwise, '1' and '2' would
         # become 12, which is a valid number.
         with pytest.raises(StreamProtocolError):
             read(['event: progress', 'data: {"done": 1', 'data: 2}', ''])
@@ -80,7 +80,7 @@ class TestReadingAFrame:
 
 class TestWhatIsNotAnEvent:
     def test_a_comment_reports_nothing(self) -> None:
-        # How the stream stays open while a job is quiet.
+        # These comments keep the stream open.
         assert not read([': keep-alive', ''])
 
     def test_a_comment_between_frames_leaves_them_alone(self) -> None:

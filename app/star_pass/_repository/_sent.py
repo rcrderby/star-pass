@@ -13,7 +13,7 @@ from .._records import SentShift, ShiftIdentity
 from ._common import insert_statement, Repository, utc_now
 
 # Constants
-# The columns to write, in the order of their values.  The first five
+# The columns to write, in the order of their values. The first five
 # are the primary key: the run ID and the fields of a 'ShiftIdentity'.
 SENT_SHIFT_COLUMNS = (
     'run_id',
@@ -34,7 +34,7 @@ logger = get_logger(__name__)
 def _to_sent_shift(
         row: sqlite3.Row
 ) -> SentShift:
-    """ Build a sent shift record from a row.
+    """ Create a sent shift from a row.
 
         Args:
             row (sqlite3.Row):
@@ -42,7 +42,7 @@ def _to_sent_shift(
 
         Returns:
             shift (SentShift):
-                The shift the row describes.
+                The sent shift.
     """
 
     return SentShift(
@@ -59,7 +59,7 @@ def _to_sent_shift(
 
 
 class SentShiftRepository(Repository):
-    """ The rows a run's sends created.
+    """ Store the shifts that runs created in Amplify.
 
         Record each batch only after its request to Amplify succeeds.
 
@@ -75,43 +75,43 @@ class SentShiftRepository(Repository):
             idempotency_key: str,
             slots: Optional[Sequence[int]] = None
     ) -> List[SentShift]:
-        """ Record shifts a send has created.
+        """ Record the shifts a send created.
 
             A shift that is already recorded raises an error.
 
             Args:
                 run_id (str):
-                    Run whose send created them.
+                    The run's ID.
 
                 identities (Sequence[ShiftIdentity]):
                     The created shifts' need IDs, dates, start times,
                     and end times.
 
                 principal_id (str):
-                    Who sent them.
+                    The ID of the user who sent the shifts.
 
                 idempotency_key (str):
                     The send's idempotency key.
 
                 slots (Sequence[int], optional):
-                    Volunteer count for each shift, in the order of
-                    'identities'.  Defaults to None, which records no
-                    counts.
+                    The volunteer count for each shift, in the same
+                    order as 'identities'. Defaults to None, which does
+                    not record them.
 
             Raises:
                 ValueError:
-                    If 'slots' and 'identities' differ in length.
+                    If 'slots' and 'identities' have different lengths.
 
                 ValidationError:
-                    If there is no such run, or one of the shifts is
-                    already recorded.
+                    If the run does not exist, or a shift is already
+                    recorded.
 
                 UpstreamError:
                     If the record cannot be written.
 
             Returns:
                 shifts (List[SentShift]):
-                    The records as stored, in the order supplied.
+                    The records, in the same order as 'identities'.
         """
 
         wanted: Sequence[Optional[int]] = (
@@ -181,7 +181,7 @@ class SentShiftRepository(Repository):
 
             Args:
                 run_id (str):
-                    Run to read the record of.
+                    The run's ID.
 
             Raises:
                 UpstreamError:
@@ -189,7 +189,7 @@ class SentShiftRepository(Repository):
 
             Returns:
                 identities (Set[ShiftIdentity]):
-                    Every shift the run has created.
+                    The shifts the run created.
         """
 
         rows = query(
@@ -222,7 +222,7 @@ class SentShiftRepository(Repository):
 
             Args:
                 run_id (str):
-                    Run to read the record of.
+                    The run's ID.
 
             Raises:
                 UpstreamError:
@@ -230,7 +230,7 @@ class SentShiftRepository(Repository):
 
             Returns:
                 shifts (List[SentShift]):
-                    Every shift the run created.
+                    The shifts the run created.
         """
 
         rows = query(

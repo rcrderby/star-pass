@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-""" Pulling an event the search missed into a run.
+""" Tests for adding an uncollected event to a run.
 
-    Other tests cover shift times and collections.  These tests check
+    Other tests cover shift times and collections. These tests check
     that an added event matches a collected one, which events can be
     added, and that a refusal makes no changes.
 """
@@ -47,7 +47,7 @@ EVENT_DATE = '2026-09-11'
 EVENT_START = '18:00'
 EVENT_END = '19:00'
 
-# What its category makes of those times.
+# The shift times after the category's offsets.
 SHIFT_START = '17:45'
 SHIFT_END = '19:30'
 
@@ -67,7 +67,8 @@ def fixture_run(
     revisions: Any,
     other_run_id: str
 ) -> str:
-    """ Return a run on the calendar whose model matches the title.
+    """ Return a run for the calendar with a model that matches the
+        title.
 
         Uses the "events" calendar, which has the category.
     """
@@ -84,7 +85,7 @@ def fixture_missed(
     """ Return a function that adds an uncollected event. """
 
     def record(**overrides: Any) -> str:
-        """ Store the row, replacing any overridden field. """
+        """ Store an uncollected event with the fields in 'overrides'. """
         fields: dict = {
             'id': EVENT_ID,
             'reason': UNCOLLECTED_SEARCH,
@@ -110,14 +111,14 @@ def fixture_add(
     amplify_holds: Callable[..., list],
     run: str
 ) -> Callable[..., Any]:
-    """ Return a way to pull one event into the run.
+    """ Return a function that adds an event to the run.
 
         Amplify returns a title for every opportunity.
     """
     asked = amplify_holds()
 
     def pull(event_id: str = EVENT_ID, run_id: str = '') -> Any:
-        """ Pull the event in and return what was added. """
+        """ Add the event, and return the result. """
         return add_event(
             connection=connection,
             run_id=run_id or run,
@@ -487,7 +488,7 @@ class TestARefusalWritesNothing:
         add: Callable[..., Any],
         missed: Callable[..., str]
     ) -> None:
-        """ Refuse one event, for a test about what was left behind. """
+        """ Refuse an event. """
         missed(reason=UNCOLLECTED_EXCLUDED)
 
         with pytest.raises(ValidationError):

@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-""" Every error the service returns, as a problem document.
+""" Return every error as a problem document.
 
     Every error is a problem document (RFC 9457), with a reference for
     the error's log entry.
 
-    A client error includes its reason.  A server error includes only a
-    fixed message and the reference.  Do not include the reason for a
+    A client error includes its reason. A server error includes only a
+    fixed message and the reference. Do not include the reason for a
     server error, because it can include credentials or volunteers'
     names.
 
-    Each core exception type has its own status code.  Use this module
+    Each core exception type has its own status code. Use this module
     for every error response.
 """
 
@@ -37,7 +37,7 @@ from star_pass._logging import get_logger
 # Constants
 PROBLEM_MEDIA_TYPE = 'application/problem+json'
 
-# The problem types.  Each is a URN, or 'about:blank' for a problem
+# The problem types. Each is a URN, or 'about:blank' for a problem
 # described by its status code.
 PROBLEM_TYPE_BLANK = 'about:blank'
 PROBLEM_TYPE_PREFIX = 'urn:star-pass:problem'
@@ -54,17 +54,17 @@ INTERNAL_DETAIL = 'The service could not complete the request.'
 
 @dataclass(frozen=True)
 class ProblemKind:
-    """ What kind of problem occurred, independent of the occasion.
+    """ The type of a problem.
 
         Attributes:
             status_code (int):
                 The HTTP status code.
 
             problem_type (str):
-                URI identifying the problem type.
+                The URI of the problem type.
 
             title (str):
-                Short summary of the type, stable across occurrences.
+                The problem type's title, which is always the same.
     """
 
     status_code: int
@@ -72,7 +72,7 @@ class ProblemKind:
     title: str
 
 
-# The kinds that are not tied to one of the core's exceptions.
+# The problem types that are not for a core exception.
 VALIDATION_KIND = ProblemKind(
     status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
     problem_type=PROBLEM_TYPE_VALIDATION,
@@ -121,11 +121,11 @@ def refusal(
                 The reason to show the caller.
 
             headers (Dict[str, str], optional):
-                Headers for the response.  Defaults to None.
+                Headers for the response. Defaults to None.
 
         Returns:
             error (HTTPException):
-                The error.  The handlers convert it to a problem
+                The error. The handlers convert it to a problem
                 document.
     """
 
@@ -233,29 +233,29 @@ def problem_document(
         problem_type: str = PROBLEM_TYPE_BLANK,
         extra: Optional[Dict[str, Any]] = None
 ) -> Dict[str, Any]:
-    """ Build a problem document.
+    """ Create a problem document.
 
         Args:
             status_code (int):
                 The HTTP status code.
 
             title (str):
-                A short summary of the problem type.  Each type always
+                A short summary of the problem type. Each type always
                 has the same title.
 
             detail (str):
-                What went wrong this time, written for the caller.
+                The message for this problem.
 
             problem_type (str, optional):
-                The problem type's URI.  Defaults to 'about:blank', for
+                The problem type's URI. Defaults to 'about:blank', for
                 a problem described by its status code.
 
             extra (Dict[str, Any], optional):
-                Further members to include.  Defaults to None.
+                Other fields to include. Defaults to None.
 
         Returns:
             document (Dict[str, Any]):
-                The document's members, reference included.
+                The document's fields, including its reference ID.
     """
 
     document: Dict[str, Any] = {
@@ -278,15 +278,15 @@ def problem_response(
 
         Args:
             document (Dict[str, Any]):
-                The document to send.
+                The problem document.
 
             headers (Dict[str, str], optional):
-                Headers for the response.  Defaults to None.  A 401
+                Headers for the response. Defaults to None. A 401
                 response requires a challenge header.
 
         Returns:
             response (JSONResponse):
-                The document, as 'application/problem+json'.
+                The response, with the type 'application/problem+json'.
     """
 
     return JSONResponse(
@@ -311,10 +311,10 @@ def _log_problem(
                 The request that failed.
 
             document (Dict[str, Any]):
-                The problem document that was returned.
+                The problem document in the response.
 
             reason (str):
-                What actually went wrong, including what was withheld.
+                The full reason, which may not be in the response.
 
         Returns:
             None.
@@ -344,7 +344,7 @@ def _answer(
 ) -> JSONResponse:
     """ Return a problem document, and log its reason.
 
-        A server error's response has a fixed message.  Do not include
+        A server error's response has a fixed message. Do not include
         the reason.
 
         Args:
@@ -352,16 +352,16 @@ def _answer(
                 The request that failed.
 
             kind (ProblemKind):
-                What kind of problem it is.
+                The problem type.
 
             reason (str):
                 The reason to log.
 
             extra (Dict[str, Any], optional):
-                Further members to include.  Defaults to None.
+                Other fields to include. Defaults to None.
 
             headers (Dict[str, str], optional):
-                Headers the status requires.  Defaults to None.
+                The headers to include. Defaults to None.
 
         Returns:
             response (JSONResponse):
@@ -400,7 +400,7 @@ async def _handle_core_error(
                 The request that failed.
 
             exc (StarPassError):
-                The exception the core raised.
+                The core's exception.
 
         Returns:
             response (JSONResponse):
@@ -425,7 +425,7 @@ async def _handle_http_error(
                 The request that failed.
 
             exc (HTTPException):
-                The status and detail that were raised.
+                The exception's status and message.
 
         Returns:
             response (JSONResponse):
@@ -457,7 +457,7 @@ async def _handle_request_validation_error(
                 The request that failed.
 
             exc (RequestValidationError):
-                What did not validate.
+                The validation errors.
 
         Returns:
             response (JSONResponse):
@@ -494,7 +494,7 @@ async def _handle_unexpected_error(
                 The request that failed.
 
             exc (Exception):
-                The exception that escaped.
+                The unexpected exception.
 
         Returns:
             response (JSONResponse):
@@ -522,7 +522,7 @@ def _status_phrase(
 
         Returns:
             phrase (str):
-                The phrase, or the code as text when it has no name.
+                The status code's name, or the code if it has no name.
     """
 
     try:
@@ -535,14 +535,14 @@ def _status_phrase(
 def add_problem_handlers(
         api: FastAPI
 ) -> None:
-    """ Route every failure through a problem document.
+    """ Return every error from the service as a problem document.
 
         The handler for the core's base exception also handles its
         subclasses.
 
         Args:
             api (FastAPI):
-                The application to register the handlers on.
+                The application to add the error handlers to.
 
         Returns:
             None.

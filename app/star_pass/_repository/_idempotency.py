@@ -39,7 +39,7 @@ logger = get_logger(__name__)
 def _to_record(
         row: sqlite3.Row
 ) -> IdempotencyRecord:
-    """ Build an idempotency record from a row.
+    """ Create an idempotency record from a row.
 
         Args:
             row (sqlite3.Row):
@@ -47,7 +47,7 @@ def _to_record(
 
         Returns:
             record (IdempotencyRecord):
-                The reservation the row describes.
+                The idempotency record.
     """
 
     response = row['response']
@@ -70,7 +70,7 @@ class IdempotencyRepository(Repository):
         Reserve the key before the write, and record the response after
         it.
 
-        Reserve a key with one insert statement.  If it were a read and
+        Reserve a key with one insert statement. If it were a read and
         then a write, two requests could reserve the same key.
     """
 
@@ -82,17 +82,17 @@ class IdempotencyRepository(Repository):
             fingerprint: str,
             principal_id: str
     ) -> Optional[IdempotencyRecord]:
-        """ Claim a key for a write, or report who claimed it first.
+        """ Reserve a key for a write, or return its existing record.
 
             Args:
                 operation (str):
-                    Which write, one of 'IDEMPOTENT_OPERATIONS'.
+                    The type of write, from 'IDEMPOTENT_OPERATIONS'.
 
                 key (str):
                     The key from the request.
 
                 run_id (str):
-                    Run the write acts on.
+                    The run's ID.
 
                 fingerprint (str):
                     The request's fingerprint.
@@ -111,7 +111,7 @@ class IdempotencyRepository(Repository):
             Returns:
                 existing (IdempotencyRecord | None):
                     The key's existing reservation, or None for a new
-                    one.  Compare the existing reservation's fingerprint
+                    one. Compare the existing reservation's fingerprint
                     with the request's.
         """
 
@@ -121,7 +121,7 @@ class IdempotencyRepository(Repository):
             description=OPERATION_DESCRIPTION
         )
 
-        # 'OR IGNORE' ignores an existing key.  A missing run still
+        # 'OR IGNORE' ignores an existing key. A missing run still
         # raises a foreign key violation.
         cursor = execute(
             connection=self._connection,
@@ -170,10 +170,10 @@ class IdempotencyRepository(Repository):
 
             Args:
                 operation (str):
-                    Which write, one of 'IDEMPOTENT_OPERATIONS'.
+                    The type of write, from 'IDEMPOTENT_OPERATIONS'.
 
                 key (str):
-                    The key it was reserved under.
+                    The idempotency key.
 
                 status_code (int):
                     The response's status code.
@@ -237,7 +237,7 @@ class IdempotencyRepository(Repository):
 
             Args:
                 cutoff (str):
-                    An ISO-8601 UTC timestamp.  Deletes older
+                    An ISO 8601 UTC timestamp. Deletes older
                     reservations that have no response.
 
             Raises:
@@ -246,7 +246,7 @@ class IdempotencyRepository(Repository):
 
             Returns:
                 removed (int):
-                    How many reservations were deleted.
+                    The number of deleted keys.
         """
 
         cursor = execute(
@@ -265,14 +265,14 @@ class IdempotencyRepository(Repository):
             operation: str,
             key: str
     ) -> Optional[IdempotencyRecord]:
-        """ Return what a key reserved.
+        """ Return a key's record.
 
             Args:
                 operation (str):
-                    Which write, one of 'IDEMPOTENT_OPERATIONS'.
+                    The type of write, from 'IDEMPOTENT_OPERATIONS'.
 
                 key (str):
-                    The key to look up.
+                    The idempotency key.
 
             Raises:
                 UpstreamError:

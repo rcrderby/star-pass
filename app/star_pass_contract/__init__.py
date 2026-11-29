@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-""" The shapes the contract publishes, and how records become them.
+""" The API's request and response models, and their conversions.
 
     The API's request and response models, used by the API service and
     the command line client's local mode.
 
     This package must not import FastAPI, because the command line
-    client uses it without the API service.  A test checks this.
+    client uses it without the API service. A test checks this.
 
     The models are separate from the core's records, and have the same
     version as the API.

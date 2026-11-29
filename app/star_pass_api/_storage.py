@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """ Database connections for the service.
 
-    Do not share a SQLite connection between threads.  'in_database'
+    Do not share a SQLite connection between threads. 'in_database'
     opens, uses, and closes a connection on one thread.
 
     Use a worker thread, because SQLite calls block the event loop.
@@ -38,7 +38,7 @@ def open_connection() -> sqlite3.Connection:
 
         Returns:
             connection (sqlite3.Connection):
-                An open connection with the schema applied.
+                An open connection with the current schema.
     """
 
     return connect()
@@ -47,7 +47,7 @@ def open_connection() -> sqlite3.Connection:
 def in_database(
         work: Callable[[sqlite3.Connection], Result]
 ) -> Result:
-    """ Run work against a connection of its own, and close it.
+    """ Open a connection, call a function with it, and close it.
 
         Args:
             work (Callable[[sqlite3.Connection], Result]):
@@ -59,7 +59,7 @@ def in_database(
                 If the database cannot be opened.
 
             StarPassError:
-                Whatever the work raises.
+                Any error from the function.
 
         Returns:
             result (Result):
@@ -78,21 +78,21 @@ def in_database(
 async def in_the_database(
         work: Callable[[sqlite3.Connection], Result]
 ) -> Result:
-    """ Run work against the database, off the event loop.
+    """ Call a function with a database connection, on another thread.
 
         Use this function in endpoints, so that a slow database call
         does not block other requests.
 
         Args:
             work (Callable[[sqlite3.Connection], Result]):
-                What to do with the connection.
+                The function to call with the connection.
 
         Raises:
             ConfigurationError:
                 If the database cannot be opened.
 
             StarPassError:
-                Whatever the work raises.
+                Any error from the function.
 
         Returns:
             result (Result):

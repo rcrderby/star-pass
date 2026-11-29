@@ -1,4 +1,4 @@
-# Application packages.  The CI tests install only this file, so it
+# Application packages. The CI tests install only this file, so it
 # must include them.
 fastapi==0.165.0
 python_dotenv==1.2.4

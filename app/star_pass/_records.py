@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-""" The records the repository layer stores and returns.
+""" The records that the repositories store and return.
 
     The records that the repositories read and write.
 
-    Records are read-only.  To change stored data, use a repository.
+    Records are read-only. To change stored data, use a repository.
 
     Some fields are calculated when a record is read, and are not
     stored.
@@ -16,17 +16,17 @@ from dataclasses import dataclass, field
 from typing import Any, Dict, Optional, Tuple
 
 # The fields that identify a shift: need ID, date, start time, and end
-# time.  Used to prevent duplicate shifts.
+# time. Used to prevent duplicate shifts.
 #
 # The sent shift records and '_derived' both use this type.
 ShiftIdentity = Tuple[str, str, str, str]
 
-# A run's statuses.  A new run is 'collecting', and then 'unsent',
-# 'partly_sent', and 'sent'.  A run is 'partly_sent' when a send stops
+# A run's statuses. A new run is 'collecting', and then 'unsent',
+# 'partly_sent', and 'sent'. A run is 'partly_sent' when a send stops
 # before it finishes.
 #
-# A run is 'failed' if its **first** collection fails.  It cannot be
-# sent, but it can be collected again.  If a later collection fails, the
+# A run is 'failed' if its **first** collection fails. It cannot be
+# sent, but it can be collected again. If a later collection fails, the
 # run is 'unsent'.
 RUN_STATUS_COLLECTING = 'collecting'
 RUN_STATUS_UNSENT = 'unsent'
@@ -45,7 +45,7 @@ RUN_STATUSES = (
 # fuzzy match.
 MATCH_KIND_KEYWORD = 'keyword'
 MATCH_KIND_FUZZY = 'fuzzy'
-# All kinds of match.  Tests check that clients have text for each one.
+# All kinds of match. Tests check that clients have text for each one.
 MATCH_KINDS = (
     MATCH_KIND_KEYWORD,
     MATCH_KIND_FUZZY
@@ -54,28 +54,29 @@ MATCH_KINDS = (
 
 @dataclass(frozen=True)
 class Run:
-    """ One collection of calendar events, and what became of it.
+    """ A run, which contains the events from one calendar and date
+        range.
 
         Attributes:
             id (str):
                 The run's ID, created by the service.
 
             calendar (str):
-                Which configured calendar was collected.
+                The key of the run's calendar.
 
             window_start (str):
-                The first day in the window, as an ISO date in the
+                The first day in the date range, as an ISO date in the
                 league's time zone.
 
             window_end (str):
-                The day after the window's last day, as an ISO date in
-                the league's time zone.
+                The day after the date range's last day, as an ISO date
+                in the league's time zone.
 
             status (str):
                 One of 'RUN_STATUSES'.
 
             collected_at (str):
-                When the run was created, as an ISO-8601 UTC timestamp.
+                When the run was created, as an ISO 8601 UTC time.
 
             sent_at (str, optional):
                 The time of the latest update from a send, or None if
@@ -86,8 +87,8 @@ class Run:
                 revisions. Calculated from the run's revisions.
 
             revised_at (str):
-                The time of the run's latest activity, as an ISO-8601
-                UTC timestamp.  Calculated from its collection,
+                The time of the run's latest activity, as an ISO 8601
+                UTC timestamp. Calculated from its collection,
                 revisions, and change log.
 
             event_count (int):
@@ -99,18 +100,18 @@ class Run:
 
             unmatched_count (int):
                 The number of events in the current revision with no
-                roles. Calculated.  A run with any of these events
+                roles. Calculated. A run with any of these events
                 cannot be sent.
 
             uncollected_count (int):
-                The number of uncollected events.  Calculated.
+                The number of uncollected events. Calculated.
 
             active_job_id (str, optional):
-                The active job's ID, or None.  Calculated.
+                The active job's ID, or None. Calculated.
 
             interrupted_job_id (str, optional):
                 The ID of the run's latest job if it was interrupted, or
-                None.  Calculated.  Earlier jobs are not included.
+                None. Calculated. Earlier jobs are not included.
     """
 
     id: str
@@ -134,18 +135,18 @@ class Run:
 class Revision:
     """ A numbered version of a run's events.
 
-        Only the current revision can change.  Reverting adds a copy of
+        Only the current revision can change. Reverting adds a copy of
         an earlier revision.
 
         Attributes:
             run_id (str):
-                Run the revision belongs to.
+                The run's ID.
 
             number (int):
-                Position in the run's history, from one.
+                The revision's number, which starts at 1.
 
             created_at (str):
-                The time it was created, as an ISO-8601 UTC timestamp.
+                The time it was created, as an ISO 8601 UTC timestamp.
 
             kind (str):
                 The kind of revision, one of 'REVISION_KINDS'.
@@ -155,7 +156,7 @@ class Revision:
                 from a collection.
 
             change_count (int):
-                The number of changes in the revision.  Calculated from
+                The number of changes in the revision. Calculated from
                 the change log.
     """
 
@@ -169,7 +170,7 @@ class Revision:
 
 @dataclass(frozen=True)
 class Opportunity:
-    """ An Amplify opportunity a run creates shifts under.
+    """ An Amplify opportunity for a run's shifts.
 
         Stored with the run during a collection.
 
@@ -177,13 +178,13 @@ class Opportunity:
 
         Attributes:
             need_id (str):
-                Amplify need ID.
+                The Amplify need ID.
 
             title (str):
-                Amplify opportunity title, as displayed.
+                The opportunity's title in Amplify.
 
             url (str):
-                Public address of the opportunity.
+                The opportunity's public URL.
     """
 
     need_id: str
@@ -193,7 +194,7 @@ class Opportunity:
 
 @dataclass(frozen=True)
 class Match:
-    """ How an event's title was matched to a category.
+    """ How an event's title matched a category.
 
         Stored with the event, because the data model can change.
 
@@ -202,7 +203,7 @@ class Match:
                 'MATCH_KIND_KEYWORD' or 'MATCH_KIND_FUZZY'.
 
             keyword (str, optional):
-                Alias that matched, or None for a fuzzy match.
+                The alias that matched, or None for a fuzzy match.
 
             score (int, optional):
                 The fuzzy match score from 0 to 100, or None for a
@@ -216,7 +217,7 @@ class Match:
 
 @dataclass(frozen=True)
 class EventRole:
-    """ One opportunity an event creates shifts for, and how it does.
+    """ One of an event's opportunities, and the settings for its shift.
 
         Each role creates a shift.
 
@@ -225,7 +226,7 @@ class EventRole:
 
         Attributes:
             need_id (str):
-                Amplify need ID the shift is created under.
+                The Amplify need ID for the shift.
 
             slots (int):
                 The volunteer count.
@@ -262,40 +263,41 @@ class Event:
     """ An event in a revision.
 
         Times are in 24-hour 'HH:MM' format in the league's time zone,
-        and the date is an ISO date.  The calendar times do not change.
+        and the date is an ISO date. The calendar times do not change.
         The shift times are sent to Amplify.
 
         '_derived' calculates other values.
 
         Attributes:
             id (str):
-                Identifier, unique within the revision.
+                The event's ID, which is unique in the revision.
 
             title (str):
-                Event title, as the calendar gave it.
+                The event's title, exactly as it is in the League
+                Calendar.
 
             date (str):
-                Day of the event, as an ISO date.
+                The event's date, as an ISO date.
 
             calendar_start (str):
-                Start time on the calendar.
+                The event's start time in the League Calendar.
 
             calendar_end (str):
-                End time on the calendar.
+                The event's end time in the League Calendar.
 
             shift_start (str):
-                Start time of the shift to create.
+                The shift's start time.
 
             shift_end (str):
-                End time of the shift to create.
+                The shift's end time.
 
             category (str, optional):
-                The event's category, or None if there is no match.  An
+                The event's category, or None if there is no match. An
                 event without a category blocks the run.
 
             collected_category (str, optional):
                 The category from the collection, for use by an undo, or
-                None if there was no match.  Only an event with no match
+                None if there was no match. Only an event with no match
                 can be unassigned.
 
             match (Match, optional):
@@ -303,15 +305,15 @@ class Event:
                 or there was no match.
 
             added_by_hand (bool):
-                Whether a user added the event.  Reverting to revision 1
+                Whether a user added the event. Reverting to revision 1
                 removes these events.
 
             calendar_note (str, optional):
-                The note from the calendar, or None.  Edits do not
+                The note from the calendar, or None. Edits do not
                 change it, and an undo does not check it.
 
             roles (Tuple[EventRole, ...]):
-                The opportunities this event creates shifts for.
+                The opportunities for the event's shifts.
     """
 
     id: str
@@ -329,7 +331,7 @@ class Event:
     roles: Tuple[EventRole, ...] = field(default_factory=tuple)
 
 
-# The kinds of revision.  Clients have the text for each one.
+# The kinds of revision. Clients have the text for each one.
 REVISION_COLLECTED = 'collected'
 REVISION_RECOLLECTED = 'recollected'
 REVISION_CONTINUED = 'continued'
@@ -341,7 +343,7 @@ REVISION_KINDS = (
     REVISION_REVERTED
 )
 
-# The reasons an event was not collected.  Only an event with the
+# The reasons an event was not collected. Only an event with the
 # 'search' reason can be added to the run.
 UNCOLLECTED_SEARCH = 'search'
 UNCOLLECTED_EXCLUDED = 'excluded'
@@ -357,28 +359,29 @@ UNCOLLECTED_REASONS = (
 
 @dataclass(frozen=True)
 class UnmatchedTitle:
-    """ A title the data model did not match, and how often it has been.
+    """ A title the data model did not match, and its number of
+        sightings.
 
-        Each row is a **sighting** of a title.  A run records each title
-        once.  Reading a title returns its number of sightings.
+        Each row is a **sighting** of a title. A run records each title
+        once. Reading a title returns its number of sightings.
 
         Attributes:
             calendar (str):
-                The title's calendar.  Each calendar has its own
+                The title's calendar. Each calendar has its own
                 categories, so a title may match in only one of them.
 
             title (str):
-                The title, as the calendar gave it.
+                The title, exactly as it is in the League Calendar.
 
             times_seen (int):
-                The number of sightings.  Each run counts once, and each
+                The number of sightings. Each run counts once, and each
                 sighting without a run also counts.
 
             first_seen (str):
-                When the earliest was recorded, ISO-8601 UTC.
+                When the title was first seen, as an ISO 8601 UTC time.
 
             last_seen (str):
-                When the most recent was, ISO-8601 UTC.
+                When the title was last seen, as an ISO 8601 UTC time.
     """
 
     calendar: str
@@ -390,7 +393,7 @@ class UnmatchedTitle:
 
 @dataclass(frozen=True)
 class UncollectedEvent:
-    """ An event in a run's window that the run did not collect.
+    """ An event in a run's date range that the run did not collect.
 
         Stored with the run during a collection.
 
@@ -398,14 +401,14 @@ class UncollectedEvent:
 
         Attributes:
             id (str):
-                The event's calendar ID.  An event keeps this ID when it
+                The event's calendar ID. An event keeps this ID when it
                 is added to the run.
 
             reason (str):
                 One of 'UNCOLLECTED_REASONS'.
 
             title (str, optional):
-                Event title, or None when it has none.
+                The event's title, or None when it has none.
 
             date (str, optional):
                 The event's date, as an ISO date in the league's time
@@ -433,7 +436,7 @@ class UncollectedEvent:
 
 @dataclass(frozen=True)
 class LogEntry:
-    """ One line of a run's change log.
+    """ An entry in a run's change log.
 
         Saved with each change.
 
@@ -441,7 +444,7 @@ class LogEntry:
 
         Attributes:
             action (str):
-                The action, one of 'LOG_ACTIONS'.  Clients have its
+                The action, one of 'LOG_ACTIONS'. Clients have its
                 text.
 
             subject (str, optional):
@@ -449,17 +452,17 @@ class LogEntry:
                 event.
 
             subject_count (int):
-                How many events it named.
+                The number of events the action changed.
 
             category (str, optional):
                 The category's key in the data model, for
                 'set_category'.
 
             shift_time (str, optional):
-                The time a 'set_start' or 'set_end' set, as 'HH:MM'.
+                The time that 'set_start' or 'set_end' set, as 'HH:MM'.
 
             minutes (int, optional):
-                The minutes for 'nudge'.  A negative number is earlier.
+                The minutes for 'nudge'. A negative number is earlier.
 
             slots (int, optional):
                 The volunteer count for 'set_slots'.
@@ -468,22 +471,22 @@ class LogEntry:
                 The need ID of the opportunity for 'set_slots'.
 
             id (int):
-                The entry's ID.  Later entries have higher IDs.  Set by
+                The entry's ID. Later entries have higher IDs. Set by
                 the repository.
 
             run_id (str):
-                Run the entry belongs to.  The repository's to set.
+                The run's ID. The repository sets this value.
 
             revision (int):
-                The current revision at the time of the change.  Set by
+                The current revision at the time of the change. Set by
                 the repository.
 
             logged_at (str):
-                The time of the change, as an ISO-8601 UTC timestamp.
+                The time of the change, as an ISO 8601 UTC timestamp.
                 Set by the repository.
 
             principal_id (str):
-                Who made the change.  Set by the repository.
+                Who made the change. Set by the repository.
     """
 
     action: str
@@ -501,7 +504,7 @@ class LogEntry:
     principal_id: str = ''
 
 
-# The kinds of job.  Use a job for an operation that takes a long time.
+# The kinds of job. Use a job for an operation that takes a long time.
 JOB_KIND_COLLECT = 'collect'
 JOB_KIND_RECOLLECT = 'recollect'
 JOB_KIND_SEND = 'send'
@@ -522,7 +525,7 @@ IDEMPOTENT_OPERATIONS = JOB_KINDS + (
     OPERATION_SEAL
 )
 
-# The operations that can edit events.  The API, '_editing', and the
+# The operations that can edit events. The API, '_editing', and the
 # clients' change log text all use these.
 OP_SET_CATEGORY = 'set_category'
 OP_UNASSIGN = 'unassign'
@@ -551,8 +554,8 @@ EDIT_OPERATIONS = (
 LOG_ADDED = 'added'
 LOG_ACTIONS = EDIT_OPERATIONS + (LOG_ADDED,)
 
-# A job's statuses.  An 'interrupted' job was not finished when its
-# process stopped.  Never resume it automatically.
+# A job's statuses. An 'interrupted' job was not finished when its
+# process stopped. Never resume it automatically.
 JOB_STATUS_QUEUED = 'queued'
 JOB_STATUS_RUNNING = 'running'
 JOB_STATUS_SUCCEEDED = 'succeeded'
@@ -566,21 +569,21 @@ JOB_STATUSES = (
     JOB_STATUS_INTERRUPTED
 )
 
-# The statuses of a finished job.  An 'interrupted' job can be resumed.
+# The statuses of a finished job. An 'interrupted' job can be resumed.
 JOB_STATUSES_FINISHED = (
     JOB_STATUS_SUCCEEDED,
     JOB_STATUS_FAILED,
     JOB_STATUS_INTERRUPTED
 )
 
-# The statuses of a run that sent shifts to Amplify.  These runs cannot
+# The statuses of a run that sent shifts to Amplify. These runs cannot
 # be collected again.
 RUN_STATUSES_SENT = (
     RUN_STATUS_PARTLY_SENT,
     RUN_STATUS_SENT
 )
 
-# The statuses of an unfinished job.  These jobs are interrupted when
+# The statuses of an unfinished job. These jobs are interrupted when
 # their process restarts.
 JOB_STATUSES_UNFINISHED = (
     JOB_STATUS_QUEUED,
@@ -588,7 +591,7 @@ JOB_STATUSES_UNFINISHED = (
 )
 
 
-# The processes that can run a job.  A process can end only its own
+# The processes that can run a job. A process can end only its own
 # unfinished jobs, because another process may be running the others.
 #
 # Each value is a type of process, and not one process.
@@ -602,14 +605,14 @@ JOB_HOLDERS = (
 
 @dataclass(frozen=True)
 class Job:
-    """ One long operation, and where it got to.
+    """ A job and its progress.
 
         Attributes:
             id (str):
                 The job's ID, created by the service.
 
             run_id (str):
-                Run the job is working on.
+                The ID of the job's run.
 
             kind (str):
                 One of 'JOB_KINDS'.
@@ -621,21 +624,21 @@ class Job:
                 Who made the request.
 
             held_by (str):
-                The job's holder, one of 'JOB_HOLDERS'.  Only the holder
-                can end an unfinished job.  'principal_id' is the user
+                The job's holder, one of 'JOB_HOLDERS'. Only the holder
+                can end an unfinished job. 'principal_id' is the user
                 who requested the job.
 
             created_at (str):
-                The time it was requested, as an ISO-8601 UTC timestamp.
+                The time it was requested, as an ISO 8601 UTC timestamp.
 
             started_at (str, optional):
-                When it began, or None while it is still queued.
+                When the job started, or None while it is queued.
 
             finished_at (str, optional):
-                When it stopped, or None while it has not.
+                When the job ended, or None if it has not ended.
 
             detail (str, optional):
-                The reason for a failure, or None.  This must be safe to
+                The reason for a failure, or None. This must be safe to
                 show to users.
     """
 
@@ -660,13 +663,13 @@ class JobEvent:
 
         Attributes:
             id (int):
-                The event's ID.  Later events have higher IDs.
+                The event's ID. Later events have higher IDs.
 
             job_id (str):
-                Job that reported it.
+                The ID of the job that recorded the event.
 
             recorded_at (str):
-                When it was reported, as an ISO-8601 UTC timestamp.
+                When the event was recorded, as an ISO 8601 UTC time.
 
             kind (str):
                 The name of the 'Reporter' method that created the
@@ -691,38 +694,38 @@ class SentShift:
         The need ID, date, start time, and end time are a
         'ShiftIdentity'.
 
-        Also read existing shifts from Amplify.  Other runs and users
+        Also read existing shifts from Amplify. Other runs and users
         can create shifts that this run's records do not include.
 
         Attributes:
             run_id (str):
-                Run whose send created the shift.
+                The ID of the run that created the shift.
 
             need_id (str):
-                Amplify need ID the shift was created under.
+                The Amplify need ID for the shift.
 
             date (str):
-                Day of the shift, as an ISO date.
+                The shift's date, as an ISO date.
 
             shift_start (str):
-                Start time of the shift, in the league's own time zone.
+                The shift's start time, in the league's time zone.
 
             shift_end (str):
-                End time of the shift, in the league's own time zone.
+                The shift's end time, in the league's time zone.
 
             sent_at (str):
-                When it was created, as an ISO-8601 UTC timestamp.
+                When the shift was created, as an ISO 8601 UTC time.
 
             principal_id (str):
-                Who sent it.
+                The ID of the user who sent the shift.
 
             idempotency_key (str):
                 The send's idempotency key, which identifies the attempt
                 that created the shift.
 
             slots (int, optional):
-                Volunteer count sent with the shift.  None when it was
-                not recorded.
+                The volunteer count sent with the shift, or None when it
+                was not recorded.
     """
 
     run_id: str
@@ -745,24 +748,24 @@ class IdempotencyRecord:
 
         Attributes:
             operation (str):
-                The write, one of 'IDEMPOTENT_OPERATIONS'.  Each
+                The write, one of 'IDEMPOTENT_OPERATIONS'. Each
                 operation has its own keys.
 
             key (str):
                 The key from the request.
 
             run_id (str):
-                Run the write acts on.
+                The run's ID.
 
             fingerprint (str):
-                The request's fingerprint.  A request that reuses the
+                The request's fingerprint. A request that reuses the
                 key must have the same fingerprint.
 
             principal_id (str):
                 Who made the request.
 
             created_at (str):
-                The time of the request, as an ISO-8601 UTC timestamp.
+                The time of the request, as an ISO 8601 UTC timestamp.
 
             status_code (int, optional):
                 The response's status code, or None if the write has not

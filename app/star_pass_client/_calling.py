@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-""" The shape of an operation call, written once.
+""" Define the arguments for an operation's request.
 
     The generated operations call the remote client and the local client
     with the same arguments.
 
-    The remote client sends a request.  The local client uses the
+    The remote client sends a request. The local client uses the
     database.
 """
 
@@ -15,7 +15,7 @@ from typing import Any, Callable, Dict, Optional
 
 @dataclass(frozen=True)
 class Operation:
-    """ One call of one operation, as a generated method makes it.
+    """ An operation's request, from a generated method.
 
         Attributes:
             method (str):
@@ -32,7 +32,7 @@ class Operation:
                 None.
 
             parameters (Dict[str, Any]):
-                The path values.  Use a mapping, so that their names do
+                The path values. Use a mapping, so that their names do
                 not conflict with other arguments.
     """
 
@@ -72,7 +72,7 @@ class OperationCaller:
                     The operation's path template.
 
                 body (Dict[str, Any], optional):
-                    The request body.  Defaults to None.  Keep it
+                    The request body. Defaults to None. Keep it
                     separate from the path values, which are added to
                     the path.
 
@@ -81,7 +81,7 @@ class OperationCaller:
                     Defaults to None.
 
                 **parameters (Any):
-                    Values the path names.
+                    The values to use in the path.
 
             Raises:
                 ApiProblem:

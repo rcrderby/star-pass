@@ -1,4 +1,4 @@
-""" Characterization tests for star_pass._helpers.Helpers.
+""" Tests for star_pass._helpers.Helpers.
 
     These tests check the behavior of the helper methods.
 """
@@ -101,7 +101,7 @@ class TestDateTimeFormatting:
         assert helpers.format_date_time_amplify(value) == expected
 
     def test_format_shift_date_simple(self, helpers):
-        # The '%d' directive zero-pads the day.
+        # '%d' adds a zero before a one-digit day.
         result = helpers.format_shift_date_simple('2025-04-09 11:30')
         assert result == 'Wednesday, April 09 2025'
 
@@ -110,8 +110,8 @@ class TestDateTimeFormatting:
         assert result == '11:30-12:30'
 
 
-# The expected need IDs for each keyword.  Do not create this file from
-# the data model.  Each key is '<calendar>|<keyword>'.
+# The expected need IDs for each keyword. Do not create this file from
+# the data model. Each key is '<calendar>|<keyword>'.
 _NEED_IDS_BASELINE = json.loads(
     (
         Path(__file__).resolve().parent
@@ -138,7 +138,7 @@ class TestSearchShiftInfo:
     @pytest.mark.parametrize(
         'gcal_name, need_name, expected_description',
         [
-            # Real event titles sampled from Google Calendar exports.
+            # Event titles from the League Calendar.
             ('events', 'GNR v HH', 'Adult Games'),
             (
                 'events',
@@ -153,7 +153,7 @@ class TestSearchShiftInfo:
             ),
             ('practices', 'Wreckers A/B Scrimmage', 'Adult Scrimmages'),
             ('practices', 'Buds Mixed Scrimmage', 'Junior Scrimmages'),
-            # Synthesized titles a human might reasonably use.
+            # Other event titles that a user could enter.
             ('events', 'Axles vs. Jet City', 'Adult Games'),
             ('practices', 'Officiating Practice', 'Officials Practice'),
             ('events', 'PTT vs Cherry City', 'Rose Petals HT Games'),
@@ -255,7 +255,7 @@ class TestMatchShiftInfo:
     def test_the_buds_home_team_scrimmage_matches_on_its_alias(
         self, helpers
     ):
-        # Check the kind of match.  Without the alias, this title would
+        # Check the kind of match. Without the alias, this title would
         # be a fuzzy match, because it is similar to 'buds ntt
         # scrimmage'.
         matched = helpers.match_shift_info(
@@ -415,7 +415,7 @@ class TestRedactSecrets:
         assert 'REDACTED' in result
 
     def test_a_word_ending_in_token_is_not_mangled(self, helpers):
-        # The label patterns require the '=' separator.
+        # The patterns for labels require '='.
         text = 'the token was rejected'
         assert helpers.redact_secrets(text) == text
 
@@ -502,7 +502,7 @@ class TestSendApiRequestRedaction:
     def test_read_timeout_error_is_handled(
             self, helpers, monkeypatch, caplog
     ):
-        # This is a real type of error.  It does not include '>: '.
+        # This is a real type of error. It does not include '>: '.
         sentinel = 'TOPSECRET'
         reason = ReadTimeoutError(
             None,
@@ -527,7 +527,7 @@ class TestSendApiRequestRedaction:
             raise_conn_error=raise_conn_error
         )
 
-        # Handled cleanly (no IndexError), logged, and redacted.
+        # Log and redact the error, with no IndexError.
         assert 'An HTTP error occurred' in caplog.text
         assert sentinel not in caplog.text
 
@@ -539,7 +539,7 @@ class TestResponseJson:
         assert helpers.response_json(response) == {'data': [1, 2]}
 
     def test_non_json_body_exits(self, helpers, caplog):
-        # e.g. an HTML gateway error page returned with a 2xx status.
+        # For example, a successful response with an HTML error page.
         response = Mock()
         response.json.side_effect = ValueError('Expecting value')
 

@@ -1,4 +1,4 @@
-/* Preview, confirm, send: the three screens the run leaves by.
+/* The preview, confirmation, and sending screens.
  *
  * Shows the preview, the confirmation dialog, and the send's progress.
  * They all use the same preview.
@@ -66,8 +66,8 @@ const RETRY_NOTHING = (
 
 /** Return a row that is waiting.
  *
- * @param {string} needId The opportunity.
- * @param {string} title What it is called.
+ * @param {string} needId The opportunity's need ID.
+ * @param {string} title The opportunity's title.
  * @returns {Object} The row.
  */
 function waitingRow(needId, title) {
@@ -87,11 +87,11 @@ function waitingRow(needId, title) {
 export class SendingScreen {
   /** Set up the screen.
    *
-   * @param {Object} what What is being sent.
-   * @param {Object} what.run The run, in full.
+   * @param {Object} what The data to send.
+   * @param {Object} what.run The run and its details.
    * @param {Object} [what.job] The active send to show.
    * @param {Object} handlers The screen's navigation handlers.
-   * @param {Function} handlers.onBack Return to the run.
+   * @param {Function} handlers.onBack Returns to the run.
    */
   constructor({ run, job = null }, handlers) {
     this.handlers = handlers;
@@ -148,10 +148,10 @@ export class SendingScreen {
     }
   }
 
-  /** Return an error as a screen can show one.
+  /** Convert an error to one that a screen can show.
    *
-   * @param {Error} error What went wrong.
-   * @returns {ApiError} The failure, shaped for a screen.
+   * @param {Error} error The error.
+   * @returns {ApiError} The error.
    */
   asApiError(error) {
     if (error instanceof ApiError) {
@@ -192,7 +192,7 @@ export class SendingScreen {
    * Use a new key for each attempt. Reuse a key only to retry the same
    * request. Use a new key to send the remaining shifts.
    *
-   * @param {number} expected What the operator was shown.
+   * @param {number} expected The number of shifts the user saw.
    * @returns {Promise<void>} Resolves when the screen is following the
    *     job.
    */
@@ -216,7 +216,7 @@ export class SendingScreen {
     return this.write(() => resumeJob(this.state.jobId));
   }
 
-  /** Start a write to Amplify, and follow the job that does it.
+  /** Start a job that writes to Amplify, and follow it.
    *
    * Used to send and to resume.
    *
@@ -261,7 +261,7 @@ export class SendingScreen {
    * The stream includes all of the job's events. Do not read from
    * Amplify.
    *
-   * @param {Object} job The job, as the service reports it.
+   * @param {Object} job The job from the API.
    * @returns {void}
    */
   attach(job) {
@@ -270,9 +270,9 @@ export class SendingScreen {
     this.draw();
   }
 
-  /** Follow one job until it is over.
+  /** Follow a job until it ends.
    *
-   * @param {Object} job The job doing the send.
+   * @param {Object} job The send job.
    * @returns {void}
    */
   follow(job) {
@@ -285,7 +285,7 @@ export class SendingScreen {
     this.draw();
   }
 
-  /** Say that the connection dropped.
+  /** Show that the connection was lost.
    *
    * The send did not fail. The browser reconnects and receives the
    * events it missed.
@@ -297,12 +297,12 @@ export class SendingScreen {
     this.draw();
   }
 
-  /** Return the row for one opportunity, adding it when it is new.
+  /** Return an opportunity's row, and add it if it does not exist.
    *
    * Adds a row if there is none, because a page that did not start the
    * send has no preview.
    *
-   * @param {string} needId Which opportunity.
+   * @param {string} needId The opportunity's need ID.
    * @param {string} [title] The opportunity's title, if the event has
    *     it.
    * @returns {Object} The row.
@@ -327,7 +327,7 @@ export class SendingScreen {
 
   /** Handle an event from the job.
    *
-   * @param {string} kind What happened.
+   * @param {string} kind The type of event.
    * @param {Object} payload The event's data.
    * @returns {void}
    */
@@ -355,7 +355,7 @@ export class SendingScreen {
     this.draw();
   }
 
-  /** Begin an attempt, letting go of what an earlier one reported.
+  /** Start a send, and clear the results of any earlier one.
    *
    * **A resumed job's stream includes its earlier attempts.** Show only
    * the latest attempt.
@@ -382,7 +382,7 @@ export class SendingScreen {
    * A send stops when an opportunity fails, so only the active row
    * failed. Later rows stay waiting.
    *
-   * @param {Object} ending The job's identifier, status and detail.
+   * @param {Object} ending The job's ID, status, and detail.
    * @returns {void}
    */
   finished(ending) {
@@ -407,7 +407,7 @@ export class SendingScreen {
     this.draw();
   }
 
-  /** Read the preview again, and confirm what is left to send.
+  /** Read the preview again, and confirm the missing shifts.
    *
    * **Used both to retry and to resume.**
    *
@@ -440,10 +440,10 @@ export class SendingScreen {
     this.confirm();
   }
 
-  /** Put a reference on the clipboard.
+  /** Copy a reference ID to the clipboard.
    *
-   * @param {string} reference What to copy.
-   * @returns {Promise<void>} When it has been copied.
+   * @param {string} reference The reference ID.
+   * @returns {Promise<void>} Resolves after the text is copied.
    */
   async copy(reference) {
     try {
@@ -517,7 +517,7 @@ export class SendingScreen {
     ];
   }
 
-  /** Draw whichever of the two screens is the current one.
+  /** Show the preview or sending screen.
    *
    * Shows either the preview or the send's progress.
    *
@@ -541,7 +541,7 @@ export class SendingScreen {
     }
   }
 
-  /** Stop following the job, without stopping the job.
+  /** Stop following the job. The job continues.
    *
    * Stops following the job when the user leaves. The send continues.
    *

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-""" Reading a job, and following what it reports.
+""" Read and follow jobs.
 
     Returns a job's progress, or streams its events.
 """
@@ -38,11 +38,11 @@ from ._storage import in_database, in_the_database
 # Constants
 SSE_MEDIA_TYPE = 'text/event-stream'
 
-# The ID of the last event a reconnecting client received.  Browsers
+# The ID of the last event a reconnecting client received. Browsers
 # send this header automatically.
 LAST_EVENT_ID_HEADER = 'Last-Event-ID'
 
-# The last event in a stream.  Do not use this name for a job's events.
+# The last event in a stream. Do not use this name for a job's events.
 JOB_FINISHED_EVENT = 'job_finished'
 
 # A comment that keeps the connection open.
@@ -65,7 +65,7 @@ def missing_job(
 
         Returns:
             error (HTTPException):
-                A 404 naming the job.
+                A 404 error with the job's ID.
     """
 
     return not_found(detail=no_such_job(job_id=job_id))
@@ -75,18 +75,18 @@ def _find(
         connection: sqlite3.Connection,
         job_id: str
 ) -> Optional[Job]:
-    """ Read one job.
+    """ Return a job.
 
         Args:
             connection (sqlite3.Connection):
-                Connection to read on.
+                The database connection to read from.
 
             job_id (str):
-                Job to read.
+                The job's ID.
 
         Returns:
             job (Job | None):
-                The job, or None when there is no such job.
+                The job, or None if it does not exist.
     """
 
     return JobRepository(connection=connection).get(job_id=job_id)
@@ -107,11 +107,11 @@ async def get_job(
         ),
         principal: Principal = requires(SCOPE_RUNS_READ)
 ) -> JobView:
-    """ Return one job.
+    """ Return a job.
 
         Args:
             job_id (str):
-                Identifier of the job to read.
+                The job's ID.
 
             principal (Principal):
                 The authenticated caller.
@@ -122,7 +122,7 @@ async def get_job(
 
         Returns:
             job (JobView):
-                The job as a caller sees it.
+                The job.
     """
 
     del principal
@@ -145,7 +145,7 @@ def _frame(
         data: Dict[str, Any],
         identifier: Optional[int] = None
 ) -> str:
-    """ Return one server-sent event.
+    """ Format a server-sent event.
 
         Args:
             event (str):
@@ -155,12 +155,12 @@ def _frame(
                 The event's data.
 
             identifier (int, optional):
-                The event's ID.  Defaults to None, for a frame that is
+                The event's ID. Defaults to None, for a frame that is
                 not a job event.
 
         Returns:
             frame (str):
-                The event, ready to send.
+                The event's text.
     """
 
     lines = []
@@ -203,18 +203,19 @@ async def _events(
         job_id: str,
         after: int
 ) -> AsyncIterator[str]:
-    """ Send what a job reports, until it is over.
+    """ Send a job's events until it ends.
 
-        **Read the status before the events.**  Otherwise, the stream
+        **Read the status before the events.** Otherwise, the stream
         can miss events that the job writes between the two reads, just
         before it finishes.
 
         Args:
             request (Request):
-                The request, so the loop stops when the client goes.
+                The request, which shows whether the client has
+                disconnected.
 
             job_id (str):
-                Job to follow.
+                The job's ID.
 
             after (int):
                 Send only events after this ID.
@@ -298,22 +299,22 @@ async def stream_job_events(
         ),
         principal: Principal = requires(SCOPE_RUNS_READ)
 ) -> StreamingResponse:
-    """ Stream one job's events until it is over.
+    """ Stream a job's events until it ends.
 
         Args:
             request (Request):
-                The request, with any 'Last-Event-ID' header.  Also used
+                The request, with any 'Last-Event-ID' header. Also used
                 to check whether the client disconnected.
 
             job_id (str):
-                Identifier of the job to follow.
+                The job's ID.
 
             principal (Principal):
                 The authenticated caller.
 
         Raises:
             HTTPException:
-                404 when there is no such job.  The stream does not
+                404 when there is no such job. The stream does not
                 start.
 
         Returns:
@@ -371,14 +372,14 @@ async def resume_job(
         ),
         principal: Principal = requires(SCOPE_RUNS_WRITE)
 ) -> JobView:
-    """ Queue an interrupted job again and hand it to the runner.
+    """ Resume an interrupted job.
 
         Args:
             request (Request):
                 The request, which has the job runner.
 
             job_id (str):
-                Identifier of the job to resume.
+                The job's ID.
 
             principal (Principal):
                 The authenticated caller.
@@ -390,7 +391,7 @@ async def resume_job(
 
         Returns:
             job (JobView):
-                The job, queued again.
+                The job, which is queued again.
     """
 
     found = await in_the_database(
@@ -417,7 +418,7 @@ async def resume_job(
     work = work_for(job=job, principal_id=principal.id)
 
     def resumed(reporter: Reporter) -> None:
-        """ Run the work on a connection belonging to the job's thread. """
+        """ Run the job with its thread's database connection. """
         in_database(
             lambda connection: work(connection, reporter)
         )

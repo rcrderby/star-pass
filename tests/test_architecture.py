@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """ Tests for the architecture diagrams.
 
-    These tests check that the committed diagrams are current.  They
+    These tests check that the committed diagrams are current. They
     also check that the networks match 'compose.yaml' and that the paths
     match the API specification.
 """
@@ -29,18 +29,18 @@ DRAWING_MODULE = SCRIPTS / '_drawing.py'
 COMPOSE_FILE = REPOSITORY_ROOT / 'compose.yaml'
 CONTRACT_FILE = REPOSITORY_ROOT / 'docs' / 'api' / 'openapi.json'
 
-# Matches a path in a diagram.  The diagrams use '{id}' for every path
+# Matches a path in a diagram. The diagrams use '{id}' for every path
 # parameter, so compare the paths without the parameters' names.
 ADDRESS = re.compile(r'/v1/[\w\-{}/]+')
 PARAMETER = re.compile(r'{[^}]*}')
 
 
 def _shapes(addresses: Set[str]) -> Set[str]:
-    """ Set aside what each path parameter is called.
+    """ Remove the names of the path parameters.
 
         Args:
             addresses (Set[str]):
-                Addresses as they were written.
+                The paths, with their parameter names.
 
         Returns:
             shapes (Set[str]):
@@ -59,7 +59,7 @@ ARCHITECTURE = loaded_script('generate_architecture', GENERATOR)
 # This text is 226 wide as a heading and 191 wide on other lines.
 # Without padding, a width of 244 leaves 220, and 264 leaves 240.
 #
-# Keep both widths close to 226.  If the padding were removed only once,
+# Keep both widths close to 226. If the padding were removed only once,
 # 244 would leave 232, and the text would fit.
 LABEL = 'a label thirty characters wide'
 NARROW = 244
@@ -71,10 +71,10 @@ def _one_box(width: int, lines=None):
 
         Args:
             width (int):
-                How wide to draw the box.
+                The box's width.
 
             lines (Optional[Tuple[str, ...]]):
-                The box's text.  Defaults to LABEL.
+                The box's text. Defaults to LABEL.
 
         Returns:
             diagram (Diagram):
@@ -119,7 +119,7 @@ def fixture_committed():
 
 
 def _two_boxes(start: str = 'here:right'):
-    """ Build a diagram of two boxes joined by one arrow.
+    """ Return a diagram with two boxes and an arrow.
 
         Args:
             start (str):
@@ -127,7 +127,8 @@ def _two_boxes(start: str = 'here:right'):
 
         Returns:
             diagram (Diagram):
-                Two boxes, and an arrow from 'start' to the second.
+                Return two boxes, with an arrow from 'start' to the
+                second one.
     """
 
     def box(name: str, left: int):
@@ -161,7 +162,7 @@ class TestTheCommittedCopies:
         assert committed(diagram.name) == drawn, DRIFT_MESSAGE
 
     def test_every_diagram_is_committed(self) -> None:
-        # Check for files that have no diagram.  Another test
+        # Check for files that have no diagram. Another test
         # checks that each diagram has a file.
         written = {
             path.stem
@@ -172,7 +173,7 @@ class TestTheCommittedCopies:
 
 
 class TestWritingTheFiles:
-    """ The drift check above compares drawings, not files.
+    """ The test above compares the diagrams, and not the files.
 
         Other tests use 'render', so test the command that writes the
         files.
@@ -200,7 +201,7 @@ class TestWhatAnArrowMayName:
     """ Test the errors for invalid arrows.
 
         An arrow must start and end at a box that exists, and at one of
-        its sides.  Other tests check the real diagrams.
+        its sides. Other tests check the real diagrams.
     """
 
     def test_an_arrow_naming_a_box_that_is_absent_is_refused(
@@ -230,7 +231,7 @@ class TestWhatAnArrowMayName:
 class TestALabelThatDoesNotFit:
     """ Tests for labels that are too wide.
 
-        Use widths that are close to the limit.  LABEL is 226 wide as a
+        Use widths that are close to the limit. LABEL is 226 wide as a
         heading and 191 wide on other lines.
     """
 

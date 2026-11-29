@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-""" Tests for what a stored event does not say.
+""" Tests for the values that are calculated from stored events.
 
     These tests do not use a database.
 """
@@ -74,7 +74,7 @@ class TestCappingMaximum:
         make_event: Callable[..., Event],
         make_role: Callable[..., EventRole]
     ) -> None:
-        # With its offsets, the shift would be 135 minutes.  The maximum
+        # With its offsets, the shift would be 135 minutes. The maximum
         # is 120 minutes, so it ends at 21:15.
         event = make_event(
             calendar_start='19:00',

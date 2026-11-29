@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """ Tests for unmatched titles in a collection.
 
-    An event with an unmatched title has no roles.  The log of unmatched
+    An event with an unmatched title has no roles. The log of unmatched
     titles is separate from the run.
 
     A run records each title once, even when it is collected again.
@@ -22,7 +22,7 @@ from star_pass._database import query
 from star_pass._repository import RunRepository, UnmatchedTitleRepository
 
 # Constants
-# A title no category in the arranged model has an alias for.
+# A title that does not match any alias in the test data model.
 UNMATCHED_TITLE = 'Quilting Circle Meetup'
 OTHER_UNMATCHED_TITLE = 'Board Game Night'
 
@@ -34,10 +34,10 @@ MATCHED_TITLE = 'Wheels of Justice vs Rose City'
 def fixture_recorded(
     unmatched: UnmatchedTitleRepository
 ) -> Callable[[], Any]:
-    """ Return a way to read the log back, newest first. """
+    """ Return a function that reads the log, newest to oldest. """
 
     def read() -> Any:
-        """ Return every title recorded, as entries. """
+        """ Return every recorded title. """
         return unmatched.list_all()
 
     return read

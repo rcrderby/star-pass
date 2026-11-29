@@ -13,7 +13,7 @@ import { el, icon } from '../dom.js';
 import { counted, shortDay } from '../format.js';
 import { phrase } from '../phrases.js';
 
-/* The columns, in the order the design gives them. */
+/* The table's columns, in order. */
 const HEADERS = ['Opportunity', 'New shifts', 'Dates'];
 
 /* The date text for an opportunity with no new shifts. */
@@ -34,9 +34,9 @@ const NOTHING_TO_SEND = (
   'Every shift in this run is already in Amplify.'
 );
 
-/** Return the days a row's new shifts fall on.
+/** Return the dates of a row's new shifts.
  *
- * @param {Object} row One preview row.
+ * @param {Object} row The opportunity's preview.
  * @returns {string} One date, the first and last dates, or the text for
  *     no new shifts.
  */
@@ -52,7 +52,7 @@ function datesText(row) {
 
 /** Return the text for an opportunity's existing shifts.
  *
- * @param {Object} row One preview row.
+ * @param {Object} row The opportunity's preview.
  * @returns {HTMLElement|null} The text, or null.
  */
 function skippedNote(row) {
@@ -69,9 +69,9 @@ function skippedNote(row) {
   });
 }
 
-/** Return one opportunity's row.
+/** Return an opportunity's row.
  *
- * @param {Object} row One preview row.
+ * @param {Object} row The opportunity's preview.
  * @returns {HTMLElement} The row.
  */
 function previewRow(row) {
@@ -93,13 +93,13 @@ function previewRow(row) {
   );
 }
 
-/** Return the sentence under the heading.
+/** Return the text below the heading.
  *
  * Includes the new shifts, the events that block the send, and the
  * shifts already in Amplify.
  *
  * @param {Object} preview A preview from the API.
- * @returns {string} The line.
+ * @returns {string} The text.
  */
 export function summaryLine(preview) {
   const { totals, rows } = preview;
@@ -129,7 +129,7 @@ export function summaryLine(preview) {
   return parts.join(' ');
 }
 
-/** Return why the send button is not available.
+/** Return the reason the send button is disabled.
  *
  * Has one sentence for each reason in the preview.
  *
@@ -165,12 +165,12 @@ const GOOD = { class: 'check', glyph: 'check-circle' };
 const NOTED = { class: 'check check-noted', glyph: 'info' };
 const BAD = { class: 'check check-bad', glyph: 'warning-circle' };
 
-/** Return one line of the Checks card.
+/** Return a line for the Checks card.
  *
- * @param {Object} kind One of `GOOD`, `NOTED` or `BAD`.
+ * @param {Object} kind `GOOD`, `NOTED`, or `BAD`.
  * @param {string} words The check's text.
  * @param {string} [glyph] An icon to use in place of the style's icon.
- * @returns {HTMLElement} The line.
+ * @returns {HTMLElement} The row.
  */
 function check(kind, words, glyph = null) {
   return el(
@@ -250,10 +250,10 @@ export function checks(preview, run) {
   ];
 }
 
-/** Return the card beside the table.
+/** Return the Checks card.
  *
  * @param {Object} preview A preview from the API.
- * @param {Object} run The run being previewed.
+ * @param {Object} run The run in the preview.
  * @returns {HTMLElement} The card.
  */
 export function checksCard(preview, run) {
@@ -268,7 +268,7 @@ export function checksCard(preview, run) {
 /** Return the table of opportunities.
  *
  * @param {Object} preview A preview from the API.
- * @returns {HTMLElement} The table, or what stands in for an empty one.
+ * @returns {HTMLElement} The table, or a message if it is empty.
  */
 export function previewTable(preview) {
   if (preview.rows.length === 0) {
@@ -294,14 +294,14 @@ export function previewTable(preview) {
   );
 }
 
-/** Return the row of controls under the table.
+/** Return the buttons below the table.
  *
  * The button opens the confirmation dialog, which has the number of
  * shifts.
  *
  * @param {Object} state The screen's state.
  * @param {Object} handlers The event handlers.
- * @returns {HTMLElement} The controls.
+ * @returns {HTMLElement} The buttons.
  */
 export function previewActions(state, handlers) {
   const { preview, reading, failure } = state;

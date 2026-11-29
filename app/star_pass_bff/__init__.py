@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-""" The front end's own service: session, CSRF, and a proxy.
+""" The frontend service, which manages sessions and forwards requests
+    to the API.
 
-    Browsers use this service to reach the API.  The service adds the
+    Browsers use this service to reach the API. The service adds the
     API token to each request, and never sends the token to a browser.
     All requests have the same origin, so there is no CORS
     configuration.
@@ -10,7 +11,7 @@
 
     This package must not import the core.
 
-    Run it with:
+    To run it:
 
         uvicorn --factory star_pass_bff:create_app
 """

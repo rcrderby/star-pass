@@ -27,7 +27,7 @@ def fixture_interrupted_job(
     jobs: JobRepository,
     job_id: str
 ) -> str:
-    """ Return a job left interrupted by a process that stopped. """
+    """ Return a job that was interrupted when its process stopped. """
     jobs.start(job_id=job_id)
     jobs.finish(job_id=job_id, status=JOB_STATUS_INTERRUPTED)
 
@@ -232,7 +232,7 @@ class TestARestart:
         jobs: JobRepository,
         job_id: str
     ) -> None:
-        # It was waiting on the same process.
+        # The process that would have run the job has stopped.
         assert jobs.interrupt_unfinished() == 1
         assert jobs.get(job_id=job_id).status == JOB_STATUS_INTERRUPTED
 
@@ -467,7 +467,8 @@ class TestHoldingAndResumingAJob:
         jobs: JobRepository,
         interrupted_job: str
     ) -> None:
-        # It is the new holder a later sweep has to recognize.
+        # The new process must be recorded, so that it can mark the job
+        # as interrupted.
         jobs.requeue(
             job_id=interrupted_job,
             held_by=JOB_HOLDER_LOCAL

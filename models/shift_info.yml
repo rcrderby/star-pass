@@ -1,7 +1,7 @@
 # The shift data model. It maps Google Calendar event titles to Amplify
-# need IDs. Each category has its need IDs, slots, times and title
-# keywords ('aliases'). To add a team or an event, add its keyword to a
-# category's 'aliases'. If a title matches more than one alias, the
+# need IDs. Each category has its need IDs, volunteer counts, times, and
+# title keywords ('aliases'). To add a team or an event, add its keyword
+# to a category's 'aliases'. If a title matches more than one alias, the
 # longest alias is used.
 
 # Amplify need ID reference
@@ -120,7 +120,8 @@ calendar:
             offset_end: 75
             slots: 8
 
-    # Fallback when no alias matches: empty IDs signal 'operator must review'.
+    # The category for events with no match. An event with no need ID
+    # blocks the send.
     default:
       description: Unknown Game
       group: null
@@ -211,7 +212,8 @@ calendar:
             offset_end: 0
             slots: 2
 
-    # Fallback when no alias matches: empty IDs signal 'operator must review'.
+    # The category for events with no match. An event with no need ID
+    # blocks the send.
     default:
       description: Unknown Scrimmage
       group: null

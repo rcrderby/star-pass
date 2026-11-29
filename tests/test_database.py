@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-""" Tests for the SQLite connection, schema and statement helpers. """
+""" Tests for the SQLite connection, schema, and statement functions. """
 
 # pylint: disable=missing-function-docstring,missing-class-docstring
 
@@ -39,7 +39,7 @@ EXPECTED_TABLES = {
 }
 
 # The earlier schema versions, with the tables and columns that each is
-# missing.  Test each version, because an update can skip some.
+# missing. Test each version, because an update can skip some.
 #
 # Remove both tables and columns, because they are updated in different
 # ways.
@@ -292,7 +292,7 @@ def test_a_nested_transaction_leaves_the_commit_to_the_outer_one(
 
 @pytest.fixture(name='surviving_run')
 def fixture_surviving_run(database_path: Path) -> str:
-    """ Return a run written before the database is wound back. """
+    """ Return a run that is added before the schema version is changed. """
     connection = _database.connect(path=database_path)
     insert_run(
         connection=connection,
@@ -308,7 +308,7 @@ def fixture_wound_back(
     request: pytest.FixtureRequest,
     database_path: Path
 ) -> tuple:
-    """ Return a database wound back to an earlier version.
+    """ Return a database with an earlier schema version.
 
         Removes the new tables and columns, and changes the version.
     """
@@ -412,7 +412,7 @@ class TestCarryingAnOlderDatabaseForward:
 
 # The values of 'label' in version 6, with the kind and source for each.
 # Include a source with two digits, to check that all of its digits are
-# read.  It is after a gap, because old revisions can be deleted.
+# read. It is after a gap, because old revisions can be deleted.
 LABELLED_REVISIONS = (
     (1, 'As collected', 'collected', None),
     (2, 'Continued from revision 1', 'continued', 1),
@@ -421,7 +421,7 @@ LABELLED_REVISIONS = (
     (14, 'Continued from revision 13', 'continued', 13)
 )
 
-# The version 6 schema.  Do not create it from the current schema, which
+# The version 6 schema. Do not create it from the current schema, which
 # does not have the 'label' column.
 VERSION_SIX_REVISIONS = """
     CREATE TABLE revisions (
@@ -521,7 +521,7 @@ class TestReadingTheOldRevisionLabels:
         assert [row['number'] for row in rows] == [1, 2, 3, 4, 14, 15]
 
 
-# Events in version 8, without the column that version 9 adds.  One
+# Events in version 8, without the column that version 9 adds. One
 # event has a category, and the other has no match.
 INSERT_EVENT = (
     'INSERT INTO events (run_id, revision, id, title, date, '
@@ -744,7 +744,7 @@ class TestDiscardingTheOldSentences:
 def fixture_unnoted_database(
     database_path: Path
 ) -> Path:
-    """ Return a database at version 10, before the note existed.
+    """ Return a version 10 database, which has no notes.
 
         Removes both of the columns that version 11 adds.
     """

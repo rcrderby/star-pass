@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-""" The command line client's reading of a run's change log.
+""" Tests for showing a run's change log in the command line interface.
 
     The API returns each action and its values, and the command line has
-    their text.  These tests check that every action has text.
+    their text. These tests check that every action has text.
 """
 
 # pylint: disable=missing-function-docstring,missing-class-docstring
@@ -22,7 +22,7 @@ from star_pass._records import (
 )
 from star_pass_cli import _render
 
-# Each action's values, in addition to its events.  The text must use
+# Each action's values, in addition to its events. The text must use
 # all of these values, and no others.
 CARRIED = {
     OP_SET_CATEGORY: {'category'},
@@ -94,7 +94,7 @@ class TestWhatALineSays:
         assert line == 'Removed 30 events.'
 
     def test_a_nudge_later_says_later(self) -> None:
-        # The entry has positive or negative minutes.  The text has the
+        # The entry has positive or negative minutes. The text has the
         # direction.
         line = _render.log_words(
             entry=an_entry(action=OP_NUDGE, minutes=30)

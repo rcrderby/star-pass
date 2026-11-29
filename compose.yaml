@@ -32,7 +32,7 @@ services:
       # The site's name. Caddy uses its own certificate authority for
       # 'localhost'.
       STAR_PASS_SITE_ADDRESS: ${STAR_PASS_SITE_ADDRESS:-localhost}
-      # 'internal' or an email address; see the Caddyfile.
+      # Use 'internal' or an email address. See the Caddyfile.
       STAR_PASS_TLS: ${STAR_PASS_TLS:-internal}
     volumes:
       - ./deploy/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
@@ -182,7 +182,7 @@ services:
       - backend
     security_opt:
       - no-new-privileges:true
-    # Port 8000, SQLite and Amplify do not need any capabilities.
+    # Port 8000, SQLite, and Amplify do not need any capabilities.
     cap_drop:
       - ALL
     # This service writes only to the database's volume.

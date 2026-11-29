@@ -21,14 +21,14 @@ export class ConfirmDialog {
   /** Create the dialog.
    *
    * @param {Object} what The action to confirm.
-   * @param {string} what.title The question, as a heading.
-   * @param {string} what.about The run and its window.
-   * @param {Array<Node>} what.body What is about to happen, restated.
+   * @param {string} what.title The heading, which is a question.
+   * @param {string} what.about The run and its date range.
+   * @param {Array<Node>} what.body A description of the action.
    * @param {string} what.warning The warning that the action cannot be
    *     undone.
    * @param {string} what.confirmLabel The confirm button's label, which
    *     must describe the action. Do not use "OK".
-   * @param {string} what.confirmIcon The glyph beside it.
+   * @param {string} what.confirmIcon The confirm button's icon.
    * @param {boolean} [what.destructive] Whether the action deletes
    *     data.
    * @param {Object} handlers The button handlers.
@@ -127,7 +127,7 @@ export class ConfirmDialog {
     this.modal.dismiss();
   }
 
-  /** Close without going ahead.
+  /** Close the dialog without confirming the action.
    *
    * @returns {void}
    */

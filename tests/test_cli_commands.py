@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-""" The reading commands, and which mode they run in.
+""" Tests for the commands that read data, in local and remote mode.
 
-    These tests check the output of each command.  The tests in
+    These tests check the output of each command. The tests in
     'tests/two_modes' compare the local and remote clients.
 """
 
@@ -56,12 +56,12 @@ def fixture_previewed(
     """ Return a function that previews a run, and returns an
         opportunity's rows.
 
-        Splits each line into columns.  The opportunity's row is first,
+        Splits each line into columns. The opportunity's row is first,
         followed by any existing shifts.
     """
 
     def read(run_id: str) -> Tuple[str, list]:
-        """ Preview the run and return the output and those rows. """
+        """ Preview the run, and return the output and its rows. """
         cli('runs', 'preview', run_id)
         shown = capsys.readouterr().out
 
@@ -197,7 +197,7 @@ def labelled_value(
     """ Return the value for a label.
 
         Checks only the label's line, because other lines can have
-        similar IDs.  Ignores spaces, because the space between columns
+        similar IDs. Ignores spaces, because the space between columns
         can change.
     """
     for row in shown.splitlines():
@@ -252,7 +252,7 @@ class TestShowingARun:
         job_principal: str,
         populated: str
     ) -> None:
-        # 'jobs resume' needs this ID.  An interrupted job is not the
+        # 'jobs resume' needs this ID. An interrupted job is not the
         # active job.
         job = jobs.create(
             run_id=populated,
@@ -416,7 +416,7 @@ class TestShowingAJob:
 
 class TestWhatACommandShows:
     def test_the_window_is_shown_by_the_last_day_it_covers(self) -> None:
-        # The output must use the last day.  Other tests check that the
+        # The output must use the last day. Other tests check that the
         # date is correct.
         assert _render.window_text(
             window={
@@ -466,7 +466,7 @@ class TestWhatACommandShows:
         assert _render.shown(value=None) == _render.NOTHING
 
     def test_a_value_an_answer_carried_shows_itself(self) -> None:
-        # Including zero, which is a value and not an absence.
+        # Include 0, because it is a value.
         assert _render.shown(value=0) == '0'
 
     def test_named_values_are_aligned_on_their_names(self) -> None:
@@ -655,7 +655,7 @@ class TestShowingWhatARunLeftOut:
         self,
         listed: str
     ) -> List[List[str]]:
-        """ Return the displayed event rows, split into their columns. """
+        """ Return the values in each event row of the output. """
         return [
             line.split()
             for line in listed.splitlines()
@@ -741,10 +741,10 @@ class TestShowingWhatARunSent:
         sent: Any,
         populated: str
     ) -> Callable[..., Tuple[str, List[str]]]:
-        """ Return a way to show one sent shift. """
+        """ Return a function that shows a sent shift. """
 
         def show(**recorded: Any) -> Tuple[str, List[str]]:
-            """ Return the command's output, and the shift's columns. """
+            """ Return the command's output and the shift's values. """
             sent.record(
                 run_id=populated,
                 identities=[('905196', '2026-09-03', '19:15', '21:30')],
@@ -808,7 +808,7 @@ class TestWhyAnEventCannotBeSent:
 
 
 def words_for(command: Any) -> List[str]:
-    """ Return the shortest command line that selects one command.
+    """ Return the shortest arguments for a command.
 
         Includes only the required options.
     """

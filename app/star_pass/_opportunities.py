@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """ Reads Amplify opportunities and their shifts.
 
-    Used for collections, previews, and sends.  A run stores its
+    Used for collections, previews, and sends. A run stores its
     opportunities' titles.
 
-    A preview and a send both read the existing shifts.  A send reads
+    A preview and a send both read the existing shifts. A send reads
     them again before it writes to each opportunity.
 
     Creates an opportunity's URL from its need ID, because the Amplify
@@ -52,10 +52,10 @@ def read_need(
                 Sends the request to Amplify.
 
             need_id (str | int):
-                Amplify need ID to look up.
+                The Amplify need ID to read.
 
             timeout (int, optional):
-                HTTP timeout.  Defaults to the configured value.
+                The HTTP timeout. Defaults to the configured value.
 
         Raises:
             UpstreamError:
@@ -85,11 +85,11 @@ def read_need(
 def title_of(
         need: Dict[str, Any]
 ) -> str:
-    """ Return what Amplify calls an opportunity it has described.
+    """ Return an opportunity's title from Amplify.
 
         Args:
             need (Dict[str, Any]):
-                An opportunity, as 'read_need' returns one.
+                An opportunity from 'read_need'.
 
         Returns:
             title (str):
@@ -104,14 +104,14 @@ def _ends_at(
         shift: Dict[str, Any],
         started: datetime
 ) -> Optional[datetime]:
-    """ Return when one of Amplify's shifts ends.
+    """ Return when an Amplify shift ends.
 
-        Uses the end time, if it is valid.  Otherwise, uses the
+        Uses the end time, if it is valid. Otherwise, uses the
         duration.
 
         Args:
             shift (Dict[str, Any]):
-                One of an opportunity's shifts.
+                A shift from an opportunity.
 
             started (datetime):
                 The shift's start time.
@@ -138,18 +138,18 @@ def _identity(
         need_id: str,
         shift: Dict[str, Any]
 ) -> Optional[ShiftIdentity]:
-    """ Return one of Amplify's shifts as a row identity, if it is one.
+    """ Return the identity of an Amplify shift, or None.
 
         Returns None for a shift that ends after midnight, because
-        star-pass cannot create one.  Also logs and returns None for a
+        star-pass cannot create one. Also logs and returns None for a
         shift with invalid times.
 
         Args:
             need_id (str):
-                Opportunity the shift belongs to.
+                The need ID of the shift's opportunity.
 
             shift (Dict[str, Any]):
-                One of its shifts, as Amplify describes it.
+                A shift from Amplify.
 
         Returns:
             identity (ShiftIdentity | None):
@@ -191,15 +191,15 @@ def shifts_in(
 ) -> Set[ShiftIdentity]:
     """ Return an opportunity's existing shifts.
 
-        Always use Amplify to check for existing shifts.  Other runs and
+        Always use Amplify to check for existing shifts. Other runs and
         users can create shifts that this run's records do not include.
 
         Args:
             need_id (str | int):
-                Amplify need ID the shifts belong to.
+                The Amplify need ID for the shifts.
 
             need (Dict[str, Any]):
-                The opportunity, as 'read_need' returns one.
+                An opportunity from 'read_need'.
 
         Returns:
             identities (Set[ShiftIdentity]):
@@ -246,23 +246,23 @@ def shifts_in_amplify(
 ) -> Set[ShiftIdentity]:
     """ Return the existing shifts in a revision's opportunities.
 
-        Used for previews.  Includes every shift in each opportunity.
+        Used for previews. Includes every shift in each opportunity.
 
         Args:
             events (Iterable[Event]):
                 The revision's events, which have the need IDs.
 
             helpers (Helpers, optional):
-                Sends the requests.  Defaults to None, which creates a
+                Sends the requests. Defaults to None, which creates a
                 new 'Helpers'.
 
             timeout (int, optional):
-                Each request's timeout.  Defaults to the configured
+                Each request's timeout. Defaults to the configured
                 value.
 
         Raises:
             UpstreamError:
-                If an opportunity cannot be read.  Do not return an
+                If an opportunity cannot be read. Do not return an
                 empty result, because a send could create duplicate
                 shifts.
 
@@ -290,15 +290,15 @@ def shifts_in_amplify(
 def public_url(
         need_id: str | int
 ) -> str:
-    """ Return where an opportunity is published.
+    """ Return an opportunity's public URL.
 
         Args:
             need_id (str | int):
-                Amplify need ID.
+                The Amplify need ID.
 
         Returns:
             url (str):
-                The page a volunteer signs up on.
+                The opportunity's public URL.
     """
 
     return f'{AMPLIFY_NEED_DETAIL_URL}{need_id}'

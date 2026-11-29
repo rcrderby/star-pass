@@ -2,7 +2,7 @@
 # Dependabot configuration
 ## https://docs.github.com/code-security/dependabot
 
-# Dependencies use exact versions, commit SHAs or digests. Dependabot
+# Dependencies use exact versions, commit SHAs, or digests. Dependabot
 # opens a pull request when a new version is released, which includes
 # security updates.
 #

@@ -1,7 +1,7 @@
 #!/usr/local/bin/python3
-""" Slack notification classes and methods.
+""" Create and post Slack messages.
 
-    Creates Block Kit messages and posts them to Slack.  With
+    Creates Block Kit messages and posts them to Slack. With
     'check_mode', displays the message and does not post it.
 """
 
@@ -24,7 +24,7 @@ from ._reporting import Reporter
 load_env_file()
 
 # Constants
-# The Slack bot token.  Read it only from the environment.
+# The Slack bot token. Read it only from the environment.
 SLACK_BOT_TOKEN = getenv(
     key='SLACK_BOT_TOKEN'
 )
@@ -38,7 +38,7 @@ SLACK_SIGN_UP_PROMPT = _defaults.SLACK_SIGN_UP_PROMPT
 SLACK_SUMMARY_EMOJI = _defaults.SLACK_SUMMARY_EMOJI
 TITLE_SEPARATOR = _defaults.SLACK_TITLE_SEPARATOR
 
-# Slack rejects button text longer than 75 characters.
+# Slack's maximum number of characters in a button's text.
 BUTTON_TEXT_LIMIT = 75
 
 
@@ -49,19 +49,19 @@ logger = get_logger(__name__)
 def _split_title(
         title: str
 ) -> Tuple[str, str]:
-    """ Split an opportunity title into its event and role parts.
+    """ Return the event and the role in an opportunity's title.
 
         Titles can include an event and a role, such as 'Adult
-        Scrimmages: Skating Officials'.  The summary groups roles by
-        event.  A title with no separator is its own group.
+        Scrimmages: Skating Officials'. The summary groups roles by
+        event. A title with no separator is its own group.
 
         Args:
             title (str):
-                The opportunity title.
+                The opportunity's title.
 
         Returns:
             parts (Tuple[str, str]):
-                The event's name and the role.  Both are the full title
+                The event's name and the role. Both are the full title
                 if it has no separator.
     """
 
@@ -76,18 +76,18 @@ def _split_title(
 def _short_role(
         role: str
 ) -> str:
-    """ Shorten a role using the role label model.
+    """ Return a role's short label from the role label model.
 
-        Slack shortens long button text.  A role that is not in the
+        Slack shortens long button text. A role that is not in the
         model uses its full text.
 
         Args:
             role (str):
-                The role as it appears in an opportunity title.
+                The role, exactly as it is in the opportunity's title.
 
         Returns:
             label (str):
-                The short label, or the role unchanged.
+                The short label, or the role if it does not have one.
     """
 
     return _models.get_slack_role_labels().get(role, role)
@@ -96,7 +96,7 @@ def _short_role(
 def _build_rows(
         needs: List[Dict[str, Any]]
 ) -> List[Dict[str, Any]]:
-    """ Build one display row per event and time slot.
+    """ Return a row for each event and time.
 
         Each row is an event at one time, with the number of sign-ups
         for each role.
@@ -106,12 +106,12 @@ def _build_rows(
         Args:
             needs (List[Dict[str, Any]]):
                 The summary's opportunities, each with a 'title' and
-                'shifts'.  See 'amplify_responses.build_summary'.
+                'shifts'. See 'amplify_responses.build_summary'.
 
         Returns:
             rows (List[Dict[str, Any]]):
                 A row for each event and time, with 'event', 'when',
-                'day', 'sort_key', and 'entries'.  Each entry has a
+                'day', 'sort_key', and 'entries'. Each entry has a
                 label and a count, in the order of 'needs'.
     """
 
@@ -150,15 +150,15 @@ def _build_rows(
 def _group_rows_by_day(
         rows: List[Dict[str, Any]]
 ) -> List[Dict[str, Any]]:
-    """ Collect rows into the day each belongs to, preserving order.
+    """ Group the rows by date, and keep their order.
 
         Args:
             rows (List[Dict[str, Any]]):
-                Display rows in order (see '_build_rows').
+                The rows, in order, from '_build_rows'.
 
         Returns:
             days (List[Dict[str, Any]]):
-                One entry per day, each with 'day' and 'rows'.
+                An entry for each date, with its 'day' and 'rows'.
     """
 
     days: Dict[str, Dict[str, Any]] = {}
@@ -177,18 +177,19 @@ def _format_count(
         entry: Dict[str, Any],
         event: str
 ) -> str:
-    """ Format one role's sign-up count for a row.
+    """ Return the text for a role's number of sign-ups.
 
         Args:
             entry (Dict[str, Any]):
-                A row entry with 'label' and 'filled'.
+                An entry from a row, with a 'label' and a 'filled'
+                count.
 
             event (str):
-                The row's event name.
+                The event's name.
 
         Returns:
             count (str):
-                The count and label.  Uses any short label from the
+                The count and label. Uses any short label from the
                 model, and the singular form for 1.
     """
 
@@ -204,7 +205,7 @@ def _format_count(
 
     # Shorten the label before making it singular, such as '1 x SO'.
     #
-    # Do not change a label that ends in 'ss'.  Add any irregular
+    # Do not change a label that ends in 'ss'. Add any irregular
     # plurals to the role label model.
     if filled == 1 and label.endswith('s') and not label.endswith('ss'):
         label = label[:-1]
@@ -215,15 +216,15 @@ def _format_count(
 def _bold(
         text: str
 ) -> Dict[str, Any]:
-    """ Build a bold 'rich_text' span.
+    """ Return bold 'rich_text' text.
 
         Args:
             text (str):
-                The text to embolden.
+                The text.
 
         Returns:
             element (Dict[str, Any]):
-                A 'rich_text' text element styled bold.
+                A bold 'rich_text' text element.
     """
 
     return {
@@ -237,22 +238,22 @@ def _build_day_elements(
         day: Dict[str, Any],
         show_heading: bool
 ) -> List[Dict[str, Any]]:
-    """ Build one day's rows as Block Kit 'rich_text' elements.
+    """ Return the 'rich_text' elements for a date's rows.
 
-        Use styled text, and not 'mrkdwn'.  Slack can read the colons in
+        Use styled text, and not 'mrkdwn'. Slack can read the colons in
         a time range as an emoji, which breaks the bold text.
 
         Args:
             day (Dict[str, Any]):
-                A day with 'day' and 'rows' (see '_group_rows_by_day').
+                A 'day' and its 'rows', from '_group_rows_by_day'.
 
             show_heading (bool):
-                Whether to include the date.  A summary of one day does
+                Whether to include the date. A summary of one day does
                 not need it.
 
         Returns:
             elements (List[Dict[str, Any]]):
-                The day's rows.  Each has the event and time in bold,
+                The day's rows. Each has the event and time in bold,
                 and a line for each role.
     """
 
@@ -280,17 +281,17 @@ def _build_summary_elements(
         days: List[Dict[str, Any]],
         show_headings: bool
 ) -> List[Dict[str, Any]]:
-    """ Build every day's rows as one run of 'rich_text' elements.
+    """ Return the 'rich_text' elements for every date.
 
         Uses one block for all of the days, to control the space between
         them.
 
         Args:
             days (List[Dict[str, Any]]):
-                Days in order (see '_group_rows_by_day').
+                The dates, in order, from '_group_rows_by_day'.
 
             show_headings (bool):
-                Whether each day leads with its date.
+                Whether to show a heading for each date.
 
         Returns:
             elements (List[Dict[str, Any]]):
@@ -320,14 +321,14 @@ def _event_position(
         need: Dict[str, Any],
         rows: List[Dict[str, Any]]
 ) -> int:
-    """ Return where a need's event first appears among the rows.
+    """ Return the position of an event's first row.
 
         Args:
             need (Dict[str, Any]):
-                A summary need with a 'title'.
+                An opportunity from a summary, with a 'title'.
 
             rows (List[Dict[str, Any]]):
-                Display rows in order (see '_build_rows').
+                The rows, in order, from '_build_rows'.
 
         Returns:
             position (int):
@@ -347,7 +348,7 @@ def _event_position(
 def _button_text(
         title: str
 ) -> str:
-    """ Build a sign-up button's label.
+    """ Return the text for a sign-up button.
 
         Uses the short role, because Slack shortens long button text.
         Adds the suffix, which shows that the button opens a browser.
@@ -357,7 +358,7 @@ def _button_text(
 
         Args:
             title (str):
-                The opportunity title.
+                The opportunity's title.
 
         Returns:
             text (str):
@@ -382,15 +383,16 @@ def _button_text(
 def _heading_text(
         title: str
 ) -> str:
-    """ Build the header text, flanked by the configured emoji.
+    """ Return the header text, with any configured emoji.
 
         Args:
             title (str):
-                The summary title.
+                The message title.
 
         Returns:
             text (str):
-                The title, wrapped in 'SLACK_SUMMARY_EMOJI' when set.
+                The title, with 'SLACK_SUMMARY_EMOJI' on each side if it
+                is set.
     """
 
     if not SLACK_SUMMARY_EMOJI:
@@ -402,33 +404,33 @@ def _heading_text(
 def build_summary_blocks(
         summary: Dict[str, Any]
 ) -> List[Dict[str, Any]]:
-    """ Build Slack Block Kit blocks from a sign-up summary.
+    """ Convert a sign-up summary to Slack Block Kit blocks.
 
         Groups shifts by event, with a line for each time and a button
-        for each opportunity.  Each button has its own 'actions' block,
+        for each opportunity. Each button has its own 'actions' block,
         so that Slack does not put several on one line.
 
         Args:
             summary (Dict[str, Any]):
-                Summary data with the keys:
+                The summary, which has these keys:
 
                     title (str):
                         Message heading.
 
                     as_of (str, optional):
-                        Timestamp displayed in a context block.
+                        When the data was read, to show in the message.
 
                     needs (List[Dict], optional):
                         The opportunities, each with a 'title',
-                        'signup_url', and 'shifts'.  See
+                        'signup_url', and 'shifts'. See
                         'amplify_responses.build_summary'.
 
         Returns:
             blocks (List[Dict[str, Any]]):
-                A list of Block Kit block dictionaries.
+                The Block Kit blocks.
     """
 
-    # Header block with the summary title
+    # The header, with the message title
     blocks: List[Dict[str, Any]] = [
         {
             'type': 'header',
@@ -442,7 +444,7 @@ def build_summary_blocks(
         }
     ]
 
-    # Optional context block noting when the data was collected
+    # When the data was read, if available
     as_of = summary.get('as_of')
     if as_of:
         blocks.append(
@@ -457,14 +459,14 @@ def build_summary_blocks(
             }
         )
 
-    # Separate the heading from the shift list
+    # The line between the header and the shifts
     blocks.append({'type': 'divider'})
 
     needs = summary.get('needs', [])
     rows = _build_rows(needs=needs)
 
     # Use one block for the list, because a Slack message can have only
-    # 50 blocks.  This also controls the space between days.
+    # 50 blocks. This also controls the space between days.
     summary_elements = _build_summary_elements(
         days=_group_rows_by_day(rows=rows),
         show_headings=summary.get('multi_day', False)
@@ -491,7 +493,7 @@ def build_summary_blocks(
         )
     )
 
-    # Add a heading, and a button for each opportunity.  Each
+    # Add a heading, and a button for each opportunity. Each
     # 'action_id' must be unique, so it includes an index.
     if needs:
         blocks.append(
@@ -520,7 +522,7 @@ def build_summary_blocks(
             'action_id': f'signup_{index}'
         }
 
-        # Slack does not allow an empty style.  Do not include it.
+        # Slack does not allow an empty style. Do not include it.
         if SLACK_SIGN_UP_BUTTON_STYLE:
             button['style'] = SLACK_SIGN_UP_BUTTON_STYLE
 
@@ -537,17 +539,17 @@ def build_summary_blocks(
 def _summary_fallback_text(
         summary: Dict[str, Any]
 ) -> str:
-    """ Build plain-text fallback for a summary message.
+    """ Return the plain text version of a summary.
 
         Slack uses this text for notifications and accessibility.
 
         Args:
             summary (Dict[str, Any]):
-                Summary data (see 'build_summary_blocks').
+                The summary. See 'build_summary_blocks'.
 
         Returns:
             text (str):
-                A short plain-text description of the message.
+                A short, plain text version of the message.
     """
 
     title = summary.get('title', 'star-pass update')
@@ -562,7 +564,7 @@ def _summary_fallback_text(
 
 
 class SlackNotifier:
-    """ Build and post Slack messages via the Slack Web API. """
+    """ Post messages with the Slack API. """
 
     def __init__(
             self,
@@ -576,21 +578,21 @@ class SlackNotifier:
 
             Args:
                 channel (str, optional):
-                    The channel's ID.  Defaults to 'SLACK_CHANNEL_ID'.
+                    The channel's ID. Defaults to 'SLACK_CHANNEL_ID'.
 
                 check_mode (bool, optional):
                     Whether to display messages and not post them.
                     Defaults to True.
 
                 token (str, optional):
-                    The Slack bot token.  Defaults to 'SLACK_BOT_TOKEN'.
+                    The Slack bot token. Defaults to 'SLACK_BOT_TOKEN'.
 
                 client (WebClient, optional):
-                    The Slack client.  Defaults to a new client that
+                    The Slack client. Defaults to a new client that
                     uses 'token'. Tests supply their own client.
 
                 reporter (Reporter, optional):
-                    Receives progress events.  Defaults to None, which
+                    Receives progress events. Defaults to None, which
                     ignores them.
 
             Returns:
@@ -603,13 +605,13 @@ class SlackNotifier:
         # The default reporter does nothing.
         self.reporter = reporter if reporter is not None else Reporter()
 
-        # Determine the value of 'check_mode' (dry run)
+        # Set 'check_mode'
         if isinstance(check_mode, bool) is True:
             self.check_mode = check_mode
         else:
             self.check_mode = self.helpers.convert_to_bool(check_mode)
 
-        # Resolve the token and destination channel
+        # Set the token and the channel
         self.token = token if token is not None else SLACK_BOT_TOKEN
         self.channel = channel if channel is not None else SLACK_CHANNEL_ID
 
@@ -632,10 +634,10 @@ class SlackNotifier:
 
             Args:
                 blocks (List[Dict[str, Any]]):
-                    Block Kit blocks to post.
+                    The Block Kit blocks to post.
 
                 channel (str, optional):
-                    The channel's ID.  Defaults to the notifier's
+                    The channel's ID. Defaults to the notifier's
                     channel.
 
                 text (str, optional):
@@ -650,13 +652,13 @@ class SlackNotifier:
 
             Returns:
                 response (Any | None):
-                    The Slack API response, or None in check mode.
+                    The response from Slack, or None in check mode.
         """
 
-        # Resolve the destination channel
+        # Choose the channel
         target = channel if channel is not None else self.channel
 
-        # A destination channel is required in every mode
+        # Every mode requires a channel
         if not target:
             message = (
                 'No Slack channel. Set SLACK_CHANNEL_ID or use '
@@ -665,14 +667,14 @@ class SlackNotifier:
             logger.error(message)
             raise ValueError(message)
 
-        # Dry run: report the payload and skip the API request
+        # In check mode, report the blocks without posting them
         if self.check_mode is True:
             self.reporter.slack_dry_run(payload=blocks)
             message = f'Slack check mode: skipped posting to {target}'
             logger.info(message)
             return None
 
-        # A bot token is required for a live post
+        # Posting a message requires a bot token
         if not self.token:
             message = (
                 'SLACK_BOT_TOKEN is not set. Set it to post to Slack.'
@@ -680,7 +682,7 @@ class SlackNotifier:
             logger.error(message)
             raise ValueError(message)
 
-        # Send the message, surfacing Slack API errors to the caller
+        # Post the message, and raise any Slack API errors
         try:
             response = self.client.chat_postMessage(
                 channel=target,
@@ -705,14 +707,14 @@ class SlackNotifier:
             summary: Dict[str, Any],
             channel: Optional[str] = None
     ) -> Optional[Any]:
-        """ Build and post a sign-up summary message.
+        """ Create a summary message and post it.
 
             Args:
                 summary (Dict[str, Any]):
-                    Summary data (see 'build_summary_blocks').
+                    The summary. See 'build_summary_blocks'.
 
                 channel (str, optional):
-                    The channel's ID.  Defaults to the notifier's
+                    The channel's ID. Defaults to the notifier's
                     channel.
 
             Returns:
@@ -721,7 +723,7 @@ class SlackNotifier:
                     'check_mode' is on.
         """
 
-        # Do not post an empty summary.  This is not an error.  Check
+        # Do not post an empty summary. This is not an error. Check
         # mode also skips it, to match a live post.
         if not summary.get('needs'):
             message = (
@@ -732,7 +734,7 @@ class SlackNotifier:
             self.reporter.summary_skipped()
             return None
 
-        # Build the message payload from the summary data
+        # Create the message from the summary
         blocks = build_summary_blocks(summary=summary)
         text = _summary_fallback_text(summary=summary)
 

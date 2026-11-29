@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-""" Tests for reading runs, and for reading one in full.
+""" Tests for listing runs and reading one run.
 
-    'test_derived.py' and 'test_run_figures.py' test the values.  These
+    'test_derived.py' and 'test_run_figures.py' test the values. These
     tests check that the API returns them in the correct format.
 """
 
@@ -47,12 +47,12 @@ SETTINGS_READ_IN = 'star_pass_contract._views'
 
 
 def run_path(run_id: str) -> str:
-    """ Return the address of one run. """
+    """ Return the URL for a run. """
     return f'{RUNS_PATH}/{run_id}'
 
 
 def revisions_path(run_id: str) -> str:
-    """ Return the address of one run's revisions. """
+    """ Return the URL for a run's revisions. """
     return f'{run_path(run_id=run_id)}/revisions'
 
 
@@ -60,7 +60,7 @@ def revisions_path(run_id: str) -> str:
 def fixture_read_run(
     running_client: TestClient
 ) -> Callable[[str], Dict[str, Any]]:
-    """ Return a way to read one run and get the document back. """
+    """ Return a function that reads a run. """
 
     def read(run_id: str) -> Dict[str, Any]:
         """ Read the run, and check that the request succeeds. """
@@ -77,7 +77,7 @@ def fixture_read_run(
 def fixture_first_event(
     read_run: Callable[[str], Dict[str, Any]]
 ) -> Callable[[str], Dict[str, Any]]:
-    """ Return a way to read a run's first event. """
+    """ Return a function that reads a run's first event. """
 
     def read(run_id: str) -> Dict[str, Any]:
         """ Read the run, and return its first event. """
@@ -153,7 +153,7 @@ class TestListingRuns:
         run_id: str,
         job_id: str
     ) -> None:
-        # An interrupted job is not active.  Clients need its ID to
+        # An interrupted job is not active. Clients need its ID to
         # resume it.
         del run_id
 
@@ -239,7 +239,7 @@ class TestReadingOneRun:
         read_run: Callable[[str], Dict[str, Any]],
         run_id: str
     ) -> None:
-        # The contract is read by a browser and by generated clients.
+        # Browsers and generated clients use these names.
         document = read_run(run_id)
 
         assert 'collectedAt' in document
@@ -251,7 +251,7 @@ class TestReadingOneRun:
         read_run: Callable[[str], Dict[str, Any]],
         run_id: str
     ) -> None:
-        # The window for September ends on October 1.
+        # The date range for September ends on October 1.
         window = read_run(run_id)['window']
 
         assert window['start'] == '2026-09-01'
@@ -272,8 +272,8 @@ class TestReadingOneRun:
         read_run: Callable[[str], Dict[str, Any]],
         runs: RunRepository
     ) -> None:
-        # The end of a window is exclusive, so a one-day window has two
-        # different dates.
+        # The end of a date range is exclusive, so a one-day date range
+        # has two different dates.
         run_id = runs.create(
             calendar='practices',
             window_start='2026-09-01',
@@ -406,7 +406,7 @@ class TestWhatAnEventDoesNotStore:
         make_event: Callable[..., Event],
         make_role: Callable[..., EventRole]
     ) -> None:
-        # With its offsets, the shift would be 135 minutes.  The maximum
+        # With its offsets, the shift would be 135 minutes. The maximum
         # is 120 minutes, so it ends at 21:15.
         del runs
         events.add(
@@ -452,7 +452,7 @@ class TestWhatAnEventDoesNotStore:
 
 
 class TestWhetherAnEventHasBeenEdited:
-    # Clients use this value to show the undo button.  An event is
+    # Clients use this value to show the undo button. An event is
     # edited if an undo would change it.
 
     def test_an_event_as_collection_left_it_is_not_edited(

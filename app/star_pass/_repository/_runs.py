@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-""" Runs, and the opportunities each one resolved. """
+""" Store runs and their opportunities. """
 
 # Imports - Python Standard Library
 import sqlite3
@@ -28,14 +28,14 @@ from ._common import (
 )
 
 # Constants
-# SQLite needs a placeholder for each value in an 'IN' list.  Add only
+# SQLite needs a placeholder for each value in an 'IN' list. Add only
 # placeholders to the SQL.
 UNFINISHED_PLACEHOLDERS = ', '.join('?' * len(JOB_STATUSES_UNFINISHED))
 
 # Selects runs with their counts, jobs, and latest activity.
 #
-# Joins each run to its current revision.  A run with no revisions has
-# revision number 0 and counts of 0.  The uncollected count is for the
+# Joins each run to its current revision. A run with no revisions has
+# revision number 0 and counts of 0. The uncollected count is for the
 # run, and not for a revision.
 RUN_SELECT = f"""
     SELECT
@@ -116,7 +116,7 @@ logger = get_logger(__name__)
 def _to_run(
         row: sqlite3.Row
 ) -> Run:
-    """ Build a run record from a row.
+    """ Create a run from a row.
 
         Args:
             row (sqlite3.Row):
@@ -124,7 +124,7 @@ def _to_run(
 
         Returns:
             run (Run):
-                The run the row describes.
+                The run.
     """
 
     return Run(
@@ -149,18 +149,18 @@ def _to_run(
 def _run_parameters(
         *rest: Any
 ) -> Tuple:
-    """ Return what 'RUN_SELECT' binds, followed by a caller's own.
+    """ Return the values for 'RUN_SELECT' and any added clauses.
 
-        Adds the values for 'RUN_SELECT' before any other values.  They
+        Adds the values for 'RUN_SELECT' before any other values. They
         must be in the same order as their placeholders.
 
         Args:
             *rest (Any):
-                Values the caller's own clauses bind, in their order.
+                The values for the added clauses, in order.
 
         Returns:
             parameters (Tuple):
-                Every value the statement binds, in order.
+                All of the statement's values, in order.
     """
 
     return (*JOB_STATUSES_UNFINISHED, JOB_STATUS_INTERRUPTED, *rest)
@@ -169,7 +169,7 @@ def _run_parameters(
 def _to_opportunity(
         row: sqlite3.Row
 ) -> Opportunity:
-    """ Build an opportunity record from a row.
+    """ Create an opportunity from a row.
 
         Args:
             row (sqlite3.Row):
@@ -177,7 +177,7 @@ def _to_opportunity(
 
         Returns:
             opportunity (Opportunity):
-                The opportunity the row describes.
+                The opportunity.
     """
 
     return Opportunity(
@@ -188,7 +188,7 @@ def _to_opportunity(
 
 
 class RunRepository(Repository):
-    """ Runs, and the opportunities each one resolved.
+    """ Store runs and their opportunities.
 
         Includes each run's opportunities, which are always replaced as
         a complete set.
@@ -201,19 +201,20 @@ class RunRepository(Repository):
             window_start: str,
             window_end: str
     ) -> Run:
-        """ Create a run and mint its identifier.
+        """ Create a run with a new ID.
 
             Creates the run's ID.
 
             Args:
                 calendar (str):
-                    Which configured calendar is being collected.
+                    The key of the run's calendar.
 
                 window_start (str):
-                    First day the run covers, as an ISO date.
+                    The first day of the date range, as an ISO date.
 
                 window_end (str):
-                    Day after the last day it covers, as an ISO date.
+                    The day after the last day of the date range, as an
+                    ISO date.
 
             Raises:
                 UpstreamError:
@@ -221,7 +222,7 @@ class RunRepository(Repository):
 
             Returns:
                 run (Run):
-                    The run as stored, with no revision yet.
+                    The new run, with no revisions.
         """
 
         run_id = uuid4().hex
@@ -276,11 +277,11 @@ class RunRepository(Repository):
             self,
             run_id: str
     ) -> Optional[Run]:
-        """ Return one run.
+        """ Return a run.
 
             Args:
                 run_id (str):
-                    Identifier of the run to read.
+                    The run's ID.
 
             Raises:
                 UpstreamError:
@@ -288,7 +289,7 @@ class RunRepository(Repository):
 
             Returns:
                 run (Run | None):
-                    The run, or None when there is no such run.
+                    The run, or None if it does not exist.
         """
 
         row = query_one(
@@ -300,7 +301,7 @@ class RunRepository(Repository):
         return _to_run(row=row) if row is not None else None
 
     def list_all(self) -> List[Run]:
-        """ Return every run, most recently collected first.
+        """ Return all runs, newest to oldest.
 
             Args:
                 None.
@@ -311,7 +312,7 @@ class RunRepository(Repository):
 
             Returns:
                 runs (List[Run]):
-                    Every run, newest first.
+                    All runs, newest to oldest.
         """
 
         rows = query(
@@ -331,20 +332,20 @@ class RunRepository(Repository):
             status: str,
             sent_at: Optional[str] = None
     ) -> None:
-        """ Record what has become of a run.
+        """ Set a run's status and send time.
 
-            Updates the status and the send time together.  If 'sent_at'
+            Updates the status and the send time together. If 'sent_at'
             is None, keeps the existing send time.
 
             Args:
                 run_id (str):
-                    Identifier of the run to update.
+                    The run's ID.
 
                 status (str):
                     One of 'RUN_STATUSES'.
 
                 sent_at (str, optional):
-                    The send time, as an ISO-8601 UTC timestamp.
+                    The send time, as an ISO 8601 UTC timestamp.
                     Defaults to None, which keeps the existing send
                     time.
 
@@ -393,10 +394,10 @@ class RunRepository(Repository):
 
             Args:
                 run_id (str):
-                    Identifier of the run to update.
+                    The run's ID.
 
                 status (str):
-                    One of 'RUN_STATUSES_SENT'.  Use 'partly_sent' until
+                    One of 'RUN_STATUSES_SENT'. Use 'partly_sent' until
                     all of the shifts are in Amplify, and then 'sent'.
 
             Raises:
@@ -428,24 +429,24 @@ class RunRepository(Repository):
             run_id: str,
             opportunities: Iterable[Opportunity]
     ) -> None:
-        """ Replace the opportunities a run resolved.
+        """ Replace a run's opportunities.
 
             Replaces all of the run's opportunities, and does not merge
             them.
 
             Args:
                 run_id (str):
-                    Identifier of the run.
+                    The run's ID.
 
                 opportunities (Iterable[Opportunity]):
-                    Every opportunity the run touches.
+                    The run's opportunities.
 
             Raises:
                 ValidationError:
                     If there is no such run.
 
                 UpstreamError:
-                    If they cannot be written.
+                    If the opportunities cannot be written.
 
             Returns:
                 None.
@@ -487,19 +488,19 @@ class RunRepository(Repository):
             self,
             run_id: str
     ) -> List[Opportunity]:
-        """ Return the opportunities a run resolved.
+        """ Return a run's opportunities.
 
             Args:
                 run_id (str):
-                    Identifier of the run.
+                    The run's ID.
 
             Raises:
                 UpstreamError:
-                    If they cannot be read.
+                    If the jobs cannot be read.
 
             Returns:
                 opportunities (List[Opportunity]):
-                    Every opportunity stored for the run, by need ID.
+                    The run's opportunities, in order of need ID.
         """
 
         rows = query(
@@ -519,7 +520,7 @@ class RunRepository(Repository):
     ) -> None:
         """ Delete a run and its records.
 
-            A run with sent shifts cannot be deleted.  Its foreign key
+            A run with sent shifts cannot be deleted. Its foreign key
             does not cascade, so the database refuses the deletion.
             'why_not_delete' also checks for this.
 
@@ -527,7 +528,7 @@ class RunRepository(Repository):
 
             Args:
                 run_id (str):
-                    Identifier of the run to delete.
+                    The run's ID.
 
             Raises:
                 ValidationError:

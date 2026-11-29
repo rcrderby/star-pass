@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """ Tests for the limits on API requests.
 
-    Every string and list in a request has a limit.  These tests check
+    Every string and list in a request has a limit. These tests check
     that larger values are refused, and that the web UI's requests are
     allowed.
 
@@ -35,7 +35,7 @@ from star_pass_contract._schemas import RunView, WindowView
 
 
 def an_operation(**fields):
-    """ Return one operation, with these fields changed. """
+    """ Return an operation with these fields. """
     return {'op': 'nudge', 'eventIds': ['gcal-1'], 'minutes': -15, **fields}
 
 

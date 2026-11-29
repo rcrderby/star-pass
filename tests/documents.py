@@ -2,7 +2,7 @@
 """ Sample API responses for tests.
 
     These are written as dictionaries, so that tests can change any
-    field.  Tests check that the keys match the API.
+    field. Tests check that the keys match the API.
 
     'conftest' imports these fixtures.
 """
@@ -18,7 +18,7 @@ import pytest
 
 @pytest.fixture(name='window_document')
 def fixture_window_document() -> dict:
-    """ Return a one-month window from a response. """
+    """ Return a one-month date range from a response. """
     return {
         'start': '2026-09-01',
         'end': '2026-10-01',
@@ -34,7 +34,7 @@ def fixture_make_run_document(
     """ Return a function that creates a run from a response. """
 
     def build(**overrides: Any) -> dict:
-        """ Return the document, replacing any overridden count. """
+        """ Return the response with the fields in 'overrides'. """
         return {
             'id': 'r-1',
             'calendar': 'practices',
@@ -72,7 +72,7 @@ def fixture_make_event_document() -> Callable[..., dict]:
     """
 
     def build(**overrides: Any) -> dict:
-        """ Return the document, replacing any overridden field. """
+        """ Return the response with the fields in 'overrides'. """
         document: dict = {
             'id': 'event-1',
             'title': 'Adult Scrimmages',

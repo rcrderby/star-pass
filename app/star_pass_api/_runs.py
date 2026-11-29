@@ -88,7 +88,7 @@ def missing_run(
 
         Returns:
             error (HTTPException):
-                A 404 naming the run.
+                A 404 error with the run's ID.
     """
 
     return not_found(detail=no_such_run(run_id=run_id))
@@ -115,7 +115,7 @@ REFUSALS = WriteRefusals(
 async def list_runs(
         principal: Principal = requires(SCOPE_RUNS_READ)
 ) -> List[RunView]:
-    """ Return every run.
+    """ Return all runs.
 
         Args:
             principal (Principal):
@@ -123,7 +123,7 @@ async def list_runs(
 
         Returns:
             runs (List[RunView]):
-                Every run, newest first.
+                All runs, newest to oldest.
     """
 
     del principal
@@ -159,18 +159,18 @@ async def get_run(
 
         Args:
             run_id (str):
-                Identifier of the run to read.
+                The run's ID.
 
             principal (Principal):
                 The authenticated caller.
 
         Raises:
             HTTPException:
-                404 when there is no such run.
+                404 when the run does not exist.
 
         Returns:
             run (RunDetailView):
-                The run in full.
+                The run and its details.
     """
 
     del principal
@@ -208,11 +208,11 @@ async def delete_run(
         ),
         principal: Principal = requires(SCOPE_RUNS_WRITE)
 ) -> Response:
-    """ Delete a run, if it is one that may go.
+    """ Delete a run, if it may be deleted.
 
         Args:
             run_id (str):
-                Identifier of the run to delete.
+                The run's ID.
 
             principal (Principal):
                 The authenticated caller.
@@ -276,19 +276,19 @@ async def list_uncollected(
         ),
         principal: Principal = requires(SCOPE_RUNS_READ)
 ) -> List[UncollectedGroupView]:
-    """ Return the events in a run's window that the run did not
+    """ Return the events in a run's date range that the run did not
         collect.
 
         Args:
             run_id (str):
-                Identifier of the run to read.
+                The run's ID.
 
             principal (Principal):
                 The authenticated caller.
 
         Raises:
             HTTPException:
-                404 when there is no such run.  A run with no
+                404 when there is no such run. A run with no
                 uncollected events returns an empty list.
 
         Returns:
@@ -338,19 +338,20 @@ async def list_sent(
 
         Args:
             run_id (str):
-                Identifier of the run to read.
+                The run's ID.
 
             principal (Principal):
                 The authenticated caller.
 
         Raises:
             HTTPException:
-                404 when there is no such run.  A run that has not sent
+                404 when there is no such run. A run that has not sent
                 shifts returns an empty list.
 
         Returns:
             groups (List[SentOpportunityView]):
-                One group per opportunity the run created shifts under.
+                A group for each opportunity with shifts that the run
+                created.
     """
 
     del principal
@@ -397,14 +398,14 @@ async def get_preview(
 
         Args:
             run_id (str):
-                Identifier of the run to preview.
+                The run's ID.
 
             principal (Principal):
                 The authenticated caller.
 
         Raises:
             HTTPException:
-                404 when there is no such run.
+                404 when the run does not exist.
 
             UpstreamError:
                 If an opportunity cannot be read.
@@ -460,7 +461,7 @@ async def _handed_over(
                 The queued job.
 
             run_id (str):
-                Run to collect into.
+                The ID of the run to collect events into.
 
             principal_id (str):
                 Who made the request.
@@ -471,7 +472,7 @@ async def _handed_over(
     """
 
     def work(reporter: Reporter) -> None:
-        """ Collect, on a connection belonging to the job's thread. """
+        """ Collect events with the job's database connection. """
         in_database(
             lambda connection: collect(
                 connection=connection,
@@ -495,7 +496,7 @@ async def _handed_over(
 def checked_calendar(
         calendar: str
 ) -> str:
-    """ Return a calendar name the deployment configured.
+    """ Return a calendar's key, if it is configured.
 
         The core reports an unknown calendar as a server error, so this
         check returns a 422 with the valid names.
@@ -506,11 +507,11 @@ def checked_calendar(
 
         Raises:
             HTTPException:
-                422 when the name is not configured.
+                422 when the calendar is not configured.
 
         Returns:
             calendar (str):
-                The name, unchanged.
+                The calendar's key.
     """
 
     if calendar in GCAL_CALENDARS:
@@ -527,7 +528,7 @@ def checked_calendar(
 def _checked_window(
         window: CollectRequest
 ) -> Tuple[str, str]:
-    """ Return a window that names days a search can cover.
+    """ Return a date range, if it is valid.
 
         Checks the dates before creating a run.
 
@@ -537,12 +538,12 @@ def _checked_window(
 
         Raises:
             HTTPException:
-                422 when a date is invalid, or the window does not end
-                after it starts.
+                422 when a date is invalid, or the date range does not
+                end after it starts.
 
         Returns:
             window (Tuple[str, str]):
-                The two dates, unchanged.  A run stores local dates.
+                The two dates, unchanged. A run stores local dates.
                 Reading the calendar converts them to times.
     """
 
@@ -566,30 +567,30 @@ def _started(
         window: Tuple[str, str],
         principal_id: str
 ) -> Tuple[Run, str]:
-    """ Create the run a collection fills in, and the job that does it.
+    """ Create a run and its collection job.
 
         Uses one transaction, so that every new run has a job.
 
         Args:
             connection (sqlite3.Connection):
-                The database to write to.
+                The database connection to write to.
 
             calendar (str):
-                Which calendar the run collects.
+                The key of the run's calendar.
 
             window (Tuple[str, str]):
-                The first day and the day after the last.
+                The first day, and the day after the last day.
 
             principal_id (str):
                 Who made the request.
 
         Raises:
             ValidationError:
-                If either cannot be written.
+                If the run or the job cannot be written.
 
         Returns:
             started (Tuple[Run, str]):
-                The run, and the identifier of the job filling it in.
+                The run, and the ID of its collection job.
     """
 
     with transaction(connection=connection):
@@ -629,25 +630,25 @@ async def collect_run(
         collection: CollectRequest,
         principal: Principal = requires(SCOPE_RUNS_WRITE)
 ) -> JobView:
-    """ Create a run and start collecting into it.
+    """ Create a run and start its collection.
 
         Args:
             request (Request):
                 The request, which has the job runner.
 
             collection (CollectRequest):
-                Which calendar to read, and over which days.
+                The calendar and the date range.
 
             principal (Principal):
                 The authenticated caller.
 
         Raises:
             HTTPException:
-                422 when the calendar or the window is invalid.
+                422 when the calendar or the date range is invalid.
 
         Returns:
             job (JobView):
-                The job collecting the run, queued.
+                The collection job, which is queued.
     """
 
     calendar = checked_calendar(calendar=collection.calendar)
@@ -674,19 +675,19 @@ def _current_change_count(
         connection: sqlite3.Connection,
         run_id: str
 ) -> Optional[Tuple[Run, int]]:
-    """ Return a run and how much has been done to its current revision.
+    """ Return a run and the number of changes in its current revision.
 
         Args:
             connection (sqlite3.Connection):
-                The database to read.
+                The database connection to read from.
 
             run_id (str):
-                Run to read.
+                The run's ID.
 
         Returns:
             found (Tuple[Run, int] | None):
                 The run and its current revision's change count, or None
-                when there is no such run.  The count is 0 for a run
+                when there is no such run. The count is 0 for a run
                 with no revisions.
     """
 
@@ -729,7 +730,7 @@ async def recollect_run(
         ),
         principal: Principal = requires(SCOPE_RUNS_WRITE)
 ) -> JobView:
-    """ Collect a run's window again, and replace its events.
+    """ Collect a run's date range again, and replace its events.
 
         Args:
             request (Request):
@@ -739,7 +740,7 @@ async def recollect_run(
                 The number of changes the caller confirmed.
 
             run_id (str):
-                Identifier of the run to collect again.
+                The run's ID.
 
             principal (Principal):
                 The authenticated caller.
@@ -751,7 +752,7 @@ async def recollect_run(
 
         Returns:
             job (JobView):
-                The job collecting the run again, queued.
+                The collection job, which is queued.
     """
 
     found = await in_the_database(
@@ -795,28 +796,28 @@ def _restarted(
         run_id: str,
         principal_id: str
 ) -> str:
-    """ Mark a run as being collected again, and record the job doing it.
+    """ Create a job that collects a run again.
 
         Uses one transaction, so that a run with the 'collecting' status
         always has a job.
 
         Args:
             connection (sqlite3.Connection):
-                The database to write to.
+                The database connection to write to.
 
             run_id (str):
-                Run being collected again.
+                The run's ID.
 
             principal_id (str):
                 Who made the request.
 
         Raises:
             ValidationError:
-                If either cannot be written.
+                If the run or the job cannot be written.
 
         Returns:
             job_id (str):
-                Identifier of the job doing the work.
+                The job's ID.
     """
 
     with transaction(connection=connection):

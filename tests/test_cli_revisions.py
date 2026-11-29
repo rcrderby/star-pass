@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-""" The command line client's reading of a run's revisions.
+""" Tests for showing a run's revisions in the command line interface.
 
     The API returns the kind of revision and its source, and the command
-    line has their text.  These tests check that every kind has text.
+    line has their text. These tests check that every kind has text.
 """
 
 # pylint: disable=missing-function-docstring,missing-class-docstring

@@ -1,4 +1,4 @@
-/* The run's events, a day at a time.
+/* The run's events, grouped by day.
  *
  * Uses a grid, because each event has two rows, and the second is as
  * wide as the table. Set the `table`, `rowgroup`, `row`,
@@ -8,8 +8,8 @@
  * the response. Controls are disabled during a request, because two
  * edits at the same time could conflict.
  *
- * When `context.locked` is true, each field is text, and the select,
- * remove, and undo cells are empty.
+ * When `context.locked` is true, the fields are text, and there are no
+ * buttons to select, remove, or undo.
  */
 
 import { chooser, el, icon } from '../dom.js';
@@ -42,7 +42,7 @@ const HEADERS = [
  * The note is shown as text, and never as HTML.
  *
  * @param {Object} event The event.
- * @returns {HTMLElement} The trigger, and the callout it opens.
+ * @returns {HTMLElement} The button and the note that it opens.
  */
 function calendarNote(event) {
   const trigger = el('button', {
@@ -101,7 +101,7 @@ function matchNote(event, categories) {
 /** Return the text for an event that repeats an earlier one.
  *
  * @param {Object} event The event.
- * @param {Map} byId Every event in the revision, by identifier.
+ * @param {Map} byId The revision's events, by ID.
  * @returns {HTMLElement|null} The text, or null.
  */
 function duplicateNote(event, byId) {
@@ -123,7 +123,7 @@ function duplicateNote(event, byId) {
   );
 }
 
-/** Return the note under a shift time, naming the offset that set it.
+/** Return the note below a shift time, which shows its offset.
  *
  * Shows the role's offset, which does not change when the user edits a
  * time.
@@ -150,7 +150,7 @@ function offsetNote(which, minutes) {
  * key. */
 const UNASSIGNED = '';
 
-/** Return the opportunity chooser for one event.
+/** Return an event's opportunity field.
  *
  * Shows all of the calendar's categories, including those that are not
  * in the run.
@@ -163,7 +163,7 @@ const UNASSIGNED = '';
  *
  * @param {Object} event The event.
  * @param {Object} context The table's data and event handlers.
- * @returns {HTMLElement} The chooser.
+ * @returns {HTMLElement} The field.
  */
 function opportunityChooser(event, context) {
   if (context.locked) {
@@ -206,12 +206,12 @@ function opportunityChooser(event, context) {
   ]));
 }
 
-/** Return one role sub-row: an opportunity this event creates under.
+/** Return the row for one of an event's opportunities.
  *
- * @param {Object} event The event it belongs to.
- * @param {Object} role One of the event's roles.
+ * @param {Object} event The opportunity's event.
+ * @param {Object} role The event's role.
  * @param {Object} context The table's data and event handlers.
- * @returns {HTMLElement} The sub-row.
+ * @returns {HTMLElement} The row.
  */
 function roleRow(event, role, context) {
   const opportunity = context.opportunities.get(role.needId);
@@ -285,7 +285,7 @@ function roleRow(event, role, context) {
             }
           }
         }),
-      el('span', { class: 'muted micro', text: 'slots' })
+      el('span', { class: 'muted micro', text: 'volunteers' })
     ),
     el(
       'span',
@@ -518,10 +518,10 @@ function eventRows(event, context) {
   return [main, details];
 }
 
-/** Return one day's group of events.
+/** Return a day's group of events.
  *
  * @param {string} day The day, as an ISO date.
- * @param {Array<Object>} events What falls on it.
+ * @param {Array<Object>} events The day's events.
  * @param {Object} context The table's data and event handlers.
  * @returns {HTMLElement} The group.
  */
@@ -583,7 +583,7 @@ function dayGroup(day, events, context) {
   return group;
 }
 
-/** Return the table's own header row.
+/** Return the table's header row.
  *
  * @returns {HTMLElement} The row.
  */

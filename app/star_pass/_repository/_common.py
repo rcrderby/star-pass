@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-""" Statement building and shared values for the repositories.
+""" SQL statements and values that the repositories share.
 
     Code shared by the repositories.
 
@@ -50,17 +50,17 @@ EVENT_ROLE_COLUMNS = (
     'default_slots'
 )
 
-# The format of a table or column name.  SQLite has no placeholders for
-# names, so the statement builders add them to the SQL.  Names must come
+# The format of a table or column name. SQLite has no placeholders for
+# names, so the statement builders add them to the SQL. Names must come
 # from this package, and 'check_identifiers' checks their format.
 # Always use placeholders for values.
 IDENTIFIER = re.compile(r'^[a-z][a-z0-9_]*$')
 
-# The SQL expression for a run's latest activity.  Uses the run's
-# collection, revisions, and change log, because sealing and reverting
-# do not add change log entries.  All times have the same format, so the
-# latest time is the largest string.  'revisions' needs an alias,
-# because one statement also deletes from it.
+# The SQL expression for a run's latest activity. Uses the run's
+# collection, revisions, and change log, because saving a revision and
+# reverting do not add change log entries. All times have the same
+# format, so the latest time is the largest string. 'revisions' needs an
+# alias, because one statement also deletes from it.
 LAST_TOUCHED = """
     MAX(
         runs.collected_at,
@@ -90,15 +90,16 @@ logger = get_logger(__name__)
 def check_identifiers(
         names: Sequence[str]
 ) -> None:
-    """ Fail unless every name can be part of a statement.
+    """ Raise an error if a name cannot be used in a statement.
 
         Args:
             names (Sequence[str]):
-                Table and column names about to be interpolated.
+                The table and column names to use in a statement.
 
         Raises:
             ValidationError:
-                If any name is not a plain lower-case identifier.
+                If a name has characters other than lowercase letters,
+                numbers, and underscores.
 
         Returns:
             None.
@@ -114,7 +115,7 @@ def check_identifiers(
 
 
 class Repository:
-    """ What every repository in the package is made of.
+    """ The base class for the repositories.
 
         Repositories that share a connection can share a transaction.
     """
@@ -123,7 +124,7 @@ class Repository:
             self,
             connection: sqlite3.Connection
     ) -> None:
-        """ Store the connection the repository works on.
+        """ Save the database connection.
 
             Args:
                 connection (sqlite3.Connection):
@@ -141,7 +142,7 @@ def require_one_of(
         allowed: Sequence[str],
         description: str
 ) -> None:
-    """ Fail unless a value is one of a closed set.
+    """ Raise an error if a value is not allowed.
 
         Check these values before writing them, so that the error lists
         the valid values.
@@ -151,7 +152,7 @@ def require_one_of(
                 The value to check.
 
             allowed (Sequence[str]):
-                Every value the layer accepts.
+                The allowed values.
 
             description (str):
                 The value's description for the error message, such as
@@ -177,14 +178,14 @@ def require_one_of(
 
 
 def utc_now() -> str:
-    """ Return the current time as an ISO-8601 UTC timestamp.
+    """ Return the current time, as an ISO 8601 UTC time.
 
         Args:
             None.
 
         Returns:
             timestamp (str):
-                The current time, to the second, with its offset.
+                The current time in whole seconds, with its UTC offset.
     """
 
     return datetime.now(timezone.utc).isoformat(timespec='seconds')
@@ -193,15 +194,15 @@ def utc_now() -> str:
 def placeholders(
         columns: Sequence[str]
 ) -> str:
-    """ Return a placeholder list matching a column list.
+    """ Return a placeholder for each column.
 
         Args:
             columns (Sequence[str]):
-                The columns being written.
+                The columns to write.
 
         Returns:
             placeholders (str):
-                A comma-separated placeholder for each column.
+                The placeholders, separated by commas.
     """
 
     return ', '.join('?' * len(columns))
@@ -212,19 +213,19 @@ def insert_statement(
         columns: Sequence[str],
         or_ignore: bool = False
 ) -> str:
-    """ Return an insert statement for a table and its columns.
+    """ Return an INSERT statement for a table and its columns.
 
         Args:
             table (str):
-                Table to insert into.
+                The table to insert rows into.
 
             columns (Sequence[str]):
-                Columns to write, in the order values are supplied.
+                The columns to write, in the same order as their values.
 
             or_ignore (bool, optional):
                 Whether to ignore a row with an existing primary key.
-                Defaults to False.  Use the cursor's row count to check
-                whether the row was inserted.  A foreign key violation
+                Defaults to False. Use the cursor's row count to check
+                whether the row was inserted. A foreign key violation
                 still raises an error.
 
         Raises:
@@ -233,7 +234,7 @@ def insert_statement(
 
         Returns:
             statement (str):
-                The insert statement.
+                The INSERT statement.
     """
 
     check_identifiers(names=(table, *columns))
@@ -250,16 +251,16 @@ def copy_statement(
         table: str,
         columns: Sequence[str]
 ) -> str:
-    """ Return a statement copying rows into another revision.
+    """ Return a statement that copies rows to another revision.
 
         Copies every column except the revision number.
 
         Args:
             table (str):
-                Table to copy within.
+                The table to copy rows in.
 
             columns (Sequence[str]):
-                Columns to copy, including 'revision'.
+                The columns to copy, including 'revision'.
 
         Raises:
             ValidationError:
@@ -267,7 +268,7 @@ def copy_statement(
 
         Returns:
             statement (str):
-                The SQL statement.  Its values are the new revision
+                The SQL statement. Its values are the new revision
                 number, the run ID, and the source revision number.
     """
 
@@ -293,14 +294,14 @@ def require_row(
 
         Args:
             cursor (sqlite3.Cursor):
-                Cursor the statement ran on.
+                The statement's cursor.
 
             message (str):
                 The message.
 
         Raises:
             ValidationError:
-                If no row was affected.
+                If the statement did not change any rows.
 
         Returns:
             None.

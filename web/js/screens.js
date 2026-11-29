@@ -1,4 +1,4 @@
-/* The two screens that are not a reading of one run.
+/* The screens for when there are no runs, and for a failed request.
  *
  * The messages for when there are no runs, and for when the runs cannot
  * be read. Do not show the first message if the request failed.
@@ -30,9 +30,9 @@ const LEDE = (
   + 'volunteer shifts that you may review and send to Amplify.'
 );
 
-/** Return the screen shown when no run has been collected yet.
+/** Return the screen for when there are no runs.
  *
- * @param {Function} onCollect What the button does.
+ * @param {Function} onCollect Opens the drawer for a new run.
  * @returns {HTMLElement} The screen.
  */
 export function emptyState(onCollect) {
@@ -78,8 +78,8 @@ export function emptyState(onCollect) {
  *
  * Shows a retry button if the caller supplies 'onRetry'.
  *
- * @param {ApiError} error What went wrong.
- * @param {string} [heading] What could not be read.
+ * @param {ApiError} error The error.
+ * @param {string} [heading] The heading.
  * @param {Function} [onRetry] Sends the request again.
  * @returns {HTMLElement} The screen.
  */

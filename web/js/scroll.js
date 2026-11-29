@@ -1,4 +1,4 @@
-/** Where the reader was, per address.
+/** Save the scroll position for each path.
  *
  * Uses the address, which includes the run and the tab.
  *
@@ -23,7 +23,7 @@ const LOOK_EVERY = 50;
 /* The current wait. A new address cancels it. */
 let waiting = null;
 
-/** Stop waiting for the page to grow.
+/** Stop waiting for the page's content.
  *
  * @returns {void}
  */
@@ -51,21 +51,21 @@ function reaches(wanted) {
   );
 }
 
-/** Remember where an address was left.
+/** Save the scroll position for a path.
  *
- * @param {string} path The address being left.
+ * @param {string} path The path that the user is leaving.
  * @returns {void}
  */
 export function remember(path) {
   places.set(path, window.scrollY);
 }
 
-/** Put the reader back where they were at an address.
+/** Restore the scroll position for a path.
  *
  * Go to the top for a new address. Otherwise, the browser keeps the
  * previous scroll position.
  *
- * @param {string} path The address being entered.
+ * @param {string} path The path that the user is opening.
  * @returns {void}
  */
 export function restore(path) {
@@ -101,7 +101,7 @@ export function restore(path) {
   window.addEventListener('keydown', give);
 }
 
-/** Forget every remembered place.
+/** Delete every saved scroll position.
  *
  * @returns {void}
  */

@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """ Creates a preview of the shifts in a send.
 
-    Groups shifts by opportunity.  Counts two events with the same need
+    Groups shifts by opportunity. Counts two events with the same need
     ID, date, start time, and end time as one shift.
 
-    Does not count shifts that are already in Amplify.  Read those
+    Does not count shifts that are already in Amplify. Read those
     shifts from Amplify, and use them as an argument.
 
     A send also uses 'asked_for' and 'split_by_existing', so that it
@@ -29,7 +29,7 @@ from typing import (
 from ._derived import shift_identity, shift_length
 from ._records import Event, Opportunity, ShiftIdentity
 
-# The reasons an event cannot create a shift.  Any of these blocks the
+# The reasons an event cannot create a shift. Any of these blocks the
 # send.
 BLOCKER_NO_OPPORTUNITY = 'no_opportunity'
 BLOCKER_ENDS_BEFORE_START = 'ends_before_start'
@@ -43,11 +43,11 @@ BLOCKER_REASONS = (
 
 @dataclass(frozen=True)
 class Blocker:
-    """ One reason one event cannot become a shift.
+    """ A reason an event cannot become a shift.
 
         Attributes:
             event_id (str):
-                Event that cannot be sent.
+                The event that cannot be sent.
 
             reason (str):
                 One of 'BLOCKER_REASONS'.
@@ -66,13 +66,13 @@ class SkippedShift:
                 The shift's need ID.
 
             date (str):
-                Day it falls on, as an ISO date.
+                The shift's date, as an ISO date.
 
             shift_start (str):
-                Time of day it starts.
+                The shift's start time.
 
             shift_end (str):
-                Time of day it ends.
+                The shift's end time.
     """
 
     need_id: str
@@ -90,7 +90,7 @@ class PlannedShift:
 
         Attributes:
             need_id, date, shift_start, shift_end (str):
-                The row, as '_derived.shift_identity' builds one.
+                The identity, from '_derived.shift_identity'.
 
             slots (int):
                 The volunteer count.
@@ -104,14 +104,14 @@ class PlannedShift:
 
     @property
     def identity(self) -> ShiftIdentity:
-        """ Return the row this shift is, for comparing with another.
+        """ Return the shift's identity, for comparisons.
 
             Args:
                 None.
 
             Returns:
                 identity (ShiftIdentity):
-                    Need ID, date, start and end.
+                    The need ID, date, start time, and end time.
         """
 
         return (
@@ -129,14 +129,14 @@ class Asked:
         Attributes:
             by_opportunity (Dict[str, Tuple[PlannedShift, ...]]):
                 The shifts for each need ID, without duplicates and in
-                order.  Includes only opportunities with shifts.
+                order. Includes only opportunities with shifts.
 
             blockers (Tuple[Blocker, ...]):
                 The reasons events cannot be sent, in the order of the
                 events.
 
             blocking_events (int):
-                The number of events that cannot be sent.  An event can
+                The number of events that cannot be sent. An event can
                 have more than one reason in 'blockers'.
 
             repeated_rows (int):
@@ -197,15 +197,15 @@ class Preview:
                 Amplify.
 
             already_in_amplify (int):
-                The number of shifts already in Amplify.  'skipped'
+                The number of shifts already in Amplify. 'skipped'
                 lists them.
 
             repeated_rows (int):
-                The number of repeated shifts.  Each group of repeats
+                The number of repeated shifts. Each group of repeats
                 creates one shift.
 
             blocking_events (int):
-                The number of events that cannot be sent.  If this is
+                The number of events that cannot be sent. If this is
                 more than 0, nothing can be sent.
 
             rows (Tuple[PreviewRow, ...]):
@@ -218,7 +218,7 @@ class Preview:
 
             blockers (Tuple[Blocker, ...]):
                 The reasons events cannot be sent, in the order of the
-                events.  An event can have more than one reason.
+                events. An event can have more than one reason.
     """
 
     will_create: int
@@ -233,13 +233,13 @@ class Preview:
 def blockers(
         event: Event
 ) -> Tuple[str, ...]:
-    """ Return every reason an event cannot become a shift.
+    """ Return each reason an event cannot become a shift.
 
         Returns every reason.
 
         Args:
             event (Event):
-                The event to examine.
+                The event to check.
 
         Raises:
             ValueError:
@@ -247,7 +247,7 @@ def blockers(
 
         Returns:
             reasons (Tuple[str, ...]):
-                Values from 'BLOCKER_REASONS'.  Empty for an event that
+                Values from 'BLOCKER_REASONS'. Empty for an event that
                 can be sent.
     """
 
@@ -269,11 +269,11 @@ def blockers(
 def _dates(
         shifts: Iterable[PlannedShift]
 ) -> Tuple[Optional[str], Optional[str]]:
-    """ Return the first and last day a set of shifts falls on.
+    """ Return the first and last dates of a group of shifts.
 
         Args:
             shifts (Iterable[PlannedShift]):
-                The shifts to bound.
+                The shifts to check.
 
         Returns:
             bounds (Tuple[str | None, str | None]):
@@ -333,16 +333,16 @@ def _ordered(rows: Iterable[PreviewRow]) -> Tuple[PreviewRow, ...]:
         Ignores case, and uses the same text as clients for a row with
         no title.
 
-        Rows with the same title are in need ID order.  The skipped
+        Rows with the same title are in need ID order. The skipped
         shifts are also in need ID order.
 
         Args:
             rows (Iterable[PreviewRow]):
-                The rows, in whatever order they were built.
+                The rows, in any order.
 
         Returns:
             ordered (Tuple[PreviewRow, ...]):
-                Them, by title.
+                The rows, in order of title.
     """
 
     return tuple(
@@ -367,7 +367,7 @@ def _skipped(
 
         Returns:
             skipped (Tuple[SkippedShift, ...]):
-                One per shift, by need ID and then by when it falls.
+                The shifts, in order of need ID and then time.
     """
 
     return tuple(
@@ -395,7 +395,7 @@ def asked_for(
 
         Raises:
             ValueError:
-                If an event's shift times are not times.
+                If an event's shift times are not valid.
 
         Returns:
             asked (Asked):
@@ -460,10 +460,10 @@ def split_by_existing(
 
         Args:
             shifts (Iterable[PlannedShift]):
-                The shifts to split, as 'asked_for' groups them.
+                The shifts to check, grouped by 'asked_for'.
 
             existing (AbstractSet[ShiftIdentity]):
-                The existing shifts, from Amplify.  Do not use an empty
+                The existing shifts, from Amplify. Do not use an empty
                 set unless Amplify has no shifts.
 
         Returns:
@@ -503,7 +503,7 @@ def preview(
 
         Raises:
             ValueError:
-                If an event's shift times are not times.
+                If an event's shift times are not valid.
 
         Returns:
             preview (Preview):

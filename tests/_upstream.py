@@ -21,13 +21,13 @@ SHIFT_CREATE_SUFFIX = '/shifts'
 
 @pytest.fixture(name='make_amplify_shift')
 def fixture_make_amplify_shift() -> Callable[..., dict]:
-    """ Return a factory building a shift as Amplify describes one.
+    """ Return a function that creates a shift in Amplify's format.
 
         The default is the default event's shift.
     """
 
     def build(**overrides: Any) -> dict:
-        """ Return a shift, replacing any field named in 'overrides'. """
+        """ Return a shift with the fields in 'overrides'. """
         shift: dict = {
             'id': 1,
             'start': '2026-09-03 19:15:00',
@@ -93,7 +93,7 @@ def fixture_amplify_holds(
 ) -> Callable[..., None]:
     """ Return a function that sets the existing shifts in Amplify.
 
-        Also returns each opportunity's title.  There are no live
+        Also returns each opportunity's title. There are no live
         requests.
 
         Like Amplify, the response does not have 'shifts' if an

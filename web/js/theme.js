@@ -1,4 +1,4 @@
-/* Which theme the page is in, and how much it moves.
+/* The web UI's theme and motion settings.
  *
  * The themes are Day, Night, and Auto, which follows the operating
  * system. Auto is the default, and updates when the system changes.
@@ -29,13 +29,13 @@ const CROSSFADE_MS = 300;
 
 const DARK_QUERY = '(prefers-color-scheme: dark)';
 
-/** Return what was remembered, or a fallback.
+/** Return a saved value, or the default.
  *
  * @param {string} key The setting's key.
  * @param {Array<string>} allowed The valid values.
  * @param {string} fallback The value to use if the saved one is missing
  *     or invalid.
- * @returns {string} The remembered value, or the fallback.
+ * @returns {string} The saved value, or the default.
  */
 function remembered(key, allowed, fallback) {
   try {
@@ -88,7 +88,7 @@ export class Appearance {
     this.apply();
   }
 
-  /** Return which theme is actually showing.
+  /** Return the current theme, which is day or night.
    *
    * @returns {string} `day` or `night`, and never `auto`.
    */
@@ -100,7 +100,7 @@ export class Appearance {
     return this.choice;
   }
 
-  /** Write the current settings onto the root element.
+  /** Set the theme and motion on the root element.
    *
    * @returns {void}
    */
@@ -113,9 +113,9 @@ export class Appearance {
     }
   }
 
-  /** Choose a theme, crossfading to it.
+  /** Set the theme, with a transition.
    *
-   * @param {string} choice One of `auto`, `day` or `night`.
+   * @param {string} choice `auto`, `day`, or `night`.
    * @returns {void}
    */
   choose(choice) {
@@ -138,9 +138,9 @@ export class Appearance {
     }, CROSSFADE_MS);
   }
 
-  /** Set how much the page moves.
+  /** Set the motion level.
    *
-   * @param {string} motion One of `off`, `subtle` or `smooth`.
+   * @param {string} motion `off`, `subtle`, or `smooth`.
    * @returns {void}
    */
   moveBy(motion) {
@@ -155,7 +155,7 @@ export class Appearance {
 
   /** Add a function to call when a setting changes.
    *
-   * @param {Function} listener Called with this object.
+   * @param {Function} listener The function to call with this object.
    * @returns {void}
    */
   onChange(listener) {

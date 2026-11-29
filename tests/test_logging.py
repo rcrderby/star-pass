@@ -28,9 +28,9 @@ def _formatter() -> _logging.JSONFormatter:
 
 @pytest.fixture(name='written')
 def _written():
-    """ Read what the real handler writes.
+    """ Return the real handler's output.
 
-        Do not use 'capsys'.  The log handler saves 'sys.stderr' before
+        Do not use 'capsys'. The log handler saves 'sys.stderr' before
         pytest replaces it, so replace the handler's stream.
     """
 
@@ -244,7 +244,7 @@ class TestTheServerIsSentTheSameWay:
 
     def test_a_server_line_comes_out_as_json(self, written):
         _logging.send_server_logs_the_same_way()
-        # Use a complete message.  Another test checks messages with
+        # Use a complete message. Another test checks messages with
         # arguments.
         access = logging.getLogger('uvicorn.access')
         access.warning('POST /v1/runs 202')

@@ -27,7 +27,7 @@ from star_pass._exceptions import UpstreamError
 # The test credential.
 CONFIGURED = 'test-amplify-token'
 
-# Do not calculate this value.  It tests the number of characters that
+# Do not calculate this value. It tests the number of characters that
 # can be shown.
 SHOWN = 'oken'
 
@@ -39,13 +39,13 @@ REFUSED = 'The request returned a bad status code (401): Unauthorized'
 def fixture_amplify_refuses(
     monkeypatch: pytest.MonkeyPatch
 ) -> Callable[[], None]:
-    """ Return a way to have Amplify reject every request. """
+    """ Return a function that makes Amplify refuse every request. """
 
     def refuse() -> None:
-        """ Raise what the core raises for a request it was refused. """
+        """ Raise the core's error for a refused request. """
 
         def send(*_args: Any, **_kwargs: Any) -> None:
-            """ Refuse one request. """
+            """ Refuse a request. """
             raise UpstreamError(REFUSED)
 
         monkeypatch.setattr(

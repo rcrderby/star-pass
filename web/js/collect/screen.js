@@ -1,4 +1,4 @@
-/* A collection as it happens, and as it is picked back up.
+/* The screen for a collection's progress.
  *
  * Shows the progress of a collection job. The job's events have all of
  * its data, so the user can leave this screen and come back.
@@ -55,7 +55,7 @@ const RECONNECTING = (
 
 /** Return the message for an error.
  *
- * @param {Error} error What went wrong.
+ * @param {Error} error The error.
  * @returns {string} The message. A message from the service is safe to
  *     show.
  */
@@ -98,7 +98,7 @@ export class CollectingScreen {
   /** Set up the screen.
    *
    * @param {Object} what The collection to show.
-   * @param {Object} what.job The job doing it.
+   * @param {Object} what.job The collection job.
    * @param {string} [what.calendar] The calendar, if this page started
    *     the collection. Otherwise, it is read from the run.
    * @param {Object} handlers The screen's navigation handlers.
@@ -131,12 +131,12 @@ export class CollectingScreen {
     }
   }
 
-  /** Read which calendar the run being collected is reading.
+  /** Read the key of the run's calendar.
    *
    * Needed only if this page did not start the collection.
    *
    * @param {string} runId The run's ID.
-   * @returns {Promise<void>} When the heading can say.
+   * @returns {Promise<void>} Resolves after the calendar is read.
    */
   async readCalendarName(runId) {
     try {
@@ -151,9 +151,9 @@ export class CollectingScreen {
     this.draw();
   }
 
-  /** Follow one job until it is over.
+  /** Follow a job until it ends.
    *
-   * @param {Object} job The job doing the collection.
+   * @param {Object} job The collection job.
    * @returns {void}
    */
   follow(job) {
@@ -166,7 +166,7 @@ export class CollectingScreen {
     this.draw();
   }
 
-  /** Say that the connection dropped.
+  /** Show that the connection was lost.
    *
    * The collection did not fail. The browser reconnects and receives
    * the events it missed.
@@ -178,9 +178,9 @@ export class CollectingScreen {
     this.draw();
   }
 
-  /** Return the entry for one step.
+  /** Return a step's state.
    *
-   * @param {string} step Which one.
+   * @param {string} step The step's name.
    * @returns {Object|undefined} The step, or undefined if it is for
    *     another kind of job.
    */
@@ -190,7 +190,7 @@ export class CollectingScreen {
 
   /** Handle an event from the job.
    *
-   * @param {string} kind What happened.
+   * @param {string} kind The type of event.
    * @param {Object} payload The event's data.
    * @returns {void}
    */
@@ -224,7 +224,7 @@ export class CollectingScreen {
    * If the job failed, the active step is the one that failed. Later
    * steps stay pending.
    *
-   * @param {Object} ending The job's identifier, status and detail.
+   * @param {Object} ending The job's ID, status, and detail.
    * @returns {void}
    */
   finished(ending) {
@@ -251,7 +251,7 @@ export class CollectingScreen {
     this.draw();
   }
 
-  /** Read the calendar into this run again.
+  /** Collect this run's events again.
    *
    * @returns {Promise<void>} Resolves when the screen is following the
    *     new job, or shows why it was refused.
@@ -279,10 +279,10 @@ export class CollectingScreen {
     }
   }
 
-  /** Put a reference on the clipboard.
+  /** Copy a reference ID to the clipboard.
    *
-   * @param {string} reference What to copy.
-   * @returns {Promise<void>} When it has been copied.
+   * @param {string} reference The reference ID.
+   * @returns {Promise<void>} Resolves after the text is copied.
    */
   async copy(reference) {
     if (await copyText(reference)) {
@@ -292,7 +292,7 @@ export class CollectingScreen {
     this.draw();
   }
 
-  /** Stop following, without stopping the collection.
+  /** Stop following the collection. The collection continues.
    *
    * @returns {void}
    */
@@ -303,9 +303,9 @@ export class CollectingScreen {
     }
   }
 
-  /** Return the strip naming the run.
+  /** Return the bar that shows the run.
    *
-   * @returns {HTMLElement} The strip.
+   * @returns {HTMLElement} The bar.
    */
   runStrip() {
     return el(
@@ -316,9 +316,9 @@ export class CollectingScreen {
     );
   }
 
-  /** Return what a failed collection offers.
+  /** Return the message and buttons for a failed collection.
    *
-   * @returns {HTMLElement} The failure.
+   * @returns {HTMLElement} The message and buttons.
    */
   failureCard() {
     const { failure, busy, copied } = this.state;
@@ -377,9 +377,9 @@ export class CollectingScreen {
     );
   }
 
-  /** Return what a running collection offers.
+  /** Return the buttons for a running collection.
    *
-   * @returns {HTMLElement} The actions.
+   * @returns {HTMLElement} The buttons.
    */
   runningActions() {
     return el(
@@ -397,9 +397,9 @@ export class CollectingScreen {
     );
   }
 
-  /** Return what a finished collection offers.
+  /** Return the buttons for a finished collection.
    *
-   * @returns {HTMLElement} The actions.
+   * @returns {HTMLElement} The buttons.
    */
   collectedActions() {
     return el(
@@ -418,7 +418,7 @@ export class CollectingScreen {
     );
   }
 
-  /** Draw the screen.
+  /** Show the screen's content.
    *
    * @returns {void}
    */

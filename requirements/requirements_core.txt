@@ -1,4 +1,4 @@
-# The packages that both container images need.  The Slack image
+# The packages that both container images need. The Slack image
 # ('docker build --target slack') installs only these packages.
 
 # .env file support
@@ -10,7 +10,7 @@ pyyaml==6.0.3
 # Date parsing
 dateparser==1.5.1
 
-# Request and response models.  The Slack image needs Pydantic, but
+# Request and response models. The Slack image needs Pydantic, but
 # does not install FastAPI.
 pydantic==2.14.4
 

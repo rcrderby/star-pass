@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-""" The shapes a caller sends.
+""" The models for API requests.
 
     The response models are in '_schemas'.
 
@@ -18,7 +18,7 @@ from ._schemas import ApiModel
 
 
 class RequestModel(ApiModel):
-    """ The base every shape a caller sends is built on.
+    """ The base model for API requests.
 
         Refuses unknown fields, so that a misspelled field returns an
         error.
@@ -39,7 +39,7 @@ MAX_TITLE_LENGTH = 1024
 MAX_EVENT_IDS = 1000
 MAX_OPERATIONS = 100
 
-# An identifier, bounded wherever one appears in a list.
+# An ID in a list, with a maximum length.
 Identifier = Annotated[
     str,
     StringConstraints(max_length=MAX_IDENTIFIER_LENGTH)
@@ -47,8 +47,8 @@ Identifier = Annotated[
 
 
 class WindowRequest(RequestModel):
-    """ The days a collection covers. The service reads the dates in its
-        own time zone.
+    """ A date range to collect. The dates are in the service's time
+        zone.
     """
 
     start: str = Field(
@@ -138,7 +138,7 @@ class UnmatchedTitleRequest(RequestModel):
 
 
 class SendRequest(RequestModel):
-    """ The number of shifts the preview reported a send would create. """
+    """ The number of shifts in the preview. """
 
     expected_shift_count: int = Field(
         ge=0,
@@ -170,7 +170,7 @@ class SendRequest(RequestModel):
 
 
 class EventOperationRequest(RequestModel):
-    """ One operation, applied to one or more events. """
+    """ An operation for one or more events. """
 
     op: str = Field(
         max_length=MAX_NAME_LENGTH,
@@ -237,7 +237,7 @@ class EventOperationRequest(RequestModel):
 
 
 class EditRequest(RequestModel):
-    """ One user action, as a list of operations. """
+    """ A user action, as a list of operations. """
 
     operations: List[EventOperationRequest] = Field(
         min_length=1,
@@ -262,7 +262,7 @@ class EditRequest(RequestModel):
 
             Returns:
                 fingerprint (str):
-                    Every operation, in order, as name and value pairs.
+                    Each operation, in order, with its names and values.
         """
 
         return '|'.join(

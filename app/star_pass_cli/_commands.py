@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """ The commands for API operations, in local or remote mode.
 
-    Each command calls an API operation and prints the response.  The
+    Each command calls an API operation and prints the response. The
     responses are the same in local and remote mode.
 
     'COMMANDS' has each command's operation and print function, and is
     also used to build the parser.
 
-    Prints a client's error and exits with a nonzero status.  Does not
+    Prints a client's error and exits with a nonzero status. Does not
     print a core exception, because the core already logged its cause.
 
     A write command's 'COMMANDS' entry has a function that converts its
@@ -55,7 +55,7 @@ from ._sending import (
 )
 
 # Constants
-# The exit status for a command that fails.  A canceled send is not a
+# The exit status for a command that fails. A canceled send is not a
 # failure.
 FAILURE = 1
 SUCCESS = 0
@@ -74,7 +74,7 @@ DELETE_QUESTION = (
 )
 NOT_DELETED = 'Delete canceled.'
 
-# The word each group of commands is selected by, and what it covers.
+# The groups of commands and their help text.
 GROUPS = {
     'runs': 'Collect, read, send, and delete runs.',
     'jobs': 'Read, watch, and resume jobs.',
@@ -96,11 +96,11 @@ class Option:
                 The option's help text.
 
             reads (Callable[[str], Any]):
-                A function that converts the option's text.  Defaults to
+                A function that converts the option's text. Defaults to
                 keeping the text.
 
             example (str, optional):
-                A value to show in the help, or None.
+                An example value for the help text, or None.
     """
 
     flag: str
@@ -110,14 +110,15 @@ class Option:
 
     @property
     def name(self) -> str:
-        """ Return what the parsed value is called.
+        """ Return the parsed value's name.
 
             Args:
                 None.
 
             Returns:
                 name (str):
-                    The flag as an identifier.
+                    The option's name, with underscores and no dashes at
+                    the start.
         """
 
         return self.flag.lstrip('-').replace('-', '_')
@@ -132,7 +133,7 @@ class Command:  # pylint: disable=too-many-instance-attributes
                 The command's group, a key of 'GROUPS'.
 
             word (str):
-                The word selecting it within that group.
+                The command's name in its group.
 
             summary (str):
                 The command's help text.
@@ -144,22 +145,22 @@ class Command:  # pylint: disable=too-many-instance-attributes
                 The function that formats the response.
 
             argument (str, optional):
-                The operation's path parameter.  Defaults to None.
+                The operation's path parameter. Defaults to None.
 
             options (Tuple[Option, ...]):
-                The command's options.  Defaults to none.
+                The command's options. Defaults to none.
 
             body (Callable[..., Dict[str, Any]], optional):
                 The function that converts the options to a request.
                 Defaults to None, for an operation with no request body.
 
             streams (bool):
-                Whether the operation returns a stream.  Each event is
+                Whether the operation returns a stream. Each event is
                 printed when it is received.
 
             answer (Callable[..., None], optional):
                 A function that runs the command, for a command that
-                needs more than one operation.  Defaults to None.
+                needs more than one operation. Defaults to None.
     """
 
     group: str
@@ -179,20 +180,20 @@ def _collection(
 ) -> Dict[str, Any]:
     """ Return the request for a collection.
 
-        The command line uses the window's last day.  The API uses the
-        day after it.
+        The command line uses the date range's last day. The API uses
+        the day after it.
 
         Args:
             args (argparse.Namespace):
-                The parsed command line.
+                The parsed command line arguments.
 
         Raises:
             ValueError:
-                If a date is not a date.
+                If a date is not valid.
 
         Returns:
             body (Dict[str, Any]):
-                The request the contract publishes.
+                The request body for the API.
     """
 
     return {
@@ -211,17 +212,17 @@ def _recollection(
 
         Args:
             args (argparse.Namespace):
-                The parsed command line.
+                The parsed command line arguments.
 
         Returns:
             body (Dict[str, Any]):
-                The request the contract publishes.
+                The request body for the API.
     """
 
     return {'expectedChangeCount': args.expected_changes}
 
 
-# Every command, in the order the help lists them.
+# Every command, in the order of the help text.
 COMMANDS = (
     Command(
         group='runs',
@@ -412,7 +413,7 @@ COMMANDS = (
     )
 )
 
-# Which command the words on the command line select.
+# Each command, by its group and name.
 BY_WORDS: Dict[Tuple[str, Optional[str]], Command] = {
     (command.group, command.word): command
     for command in COMMANDS
@@ -420,7 +421,7 @@ BY_WORDS: Dict[Tuple[str, Optional[str]], Command] = {
 
 
 def remote_options() -> argparse.ArgumentParser:
-    """ Return the options every command shares.
+    """ Return the options that every command has.
 
         Commands use this as a parent parser, so that each one has the
         options for remote mode.
@@ -457,10 +458,10 @@ def _add_argument(
 
         Args:
             parser (argparse.ArgumentParser):
-                The command's own parser.
+                The command's parser.
 
             argument (str):
-                The operation's name for the value.
+                The value's name in the operation.
 
         Returns:
             None.
@@ -483,15 +484,15 @@ def _add_option(
 ) -> None:
     """ Add a command's option.
 
-        Every option is required.  Do not add default values, because
+        Every option is required. Do not add default values, because
         the user must choose what to collect or discard.
 
         Args:
             parser (argparse.ArgumentParser):
-                The command's own parser.
+                The command's parser.
 
             option (Option):
-                What to add.
+                The option to add.
 
         Returns:
             None.
@@ -515,7 +516,7 @@ def _add_option(
 def add_commands(
         parser: argparse.ArgumentParser
 ) -> Any:
-    """ Add the reading commands to a parser.
+    """ Add the commands to a parser.
 
         Adds a command for each entry in 'COMMANDS'.
 
@@ -524,7 +525,7 @@ def add_commands(
 
         Args:
             parser (argparse.ArgumentParser):
-                The parser to add them to.
+                The parser to add the commands to.
 
         Returns:
             commands (Any):
@@ -571,11 +572,11 @@ def _send(
     """ Preview a send, ask the user to confirm it, and send.
 
         Reads a new preview for the user to confirm, and sends the
-        confirmed shift count.  The send is refused if the count
+        confirmed shift count. The send is refused if the count
         changes.
 
         Creates an idempotency key for each attempt, which stops the
-        request from running twice.  The send also reads Amplify, so
+        request from running twice. The send also reads Amplify, so
         that it does not create a shift twice.
 
         Args:
@@ -583,7 +584,7 @@ def _send(
                 The selected command.
 
             args (argparse.Namespace):
-                The parsed command line.
+                The parsed command line arguments.
 
         Raises:
             ApiProblem:
@@ -639,7 +640,7 @@ def _delete(
 ) -> None:
     """ Ask whether to delete a run, and delete it if the answer is yes.
 
-        Shows the run's details for the user to confirm.  The client's
+        Shows the run's details for the user to confirm. The client's
         operation checks whether the run can be deleted.
 
         Args:
@@ -647,7 +648,7 @@ def _delete(
                 The selected command.
 
             args (argparse.Namespace):
-                The parsed command line.
+                The parsed command line arguments.
 
         Raises:
             ApiProblem:
@@ -692,7 +693,7 @@ def _answer(
                 The selected command.
 
             args (argparse.Namespace):
-                The parsed command line.
+                The parsed command line arguments.
 
         Raises:
             ApiProblem:
@@ -732,22 +733,22 @@ def _asked(
         command: Command,
         args: argparse.Namespace
 ) -> Dict[str, Any]:
-    """ Return what one command gives its operation.
+    """ Return the arguments for a command's operation.
 
         Args:
             command (Command):
                 The selected command.
 
             args (argparse.Namespace):
-                The parsed command line.
+                The parsed command line arguments.
 
         Raises:
             ValueError:
-                If a value the body is built from cannot be read.
+                If a value for the request body is not valid.
 
         Returns:
             asked (Dict[str, Any]):
-                What to call the operation with.
+                The operation's arguments.
     """
 
     asked: Dict[str, Any] = {}
@@ -768,7 +769,7 @@ def selected(
 
         Args:
             args (argparse.Namespace):
-                The parsed command line.
+                The parsed command line arguments.
 
         Returns:
             command (Tuple[str, str | None] | None):
@@ -787,11 +788,11 @@ def selected(
 def run_command(
         args: argparse.Namespace
 ) -> int:
-    """ Run the selected command and report how it went.
+    """ Run a command and return its exit code.
 
         Args:
             args (argparse.Namespace):
-                The parsed command line.
+                The parsed command line arguments.
 
         Returns:
             status (int):

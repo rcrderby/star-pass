@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-""" The generated specification, and where the committed copy lives.
+""" Create the API specification, and read and write its file.
 
-    Generates the API specification from the application.  Do not edit
-    the committed copy.  The API client is generated from that copy.
+    Generates the API specification from the application. Do not edit
+    the committed copy. The API client is generated from that copy.
 
     'tests/test_api_spec.py' checks that the committed copy is current.
 
@@ -27,8 +27,8 @@ SPECIFICATION_FILE = SPECIFICATION_DIRECTORY / 'openapi.json'
 # The specification file's indent.
 SPECIFICATION_INDENT = 2
 
-# Replaces the API token when generating the specification.  The
-# specification does not include it.  Bandit reports names that look
+# Replaces the API token when generating the specification. The
+# specification does not include it. Bandit reports names that look
 # like credentials.
 PLACEHOLDER_CREDENTIAL = 'generated-specification-placeholder-value'
 
@@ -38,7 +38,7 @@ REGENERATE_COMMAND = 'python scripts/generate_contract.py'
 
 @contextmanager
 def _configured() -> Iterator[None]:
-    """ Supply a token for the duration of the block, if none is set.
+    """ Set a temporary API token, if there is none.
 
         Args:
             None.
@@ -60,14 +60,14 @@ def _configured() -> Iterator[None]:
 
 
 def specification() -> Dict[str, Any]:
-    """ Return the specification the service generates.
+    """ Return the generated API specification.
 
         Args:
             None.
 
         Returns:
             document (Dict[str, Any]):
-                The OpenAPI document.
+                The API specification.
     """
 
     with _configured():
@@ -77,11 +77,11 @@ def specification() -> Dict[str, Any]:
 def render(
         document: Dict[str, Any]
 ) -> str:
-    """ Return the document as it is written to the committed file.
+    """ Return the text for the specification's file.
 
         Args:
             document (Dict[str, Any]):
-                The document to render.
+                The specification to format.
 
         Returns:
             rendered (str):
@@ -97,7 +97,7 @@ def render(
 
 
 def committed() -> str:
-    """ Return the committed copy as it is on disk.
+    """ Return the text of the committed specification.
 
         Args:
             None.
@@ -115,14 +115,14 @@ def committed() -> str:
 
 
 def write() -> Path:
-    """ Write the generated specification over the committed copy.
+    """ Write the specification to its file.
 
         Args:
             None.
 
         Returns:
             path (Path):
-                Where it was written.
+                The path to the file.
     """
 
     SPECIFICATION_DIRECTORY.mkdir(

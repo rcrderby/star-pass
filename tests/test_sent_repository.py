@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-""" Tests for the record of what a send put into Amplify. """
+""" Tests for storing the shifts that a send created. """
 
 # pylint: disable=missing-function-docstring,missing-class-docstring
 
@@ -180,7 +180,7 @@ class TestWhatTheRecordRefuses:
         shift_identity: ShiftIdentity,
         monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        # The run and these four values identify a shift.  The time does
+        # The run and these four values identify a shift. The time does
         # not.
         record_one(sent=sent, run_id=run_id, identity=shift_identity)
         monkeypatch.setattr(
@@ -291,7 +291,7 @@ class TestTheSlotsASendAskedFor:
         run_id: str,
         shift_identity: ShiftIdentity
     ) -> None:
-        # Counts match shifts by position.
+        # The counts and the shifts are in the same order.
         with pytest.raises(ValueError):
             record_one(
                 sent=sent,

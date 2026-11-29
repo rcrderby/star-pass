@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-""" Logging configuration for the star_pass package.
+""" The logging configuration for the star_pass package.
 
-    Configures the package loggers.  'LOG_LEVEL' sets their level, and
+    Configures the package loggers. 'LOG_LEVEL' sets their level, and
     defaults to 'INFO'.
 
-    Use a logger for diagnostics.  Use a 'Reporter' for progress.
+    Use a logger for diagnostics. Use a 'Reporter' for progress.
 """
 
 # Imports - Python Standard Library
@@ -21,7 +21,7 @@ from ._exceptions import ConfigurationError
 PACKAGE_LOGGER_NAME = 'star_pass'
 LOG_LEVEL = _defaults.LOG_LEVEL
 
-# The packages that use 'LOG_LEVEL'.  Add new packages to this list. The
+# The packages that use 'LOG_LEVEL'. Add new packages to this list. The
 # root logger formats the records from every package.
 APPLICATION_LOGGERS = (
     'star_pass',
@@ -50,14 +50,14 @@ SERVER_LOGGERS = (
 
 
 class JSONFormatter(logging.Formatter):
-    """ Render a record as one line of JSON.
+    """ Format a log record as one line of JSON.
 
         Each record is one line of JSON.
 
         **Do not include extra attributes or arguments**, because they
         are not redacted.
 
-        Redact each message before logging it.  This class does not
+        Redact each message before logging it. This class does not
         redact messages, including those from Uvicorn.
 
         Includes exception text.
@@ -67,15 +67,15 @@ class JSONFormatter(logging.Formatter):
             self,
             record: logging.LogRecord
     ) -> str:
-        """ Return the record as a JSON object on one line.
+        """ Return a log record as one line of JSON.
 
             Args:
                 record (logging.LogRecord):
-                    The record to render.
+                    The log record.
 
             Returns:
                 line (str):
-                    The record as one line of JSON.  The encoder escapes
+                    The record as one line of JSON. The encoder escapes
                     newlines.
         """
 
@@ -98,21 +98,22 @@ class JSONFormatter(logging.Formatter):
 def _resolve_level(
         level_name: str
 ) -> int:
-    """ Convert a level name to a 'logging' level value.
+    """ Convert a log level's name to its value.
 
         Raises an error for an invalid level.
 
         Args:
             level_name (str):
-                Case-insensitive level name (for example, 'INFO').
+                The log level's name, such as 'INFO', in upper or lower
+                case.
 
         Raises:
             ConfigurationError:
-                When the name is not a level.
+                When the name is not a log level.
 
         Returns:
             int:
-                The matching 'logging' level.
+                The log level's value.
     """
 
     level = LEVELS.get(level_name.strip().upper())
@@ -128,7 +129,7 @@ def _resolve_level(
 
 
 def configure_logging() -> logging.Logger:
-    """ Put every log line on one stream in one format.
+    """ Configure logging to use one stream and one format.
 
         **The root logger's handler** formats records from every
         package.
@@ -136,14 +137,14 @@ def configure_logging() -> logging.Logger:
         **Each package in 'APPLICATION_LOGGERS' uses 'LOG_LEVEL'.**
         Other packages use the root logger's WARNING level.
 
-        Idempotent: repeated calls do not attach a second handler.
+        Adds only one handler, even if it is called more than once.
 
         Args:
             None.
 
         Returns:
             logging.Logger:
-                The 'star_pass' package logger.
+                The 'star_pass' logger.
     """
 
     root = logging.getLogger()
@@ -165,7 +166,7 @@ def configure_logging() -> logging.Logger:
 
 
 def send_server_logs_the_same_way() -> None:
-    """ Put the server's own lines through the same handler.
+    """ Use the same handler for the server's logs.
 
         Uvicorn adds its own handlers and turns off propagation.
 
@@ -193,16 +194,16 @@ def send_server_logs_the_same_way() -> None:
 def get_logger(
         name: str = PACKAGE_LOGGER_NAME
 ) -> logging.Logger:
-    """ Return a configured logger.
+    """ Return a logger.
 
         Args:
             name (str, optional):
-                The logger's name.  Defaults to the package logger's
-                name.  Use '__name__' to identify the module.
+                The logger's name. Defaults to the package logger's
+                name. Use '__name__' to identify the module.
 
         Returns:
             logging.Logger:
-                A configured logger for 'name'.
+                The logger for 'name'.
     """
 
     configure_logging()

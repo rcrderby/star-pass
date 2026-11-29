@@ -26,7 +26,7 @@ def fixture_make_uncollected() -> Callable[..., UncollectedEvent]:
     """ Return a function that creates an uncollected event. """
 
     def build(**overrides: Any) -> UncollectedEvent:
-        """ Return the record, replacing any overridden field. """
+        """ Return the uncollected event with the fields in 'overrides'. """
         fields: dict = {
             'id': 'gcal-1',
             'reason': UNCOLLECTED_SEARCH,
@@ -110,7 +110,8 @@ class TestStoringWhatWasNotCollected:
         run_id: str,
         make_uncollected: Callable[..., UncollectedEvent]
     ) -> None:
-        # Each collection reads the whole window, so replace every row.
+        # Each collection reads the whole date range, so replace every
+        # row.
         uncollected.replace(
             run_id=run_id,
             uncollected=[make_uncollected(id='gone')]

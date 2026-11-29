@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-""" The command line client's reading of the deployment's own settings.
+""" Tests for showing the settings in the command line interface.
 
     These tests check the output of the 'config' commands.
 """

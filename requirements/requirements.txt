@@ -1,4 +1,4 @@
-# The packages in the full container image.  'pyproject.toml' also
+# The packages in the full container image. 'pyproject.toml' also
 # reads both of these files.
 
 -r requirements_core.txt

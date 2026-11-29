@@ -4,12 +4,12 @@
  * show an error.
  */
 
-/** Put text on the clipboard, and say whether it went.
+/** Copy text to the clipboard, and return whether it was copied.
  *
  * Browsers can refuse access to the clipboard. Returns false and does
  * not raise an error.
  *
- * @param {string} text What to copy.
+ * @param {string} text The text to copy.
  * @returns {Promise<boolean>} Whether the text was copied.
  */
 export async function copyText(text) {

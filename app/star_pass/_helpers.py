@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-""" Helper methods for star_pass.py """
+""" The helper methods for star-pass. """
 
 # Imports - Python Standard Library
 from dataclasses import dataclass
@@ -54,12 +54,12 @@ def amplify_headers() -> Dict[str, str]:
 
         Raises:
             ConfigurationError:
-                If AMPLIFY_TOKEN is not set or is empty.  Otherwise, the
+                If AMPLIFY_TOKEN is not set or is empty. Otherwise, the
                 request would use 'Bearer None' as its credential.
 
         Returns:
             headers (Dict[str, str]):
-                The base headers plus the bearer credential.
+                The base headers and the bearer token.
     """
 
     credential = getenv('AMPLIFY_TOKEN')
@@ -83,7 +83,7 @@ def amplify_headers() -> Dict[str, str]:
 def parse_amplify_datetime(
         value: Any
 ) -> Optional[datetime]:
-    """ Return an Amplify datetime as a datetime, or None.
+    """ Convert an Amplify date and time, or return None.
 
         Use this function to parse every Amplify date and time.
 
@@ -91,7 +91,7 @@ def parse_amplify_datetime(
 
         Args:
             value (Any):
-                A datetime string, as Amplify writes one, or None.
+                A date and time from Amplify, or None.
 
         Returns:
             parsed (datetime | None):
@@ -139,7 +139,7 @@ class CategoryMatch:
 
 # Class definitions
 class Helpers:
-    """ star_pass helper methods. """
+    """ Methods that other modules share. """
 
     def __init__(self) -> None:
         """ Helpers initialization method.
@@ -160,7 +160,7 @@ class Helpers:
 
         return None
 
-    # Accepted string representations for each boolean value.
+    # The text to accept for each boolean value.
     _TRUE_STRINGS = frozenset({'true', 't', 'yes', 'y', '1'})
     _FALSE_STRINGS = frozenset({'false', 'f', 'no', 'n', '0'})
 
@@ -168,38 +168,37 @@ class Helpers:
             self,
             arg_value: str
     ) -> bool:
-        """ Convert a string representation of a boolean to a bool.
+        """ Convert text to a boolean.
 
-            Ignores case and surrounding spaces.  Raises ValueError for
-            an unknown value.  Do not use a default for an unknown
+            Ignores case and surrounding spaces. Raises ValueError for
+            an unknown value. Do not use a default for an unknown
             value, because that could send live API requests.
 
             Args:
                 arg_value (str):
-                    String representation of a boolean. Accepted
-                    (case-insensitive) values are:
-                        True:  'true', 't', 'yes', 'y', '1'
+                    The text to convert, in upper or lower case:
+                        True: 'true', 't', 'yes', 'y', '1'
                         False: 'false', 'f', 'no', 'n', '0'
 
             Raises:
                 ValueError:
-                    If 'arg_value' is not a recognized boolean string.
+                    If 'arg_value' is not a valid boolean.
 
             Returns:
                 arg_bool (bool):
-                    bool object converted from a string.
+                    The boolean value.
         """
 
-        # Normalize the string for comparison
+        # Remove spaces and ignore case
         normalized = arg_value.strip().lower()
 
-        # Map the normalized value to a boolean
+        # Convert the text to a boolean
         if normalized in self._TRUE_STRINGS:
             return True
         if normalized in self._FALSE_STRINGS:
             return False
 
-        # Fail fast on unrecognized input
+        # Raise an error if the text is not valid
         accepted = sorted(self._TRUE_STRINGS | self._FALSE_STRINGS)
         raise ValueError(
             f'Cannot convert {arg_value!r} to a boolean. '
@@ -210,7 +209,7 @@ class Helpers:
             self,
             date_time_string: str
     ) -> str:
-        """ Format a date and time for Amplify compatibility.
+        """ Convert a date and time to Amplify's format.
 
             Examples:
                 '5/6/24 11:30' --------------> '2024-05-06 11:30'
@@ -222,12 +221,11 @@ class Helpers:
 
             Args:
                 date_time_string (str):
-                    Space-separated concatenation of a common date
-                    format and a common time format.
+                    A date and a time, separated by a space.
 
             Returns:
                 formatted_date_time_string (str):
-                    Date/time string in the Amplify-specified format.
+                    The date and time, in Amplify's format.
 
                     Example:
                         '2024-05-06 11:30'
@@ -257,21 +255,22 @@ class Helpers:
             self,
             date_time_string: str
     ) -> str:
-        """ Format an Amplify date and time to a simple date format.
+        """ Convert an Amplify date and time to a date to display.
 
             Example:
                 '2025-04-09 11:30' ------> 'Wednesday, April 09 2025'
 
             Args:
                 date_time_string (str):
-                    Date and time string in the format YYYY-MM-DD HH:MM.
+                    A date and time, in the format YYYY-MM-DD HH:MM.
 
             Returns:
                 simple_date_string (str):
-                    Date string in the format Wednesday, April 9 2025
+                    The date, such as Wednesday, April 09 2025.
         """
 
-        # Convert an Amplify time string to a datetime.datetime object.
+        # Convert an Amplify date and time to a datetime.datetime
+        # object.
         dt_object = datetime.strptime(
             date_time_string,
             "%Y-%m-%d %H:%M"
@@ -289,26 +288,27 @@ class Helpers:
             date_time_string: str,
             shift_duration: str
     ) -> str:
-        """ Format an Amplify date and time to a simple shift time.
+        """ Convert an Amplify date and time to a shift time to display.
 
-            Also add an end time based on the duration.
+            Also adds the end time, based on the shift's length.
 
             Example:
                 '2025-04-09 11:30' -------> '11:30'
 
             Args:
                 date_time_string (str):
-                    Date and time string in the format YYYY-MM-DD HH:MM.
+                    A date and time, in the format YYYY-MM-DD HH:MM.
 
                 shift_duration (str):
-                    Number of minutes in a shift duration.
+                    The shift's length, in minutes.
 
             Returns:
                 simple_shift_time_string (str):
-                    Time string in the format 11:30-12:30.
+                    The shift time, such as 11:30-12:30.
         """
 
-        # Convert an Amplify time string to a datetime.datetime object.
+        # Convert an Amplify date and time to a datetime.datetime
+        # object.
         dt_object = datetime.strptime(
             date_time_string,
             "%Y-%m-%d %H:%M"
@@ -327,7 +327,7 @@ class Helpers:
         # Calculate the shift end time
         end_time_object = dt_object + shift_duration_object
 
-        # Convert 'end_time_object' to a formatted start time string
+        # Convert 'end_time_object' to a formatted end time string
         end_time = end_time_object.strftime(
             format=SIMPLE_TIME_FORMAT
         )
@@ -358,11 +358,11 @@ class Helpers:
                     The calendar's ID, search terms, and other settings.
         """
 
-        # Find the calendar ID.  A failed lookup raises an error below.
+        # Find the calendar ID. A failed lookup raises an error below.
         try:
             return GCAL_CALENDARS[gcal_name]
 
-        # Report a 'gcal_name' the configuration does not name
+        # Raise an error if 'gcal_name' is not configured
         except KeyError as error:
             message = f'"{gcal_name}" is not a configured calendar.'
             logger.error(message)
@@ -373,7 +373,7 @@ class Helpers:
             gcal_name: str,
             need_name: str
     ) -> Dict:
-        """ Search the shift info data model.
+        """ Read a category from the shift data model.
 
             Args:
                 gcal_name (str);
@@ -409,16 +409,16 @@ class Helpers:
                     The calendar, such as 'events' or 'practices'.
 
                 category (str):
-                    The category's name in the shift data model.
+                    The category's key in the shift data model.
 
             Raises:
                 ValidationError:
-                    If the calendar does not have the category.  Do not
+                    If the calendar does not have the category. Do not
                     use the default category here.
 
             Returns:
                 matched (CategoryMatch):
-                    The category and its configuration, with no match.
+                    The category and its settings, with no match.
         """
 
         calendar = _models.get_shifts_info()['calendar'][gcal_name.lower()]
@@ -443,9 +443,9 @@ class Helpers:
             gcal_name: str,
             need_name: str
     ) -> CategoryMatch:
-        """ Match a title to a category, and say which one and how.
+        """ Match a title to a category, and return how it matched.
 
-            Returns the category, how it matched, and its settings.  A
+            Returns the category, how it matched, and its settings. A
             run stores the match, because the data model can change.
 
             Args:
@@ -453,7 +453,7 @@ class Helpers:
                     The calendar, such as 'events' or 'practices'.
 
                 need_name (str):
-                    Google Calendar event name to search for.
+                    The event title to match.
 
             Returns:
                 matched (CategoryMatch):
@@ -498,7 +498,7 @@ class Helpers:
             return self._matched(
                 categories=categories,
                 name=alias_categories[match[0]],
-                # The score must be a whole number.  'test_helpers'
+                # The score must be a whole number. 'test_helpers'
                 # checks this.
                 match=Match(
                     kind=MATCH_KIND_FUZZY,
@@ -529,17 +529,18 @@ class Helpers:
 
             Args:
                 categories (Dict):
-                    Every category the calendar defines, by name.
+                    All of the calendar's categories, by key.
 
                 name (str):
-                    The category that matched.
+                    The matching category.
 
                 match (Match):
                     How the title matched.
 
             Returns:
                 matched (CategoryMatch):
-                    The category, the match and the configuration.
+                    The category, the match, and the category's
+                    settings.
         """
 
         return CategoryMatch(
@@ -554,18 +555,18 @@ class Helpers:
             need_name: str,
             aliases: list
     ):
-        """ Return the best alias that appears literally in a title.
+        """ Return the best alias that a title contains.
 
-            All of an alias's words must be in the title.  Selects the
+            All of an alias's words must be in the title. Selects the
             alias with the most words, then the most characters, and
             then the earliest position in the title.
 
             Args:
                 need_name (str):
-                    Event title to search.
+                    The event title to check.
 
                 aliases (list):
-                    Candidate alias strings.
+                    The aliases to check for.
 
             Returns:
                 str | None:
@@ -593,15 +594,15 @@ class Helpers:
     def _tokenize(
             text: str
     ) -> list:
-        """ Split text into lowercase alphanumeric word tokens.
+        """ Split text into words and numbers, in lowercase.
 
             Args:
                 text (str):
-                    Text to tokenize.
+                    The text to split.
 
             Returns:
                 list:
-                    Lowercase alphanumeric tokens, in order.
+                    The words and numbers, in order.
         """
 
         return re.findall(r'[a-z0-9]+', text.lower())
@@ -610,7 +611,7 @@ class Helpers:
     def _category_need_details(
             category: Dict
     ) -> Dict:
-        """ Return a category's need details without the alias list.
+        """ Return a category's settings without its aliases.
 
             Args:
                 category (Dict):
@@ -645,7 +646,7 @@ class Helpers:
             self,
             text: Any
     ) -> str:
-        """ Redact API keys and bearer tokens from a string.
+        """ Remove API keys and bearer tokens from text.
 
             Replaces the values of secret parameters, such as
             'key=<value>', and of 'Bearer <token>' headers with
@@ -661,7 +662,7 @@ class Helpers:
                     The text, with its secrets replaced by 'REDACTED'.
         """
 
-        # Substitute each secret pattern, preserving the label prefix
+        # Replace each secret, and keep its label
         redacted = str(text)
         for pattern in self._SECRET_PATTERNS:
             redacted = pattern.sub(r'\1REDACTED', redacted)
@@ -669,11 +670,11 @@ class Helpers:
         return redacted
 
     def _build_session(self) -> Session:
-        """ Return a requests Session with retry and backoff configured.
+        """ Return a session that retries requests.
 
-            Retries temporary failures, with an increasing delay.  Uses
-            urllib3's default methods.  Do not add POST to these
-            methods, because a retry could create duplicate shifts.  A
+            Retries temporary failures, with an increasing delay. Uses
+            urllib3's default methods. Do not add POST to these
+            methods, because a retry could create duplicate shifts. A
             POST is retried only if it cannot connect, so the server did
             not receive it.
 
@@ -710,42 +711,43 @@ class Helpers:
             api_request_data: Dict,
             display_request_status: bool = True
     ) -> Response:
-        """ Send API request.
+        """ Send an API request.
 
             Args:
                 api_request_data (Dict):
-                    Dictionary of key, value pairs for API request.
-                    Common values include:
+                    The request's settings, which include:
 
                     method (str):
-                        HTTP method (GET, POST, PUT, PATCH, DELETE).
+                        The HTTP method (GET, POST, PUT, PATCH, or
+                        DELETE).
 
                     url (str):
-                        Fully-qualified API endpoint URI.
+                        The full URL.
 
                     headers (Dict[str, str]):
                         HTTP headers.
 
                     json (Any | None):
-                        JSON body, or None.
+                        The JSON body, or None.
 
                     timeout (int):
                         HTTP timeout.
 
                 display_request_status (bool, optional):
-                    Whether to print the request's result.  Defaults to
+                    Whether to print the request's result. Defaults to
                     True.
 
             Returns:
                 response (requests.Response):
-                    HTTP server response object.
+                    The HTTP response.
         """
 
-        # Send the API request through a retry-enabled session
+        # Send the request with a session that retries it
         session = self._build_session()
         try:
             response = session.request(**api_request_data)
-        # Every failure 'requests' raises: the rest are subclasses.
+        # All of the other 'requests' errors are subclasses of this
+        # error.
         except exceptions.RequestException as error:
             # Always redact the error before logging it, because it can
             # include a URL with a key.
@@ -761,7 +763,7 @@ class Helpers:
 
         # Handle non-ok HTTP responses
         except exceptions.HTTPError as error:
-            # Redact any secrets before logging
+            # Remove any secrets before logging
             detail = self.redact_secrets(repr(error))
             message = (
                 'The request returned an error status code '
@@ -770,9 +772,10 @@ class Helpers:
             logger.error(message)
             raise UpstreamError(message) from error
 
-        # Log the HTTP request status
+        # Log the HTTP status
         if display_request_status is True:
-            # Create display URL that does not expose any paths or parameters
+            # Create a URL to log that does not include the path or
+            # parameters
             display_url = response.request.url.replace(
                 response.request.path_url,
                 ''
@@ -790,14 +793,14 @@ class Helpers:
             self,
             response: Response
     ) -> Any:
-        """ Parse an HTTP response body as JSON.
+        """ Read an HTTP response's JSON body.
 
             Logs a redacted error if the response is not JSON, such as
             an HTML error page with a 2xx status code.
 
             Args:
                 response (requests.Response):
-                    HTTP response whose body should be JSON.
+                    The HTTP response.
 
             Raises:
                 UpstreamError:
@@ -805,7 +808,7 @@ class Helpers:
 
             Returns:
                 data (Any):
-                    The parsed JSON body.
+                    The JSON body.
         """
 
         # 'requests' raises a subclass of ValueError for invalid JSON.
@@ -822,17 +825,17 @@ class Helpers:
 def require_env_vars(
         *var_names: str
 ) -> None:
-    """ Confirm required environment variables have a value.
+    """ Raise an error if a required environment variable is not set.
 
         Checks for missing credentials before sending a request.
 
         Args:
             *var_names (str):
-                Names of the environment variables to require.
+                The names of the required environment variables.
 
         Raises:
             ConfigurationError:
-                When any named variable is unset or empty.
+                When a variable is not set or is empty.
 
         Returns:
             None.
@@ -856,7 +859,7 @@ def require_env_vars(
 
 
 def load_env_file() -> bool:
-    """ Load environment variables from an .env file.
+    """ Load environment variables from a .env file.
 
         Args:
             None.

@@ -226,7 +226,7 @@ a:hover {
     border-color 0.3s ease !important;
 }
 
-/* The setting wins over every level, including `smooth`. */
+/* This setting overrides every motion level, including `smooth`. */
 @media (prefers-reduced-motion: reduce) {
   [data-motion] *,
   [data-theming="1"] * {

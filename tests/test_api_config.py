@@ -29,10 +29,12 @@ def fixture_configured(
     monkeypatch: pytest.MonkeyPatch,
     authenticated_client: TestClient
 ) -> Callable[..., Dict[str, Any]]:
-    """ Return a way to read the configuration with a setting changed. """
+    """ Return a function that changes a setting and reads the
+        configuration.
+    """
 
     def read(**settings: Any) -> Dict[str, Any]:
-        """ Return what the service reports once 'settings' apply. """
+        """ Return the configuration with 'settings' applied. """
         for name, value in settings.items():
             monkeypatch.setattr(f'{SETTINGS}.{name}', value)
 
@@ -48,7 +50,7 @@ def fixture_configured(
 def categories_of(
     calendar: str
 ) -> list:
-    """ Return the categories the shipped model offers a calendar. """
+    """ Return a calendar's categories in the real data model. """
 
     return [
         {
@@ -251,7 +253,7 @@ class TestWhatTheServiceReports:
         self,
         configured: Callable[..., Dict[str, Any]]
     ) -> None:
-        # Clients use the calendar's key.  The response must not include
+        # Clients use the calendar's key. The response must not include
         # its ID.
         identifier = 'a-calendar-identifier-not-to-be-published'
         answer = configured(

@@ -1,4 +1,4 @@
-/* The bar across the top of every screen.
+/* The bar at the top of every screen.
  *
  * Has the name, the current screen, the theme buttons, and the Settings
  * button. Redraws the theme buttons when the theme changes.
@@ -14,13 +14,13 @@ const THEME_BUTTONS = [
   { choice: NIGHT, glyph: 'moon', word: '', label: 'Night' }
 ];
 
-/** Return the theme control.
+/** Return the theme field.
  *
  * `aria-pressed` shows the selected theme, for both the styles and
  * screen readers.
  *
- * @param {Appearance} appearance The page's theme setting.
- * @returns {HTMLElement} The segmented control.
+ * @param {Appearance} appearance The web UI's theme and motion.
+ * @returns {HTMLElement} The field.
  */
 function themeControl(appearance) {
   return el(
@@ -45,13 +45,13 @@ function themeControl(appearance) {
 /** Return the top bar, and update its theme buttons when the theme
  * changes.
  *
- * @param {Appearance} appearance The page's theme setting.
- * @param {Object} handlers Where the bar leads.
- * @param {Function} handlers.onSettings What opening Settings does.
+ * @param {Appearance} appearance The web UI's theme and motion.
+ * @param {Object} handlers The bar's handlers.
+ * @param {Function} handlers.onSettings Opens the settings.
  * @param {string} handlers.homePath The address of the runs list, so
  *     that the name is a link.
- * @param {Function} handlers.onHome What going home does in the page.
- * @returns {HTMLElement} The bar.
+ * @param {Function} handlers.onHome Opens the first screen.
+ * @returns {HTMLElement} The progress bar.
  */
 export function shell(appearance, { onSettings, homePath, onHome }) {
   const bar = el(

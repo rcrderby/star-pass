@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-""" Collecting a calendar window into a stored run.
+""" Fixtures for collecting a date range into a run.
 
     Fixtures for the collection tests.
 
@@ -58,7 +58,7 @@ def fixture_answers(
             }
 
         def body_for(request: Dict[str, Any]) -> Dict[str, Any]:
-            """ Return the body for one request. """
+            """ Return the response body for a request. """
             if '/needs/' in request['url']:
                 return need_body(url=request['url'])
 
@@ -74,7 +74,7 @@ def fixture_answers(
 
 @pytest.fixture(name='window')
 def fixture_window(monkeypatch: pytest.MonkeyPatch) -> None:
-    """ Read an offset-less window in a fixed zone. """
+    """ Use a fixed time zone for dates with no UTC offset. """
     monkeypatch.setenv('GCAL_TIMEZONE', 'America/Los_Angeles')
 
     return None
@@ -100,7 +100,7 @@ def fixture_collect_run(
     shift_model: Callable[..., None],
     window: None
 ) -> Callable[..., Any]:
-    """ Return a way to script the reads and collect a run. """
+    """ Return a function that sets the responses and collects a run. """
     del window
 
     def run(

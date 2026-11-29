@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """ Tests for resuming a job with the API.
 
-    The job's work is replaced, because other tests cover it.  These
+    The job's work is replaced, because other tests cover it. These
     tests check that only an interrupted job can be resumed, that it
     runs once, and that it keeps its ID and clears its previous result.
 """
@@ -30,7 +30,7 @@ PROBLEM_MEDIA_TYPE = 'application/problem+json'
 
 
 def resume_path(job_id: str) -> str:
-    """ Return the address a job is resumed from. """
+    """ Return the URL for resuming a job. """
     return f'{_defaults.API_VERSION_PREFIX}/jobs/{job_id}/resume'
 
 
@@ -39,7 +39,7 @@ def fixture_interrupted(
     jobs: JobRepository,
     collected: str
 ) -> str:
-    """ Return a job left interrupted by a process that stopped. """
+    """ Return a job that was interrupted when its process stopped. """
     job = jobs.create(
         run_id=collected,
         kind=JOB_KIND_COLLECT,
@@ -64,7 +64,7 @@ def fixture_resuming(
     ran: List[Any] = []
 
     def chosen(job: Any, principal_id: str) -> Callable[..., None]:
-        """ Stand in for the work, recording what was resumed. """
+        """ Replace the job's function, and record the resumed job. """
         ran.append((job.id, job.kind, principal_id))
 
         return lambda _connection, _reporter: None

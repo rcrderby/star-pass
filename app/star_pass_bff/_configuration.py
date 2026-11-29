@@ -11,7 +11,7 @@ from ._exceptions import ConfigurationError
 
 
 def check_configuration() -> None:
-    """ Fail now if the service cannot do its job.
+    """ Raise an error if a required value is missing or invalid.
 
         Stops the application from starting if a required value is
         missing.
@@ -21,7 +21,7 @@ def check_configuration() -> None:
 
         Raises:
             ConfigurationError:
-                If a required value is missing or unusable.
+                If a required value is missing or invalid.
 
         Returns:
             None.

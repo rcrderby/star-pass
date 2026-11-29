@@ -1,8 +1,8 @@
 # Command Line Interface
 
 The command line interface (CLI) allows you to collect, read, and send
-runs. You must use the web UI to edit a run, save or revert a revision, note an unmatched
-title, and add an event to a run. To list
+runs. You must use the web UI to edit a run, save a revision or revert to one, note an
+unmatched title, or add an event to a run. To list
 the commands:
 
 ```bash
@@ -43,7 +43,7 @@ These commands display runs and jobs:
 | `runs show` | One run, its events, its Amplify opportunities, and its changes |
 | `runs revisions` | A run's revisions, oldest to newest, and the number of changes in each revision |
 | `runs uncollected` | Events in the run's date range that are not in the run, grouped by reason: outside the calendar search, excluded by title, all-day event, or untitled |
-| `runs preview` | Shifts a send operation would create in Amplify for each opportunity, the shifts already in Amplify, and reasons any events may not be sent to Amplify |
+| `runs preview` | Shifts a send would create in Amplify for each opportunity, the shifts already in Amplify, and reasons any events cannot be sent to Amplify |
 | `runs sent` | Shifts the run created in Amplify for each opportunity, with the volunteer count each shift was sent with, when, and by whom |
 | `jobs show` | A job's progress |
 
@@ -81,8 +81,7 @@ To delete a run:
 ```
 
 The command describes the run and asks you to confirm. Deleting a run
-removes its revisions, events, opportunities, `change_log` rows, and
-jobs. Any unmatched titles from the run remain in the unmatched title log.
+removes its revisions, events, opportunities, change log, and jobs. Any unmatched titles from the run remain in the unmatched title log.
 
 You may not delete a run that:
 
@@ -98,7 +97,7 @@ To create a run's shifts in Amplify:
 ./app/__main__.py runs send <run_id>
 ```
 
-Sending creates shifts in Amplify, and it may not be undone. The command
+Sending creates shifts in Amplify, and this cannot be undone. The command
 displays the number of shifts it will create, the date range, and the
 opportunities. You must confirm the send by answering `y` or `yes` when prompted. Any
 other answer, including an empty line, cancels the send.
@@ -259,4 +258,4 @@ title seen once may be a one-time event. Check the log before
 editing `models/shift_info.yml`.
 
 Collecting a run adds its titles to the log. A run counts each title once, no matter how many events have the title or how many times the
-run is re-collected.
+run is collected again.

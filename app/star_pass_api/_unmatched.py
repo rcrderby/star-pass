@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """ Endpoints for the log of titles the data model did not match.
 
-    The log is separate from runs.  Use it to update 'shift_info.yml'.
+    The log is separate from runs. Use it to update 'shift_info.yml'.
 
     Collections also add titles to the log.
 
-    Does not require an idempotency key.  Each run records a title once.
+    Does not require an idempotency key. Each run records a title once.
     A request without a run always counts.
 """
 
@@ -53,7 +53,7 @@ router = APIRouter(tags=[_defaults.API_TAG_SERVICE])
 async def list_unmatched_titles(
         principal: Principal = requires(SCOPE_CONFIG_READ)
 ) -> List[UnmatchedTitleView]:
-    """ Return every title the data model has not matched.
+    """ Return the titles that the data model has not matched.
 
         Args:
             principal (Principal):
@@ -61,7 +61,8 @@ async def list_unmatched_titles(
 
         Returns:
             unmatched (List[UnmatchedTitleView]):
-                One entry per title in a calendar, newest first.
+                An entry for each title in each calendar, newest to
+                oldest.
     """
 
     del principal
@@ -97,7 +98,7 @@ async def record_unmatched_title(
         seen: UnmatchedTitleRequest,
         principal: Principal = requires(SCOPE_RUNS_WRITE)
 ) -> UnmatchedTitleView:
-    """ Record one sighting of a title the model did not match.
+    """ Record a sighting of an unmatched title.
 
         Args:
             seen (UnmatchedTitleRequest):
@@ -108,7 +109,7 @@ async def record_unmatched_title(
 
         Raises:
             HTTPException:
-                422 when the calendar is not one this service reads.
+                422 when the calendar is not configured.
 
         Returns:
             unmatched (UnmatchedTitleView):

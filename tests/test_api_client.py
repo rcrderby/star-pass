@@ -24,7 +24,7 @@ from star_pass_client._operations import Operations
 
 # Constants
 BASE_URL = 'https://star-pass.test'
-# Long enough to look like a real one, and not a real one.
+# A test value with a valid length.
 CLIENT_CREDENTIAL = 'test-star-pass-api-value-not-a-real-one'
 
 DRIFT_MESSAGE = (
@@ -83,7 +83,7 @@ class RecordingSession(Session):
         response = Response()
         response.status_code = self._status
         response.headers['Content-Type'] = self._media_type
-        # Set both attributes.  Regular responses use '_content', and
+        # Set both attributes. Regular responses use '_content', and
         # streams use 'raw'.
         response._content = content  # pylint: disable=protected-access
         response.raw = BytesIO(content)
@@ -93,10 +93,10 @@ class RecordingSession(Session):
 
 @pytest.fixture(name='make_client')
 def fixture_make_client() -> Callable[..., Any]:
-    """ Return a way to build a client over a scripted session. """
+    """ Return a function that creates a client with test responses. """
 
     def build(**overrides: Any) -> Any:
-        """ Return the client and the session it sends through. """
+        """ Return the client and its session. """
         session = RecordingSession(**overrides)
 
         return Client(

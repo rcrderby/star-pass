@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-""" Tests for following what a job reports. """
+""" Tests for following a job's events. """
 
 # pylint: disable=missing-function-docstring,missing-class-docstring
 
@@ -29,12 +29,12 @@ EVENTS_TEMPLATE = f'{_defaults.API_VERSION_PREFIX}/jobs/{{job_id}}/events'
 
 
 def events_path(job_id: str) -> str:
-    """ Return the address of one job's event stream. """
+    """ Return the URL for a job's event stream. """
     return EVENTS_TEMPLATE.format(job_id=job_id)
 
 
 def frames(body: str) -> List[Dict[str, Any]]:
-    """ Return the frames in a stream, as fields.
+    """ Return the fields of each frame in a stream.
 
         Ignores comments, which only keep the connection open.
     """
@@ -218,11 +218,11 @@ class TestTheOrderTheLoopReadsIn:
         jobs: JobRepository,
         job_id: str
     ) -> None:
-        # Read the job's status before its events.  Otherwise, the
+        # Read the job's status before its events. Otherwise, the
         # stream can miss events that are written between the two reads.
         #
         # The reads check that the job exists, read its status, and read
-        # its events, in that order.  Add an event after the second
+        # its events, in that order. Add an event after the second
         # read.
         jobs.start(job_id=job_id)
         real_work = _jobs.in_the_database
@@ -283,7 +283,8 @@ class TestTheOrderTheLoopReadsIn:
         monkeypatch.setattr(_jobs, 'in_the_database', note)
         running_client.get(events_path(job_id=job_id))
 
-        # The first is the check that the job exists; the loop follows.
+        # The first read checks that the job exists, and the others are
+        # from the loop.
         assert results[:3] == ['job', 'job', 'events']
 
 
@@ -339,9 +340,9 @@ def finish_after(
     job_id: str,
     polls: int
 ) -> Dict[str, int]:
-    """ Make the stream finish the job after it has polled 'polls' times.
+    """ Finish the job after the stream reads its events 'polls' times.
 
-        Finishes the job during a read.  The test client returns a
+        Finishes the job during a read. The test client returns a
         response only after the stream ends.
 
         Returns the number of reads, to check that the stream continued.

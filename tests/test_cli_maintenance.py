@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-""" Applying the retention policy from the command line.
+""" Tests for applying the retention policy in the command line
+    interface.
 
     The command must apply the same retention policy as the API service
     to the local database, and print the results.
@@ -31,7 +32,7 @@ from star_pass_cli._maintenance import (
 )
 
 # Constants
-# The words that select it.
+# The command's arguments.
 SWEEP = ('retention', 'sweep')
 
 
@@ -41,7 +42,7 @@ def fixture_sweeping(
     entry_point: Any,
     service_database: Any
 ) -> Callable[[], None]:
-    """ Return a way to run the command the entry point actually runs.
+    """ Return a function that runs a command from the entry point.
 
         Uses 'main', to check that it runs the command.
     """
@@ -130,7 +131,7 @@ class TestWhatItReports:
     def test_a_sweep_that_removed_something_counts_each_kind(
         self
     ) -> None:
-        # Compare each label and its value.  Do not check only for the
+        # Compare each label and its value. Do not check only for the
         # numbers, or for the space between columns.
         counted = _counts(
             text=swept_text(
@@ -155,7 +156,7 @@ class TestWhatItReports:
 def _counts(
     text: str
 ) -> dict:
-    """ Return the labelled counts a report shows, by label. """
+    """ Return each label and its count from a report. """
     return {
         label: value
         for label, _, value in (

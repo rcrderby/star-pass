@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """ The repository for events that a run did not collect.
 
-    A collection stores these events.  Reading them does not send a
+    A collection stores these events. Reading them does not send a
     request to the calendar.
 
     Each collection replaces all of the run's uncollected events.
@@ -43,7 +43,7 @@ UNCOLLECTED_COLUMNS = (
 def _to_uncollected(
         row: sqlite3.Row
 ) -> UncollectedEvent:
-    """ Build an uncollected event record from a row.
+    """ Create an uncollected event from a row.
 
         Args:
             row (sqlite3.Row):
@@ -77,7 +77,7 @@ class UncollectedRepository(Repository):
 
             Args:
                 run_id (str):
-                    Identifier of the run.
+                    The run's ID.
 
                 uncollected (Iterable[UncollectedEvent]):
                     The events that were not collected, with their
@@ -88,7 +88,7 @@ class UncollectedRepository(Repository):
                     If a reason is invalid, or there is no such run.
 
                 UpstreamError:
-                    If they cannot be written.
+                    If the opportunities cannot be written.
 
             Returns:
                 None.
@@ -146,14 +146,14 @@ class UncollectedRepository(Repository):
 
             Args:
                 run_id (str):
-                    Identifier of the run.
+                    The run's ID.
 
                 event_id (str):
-                    The calendar's identifier for the event.
+                    The event's League Calendar ID.
 
             Raises:
                 UpstreamError:
-                    If it cannot be read.
+                    If the event cannot be read.
 
             Returns:
                 uncollected (UncollectedEvent | None):
@@ -178,19 +178,19 @@ class UncollectedRepository(Repository):
             self,
             run_id: str
     ) -> List[UncollectedEvent]:
-        """ Return the events in a run's window that the run did not
+        """ Return the events in a run's date range that the run did not
             collect.
 
-            Ordered by date and time.  Events with no valid date are
+            Ordered by date and time. Events with no valid date are
             first.
 
             Args:
                 run_id (str):
-                    Identifier of the run.
+                    The run's ID.
 
             Raises:
                 UpstreamError:
-                    If they cannot be read.
+                    If the jobs cannot be read.
 
             Returns:
                 uncollected (List[UncollectedEvent]):

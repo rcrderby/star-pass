@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """ Tests that the web UI has text for each of the core's values.
 
-    The API returns IDs, and each client has its own text for them.  The
-    web UI's text is in 'web/phrases.json'.  'test_cli_commands.py'
+    The API returns IDs, and each client has its own text for them. The
+    web UI's text is in 'web/phrases.json'. 'test_cli_commands.py'
     checks the command line's text.
 
-    There is no build step, and there are no JavaScript tests.  The text
+    There is no build step, and there are no JavaScript tests. The text
     is in a JSON file, so both the page and these tests can read it.
 """
 

@@ -1,18 +1,19 @@
-""" Tests for the event filters, fuzzy matching, and search windows.
+""" Tests for the event filters, fuzzy matching, and date ranges.
 
     These tests check the order of the filters, the minimum score for a
-    fuzzy match, and the start and end of a window.
+    fuzzy match, and the start and end of a date range.
 
     Other tests check these related features:
 
-      - duration capped at 'max_length': 'test_derived.TestCappingMaximum'
-      - a shift ending no later than it starts stopping the run:
+      - duration limited to 'max_length':
+      'test_derived.TestCappingMaximum' - a shift that does not end
+      after it starts stops the run:
         'test_collect.TestWhatStopsTheRun'
-      - two events that would create the same shift named as repeats:
+      - two events that would create the same shift are repeats:
         'test_derived.TestRepeated'
-      - an empty need ID blocking the run:
+      - an empty need ID blocks the run:
         'test_derived.TestBlocksTheRun'
-      - an unmatched title routing to review:
+      - an unmatched title must be reviewed:
         'test_helpers.test_unmatched_title_routes_to_review'
 """
 # pylint: disable=missing-function-docstring,missing-class-docstring
@@ -60,7 +61,7 @@ def _item(summary: str, key: str, start: str, end: str) -> dict:
 
 
 class TestFilterOrder:
-    # Check the title before checking for an all-day event.  Otherwise,
+    # Check the title before checking for an all-day event. Otherwise,
     # a canceled all-day event would log a warning.
 
     def test_excluded_title_wins_over_the_all_day_check(
@@ -132,8 +133,8 @@ class TestFilterOrder:
 
 
 class TestFuzzyMatchThreshold:
-    # A fuzzy match must have a score of at least 80.  With a lower
-    # minimum, titles could match the wrong opportunity.  With a higher
+    # A fuzzy match must have a score of at least 80. With a lower
+    # minimum, titles could match the wrong opportunity. With a higher
     # one, more titles would have no match.
 
     def test_threshold_is_eighty(self):
@@ -154,7 +155,7 @@ class TestFuzzyMatchThreshold:
     def test_the_threshold_is_what_rejects_the_match(
         self, monkeypatch, helpers
     ):
-        # This title has a match only with a lower minimum score.  Do
+        # This title has a match only with a lower minimum score. Do
         # not use a title that includes an alias, because it would match
         # without a score.
         need_name = 'Quilting Circle Meetup'
@@ -176,7 +177,7 @@ class TestFuzzyMatchThreshold:
 
 
 class TestSearchWindow:
-    # A window can be any length.
+    # A date range can be any length.
 
     def test_a_window_longer_than_sixty_days_is_accepted(self):
         window_start, window_end = _resolve('2099-01-01', '2099-12-31')
@@ -191,15 +192,15 @@ class TestSearchWindow:
         assert window_end.startswith('2099-01-02')
 
     def test_a_window_that_does_not_move_forward_is_rejected(self):
-        # The end is exclusive, so a window with the same start and end
-        # has no days.
+        # The end is exclusive, so a date range with the same start and
+        # end has no days.
         with pytest.raises(ValueError):
             _resolve('2099-01-01', '2099-01-01')
 
     def test_the_window_end_reaches_the_request_unchanged(
         self, gcal, monkeypatch
     ):
-        # Google uses an exclusive 'timeMax'.  Check that the end does
+        # Google uses an exclusive 'timeMax'. Check that the end does
         # not change.
         seen_params = []
 

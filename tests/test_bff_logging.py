@@ -148,7 +148,8 @@ class TestTheLevelADeploymentAsksFor:
 
 
 class TestTheCopyOfTheCoresFormatter:
-    """ The front end cannot import the core, so it repeats it.
+    """ Tests for the code that the frontend repeats, because it cannot
+        import the core.
 
         This code repeats the core's, so check that both formats match.
     """

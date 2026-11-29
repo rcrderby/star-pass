@@ -1,5 +1,5 @@
 ---
-# Short labels for opportunity roles in Slack sign-up summaries.
+# The short labels for roles in Slack sign-up summaries.
 #
 # A role is the text after SLACK_TITLE_SEPARATOR in an opportunity's
 # title. Roles can be too long for a Slack button, so this file has the

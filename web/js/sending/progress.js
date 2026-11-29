@@ -1,4 +1,4 @@
-/* A send as it happens, and as it is picked back up.
+/* The screen for a send's progress.
  *
  * **The user can leave during a send**, because it runs in the service.
  * The job's events have all of this screen's data.
@@ -51,9 +51,9 @@ const LEAVING_IS_SAFE = (
  * did not start the send has no rows for opportunities that have not
  * started. The total includes them.
  *
- * @param {number} missing How many opportunities have no row.
- * @param {number} total How many the send covers.
- * @returns {string} The line.
+ * @param {number} missing The number of opportunities with no row.
+ * @param {number} total The number of opportunities in the send.
+ * @returns {string} The text.
  */
 function notReached(missing, total) {
   if (missing === 1) {
@@ -118,7 +118,7 @@ export function heading(state) {
 /** Return the status text beside the heading.
  *
  * @param {Object} state The screen's state.
- * @returns {string} The pill.
+ * @returns {string} The status text.
  */
 export function statusText(state) {
   if (state.running) {
@@ -136,10 +136,10 @@ export function statusText(state) {
     : `${done} of ${state.total} sent`;
 }
 
-/** Return the sentence under the heading once it is over.
+/** Return the text below the heading after the send ends.
  *
  * @param {Object} state The screen's state.
- * @returns {string} What happened.
+ * @returns {string} The result.
  */
 export function outcomeText(state) {
   if (state.interrupted) {
@@ -162,13 +162,13 @@ export function outcomeText(state) {
     + 'created no shifts. Sending again creates only the missing shifts.';
 }
 
-/** Return the progress bar and the count beside it.
+/** Return the progress bar and its count.
  *
  * The Content-Security-Policy does not allow style attributes, so set
  * the width with a CSS property in JavaScript.
  *
  * @param {Object} state The screen's state.
- * @returns {HTMLElement} The bar.
+ * @returns {HTMLElement} The progress bar.
  */
 export function progressBar(state) {
   const done = state.rows.filter(
@@ -201,15 +201,15 @@ export function progressBar(state) {
   );
 }
 
-/** Return one opportunity's row.
+/** Return an opportunity's row.
  *
  * A failed row shows the **job's** ID as its reference, because it is
  * in the service's log with the reason.
  *
- * @param {Object} row One opportunity's progress.
- * @param {string} jobId The job doing the send.
- * @param {Function} onCopy What copying the reference does.
- * @param {string} copied Which reference was just copied.
+ * @param {Object} row The opportunity's progress.
+ * @param {string} jobId The ID of the send job.
+ * @param {Function} onCopy Copies the reference ID.
+ * @param {string} copied The reference ID that was just copied.
  * @returns {HTMLElement} The row.
  */
 function sendRow(row, jobId, onCopy, copied) {
@@ -254,7 +254,7 @@ function sendRow(row, jobId, onCopy, copied) {
   );
 }
 
-/** Return what a retry has to say before it opens the confirmation.
+/** Return the message for a retry, before the confirmation opens.
  *
  * Shows that the preview is loading, that it failed, or that there is
  * nothing to send.
@@ -305,7 +305,7 @@ function retryStatus(state) {
   ];
 }
 
-/** Return the whole sending screen.
+/** Return the sending screen.
  *
  * @param {Object} state The screen's state.
  * @param {Object} handlers The event handlers.

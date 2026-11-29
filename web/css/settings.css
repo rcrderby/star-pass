@@ -59,7 +59,7 @@
   font-size: 14px;
 }
 
-/* — the credential — */
+/* — credentials — */
 
 .settings-credential {
   gap: var(--space-2);
@@ -131,7 +131,7 @@
   margin-top: 6px;
 }
 
-/* — what was resolved — */
+/* — settings — */
 
 .settings-table {
   max-width: var(--settings-block);
@@ -166,7 +166,7 @@
   gap: 4px;
 }
 
-/* — where state lives — */
+/* — retention — */
 
 .settings-stores {
   display: flex;
@@ -205,7 +205,7 @@
   font-size: 13px;
 }
 
-/* — what is running — */
+/* — the version — */
 
 /* The version, below the introduction. */
 .settings-version {

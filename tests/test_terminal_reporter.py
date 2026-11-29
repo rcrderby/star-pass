@@ -1,8 +1,8 @@
-""" Tests for the CLI's terminal renderer.
+""" Tests for the command line interface's progress text.
 
-    The reporter formats the core's events.  These tests check its text.
+    The reporter formats the core's events. These tests check its text.
 
-    Loads the script from its path.  The reporter writes to standard
+    Loads the script from its path. The reporter writes to standard
     output, so use 'capsys'.
 """
 # pylint: disable=missing-function-docstring,missing-class-docstring
@@ -28,7 +28,7 @@ from star_pass_cli import step_text
 
 _MAIN_PATH = Path(__file__).resolve().parent.parent / 'app' / '__main__.py'
 
-# One opportunity's worth of sent shifts, in the shape the core reports.
+# An opportunity's sent shifts, in the core's format.
 SHIFTS = [
     {'start': '2099-04-09 18:00', 'duration': 120},
     {'start': '2099-04-10 19:30', 'duration': 90}
@@ -37,7 +37,7 @@ PAYLOAD = {'shifts': SHIFTS}
 
 
 def batch(**overrides) -> ShiftBatch:
-    """ Return a sent batch, with any field replaced. """
+    """ Return a batch of sent shifts with the fields in 'overrides'. """
     fields = {
         'index': 1,
         'need_id': 879609,
@@ -88,7 +88,7 @@ class TestSteps:
         )
 
     def test_a_failed_step_closes_its_line(self, reporter_class, capsys):
-        # Do not print the reason.  It is logged and included in the
+        # Do not print the reason. It is logged and included in the
         # exception.
         reporter = reporter_class()
         reporter.step_started(step=STEP_READ_CALENDAR)
@@ -227,7 +227,7 @@ class TestSendReport:
     def test_nothing_is_said_about_what_amplify_did_not_hold(
         self, reporter_class, capsys
     ):
-        # The usual case, and the clause is left off it entirely.
+        # If no shifts are already in Amplify, do not include this text.
         reporter = reporter_class(verbosity='basic')
         reporter.opportunity_sent(batch=batch())
 

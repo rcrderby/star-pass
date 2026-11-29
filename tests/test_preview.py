@@ -160,7 +160,7 @@ class TestWhatWouldBeCreated:
         self,
         make_event: Callable[..., Event]
     ) -> None:
-        # Compare each shift, and not each event.  Only one of the
+        # Compare each shift, and not each event. Only one of the
         # second event's shifts is a repeat.
         result = preview(
             events=[
@@ -288,7 +288,7 @@ class TestTheRowsAPreviewGroups:
         make_event: Callable[..., Event],
         make_opportunity: Callable[..., Opportunity]
     ) -> None:
-        # A row with no title uses its need ID for the order.  This
+        # A row with no title uses its need ID for the order. This
         # title must be before the need ID, so that the test fails if an
         # empty string is used.
         titled = make_opportunity(

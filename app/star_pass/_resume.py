@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-""" Running an interrupted job again.
+""" Resume an interrupted job.
 
-    Never resume a job automatically.  A resumed send writes to Amplify,
+    Never resume a job automatically. A resumed send writes to Amplify,
     so a user must request it.
 
-    A resumed collection reads the window again.  A resumed send reads
-    each opportunity and creates only its missing shifts.
+    A resumed collection reads the date range again. A resumed send
+    reads each opportunity and creates only its missing shifts.
 
     The API and the command line resume jobs in the same way.
 """
@@ -21,7 +21,7 @@ from ._records import Job, JOB_KIND_SEND
 from ._reporting import Reporter
 from ._send import send
 
-# The start of a resumed send's idempotency key.  The rest is from the
+# The start of a resumed send's idempotency key. The rest is from the
 # job, so sent shifts show which job was resumed.
 RESUME_KEY_PREFIX = 'resume'
 
@@ -32,11 +32,11 @@ logger = get_logger(__name__)
 def resume_key(
         job: Job
 ) -> str:
-    """ Return what a resumed send records its rows under.
+    """ Return the idempotency key for a resumed send.
 
         Args:
             job (Job):
-                The job being resumed.
+                The job to resume.
 
         Returns:
             key (str):
@@ -50,7 +50,7 @@ def work_for(
         job: Job,
         principal_id: str
 ) -> Callable[[sqlite3.Connection, Reporter], None]:
-    """ Return what resuming one job runs.
+    """ Return the function that runs a resumed job.
 
         Args:
             job (Job):
@@ -61,7 +61,7 @@ def work_for(
 
         Returns:
             work (Callable[[sqlite3.Connection, Reporter], None]):
-                What to run, on a connection of its own.
+                The function to run, which uses its own connection.
     """
 
     message = f'Resuming the {job.kind} job for run ID {job.run_id}'
@@ -74,7 +74,9 @@ def work_for(
                 connection: sqlite3.Connection,
                 reporter: Reporter
         ) -> None:
-            """ Send what the interrupted attempt did not. """
+            """ Send the shifts that the interrupted send did not
+                create.
+            """
             send(
                 connection=connection,
                 run_id=job.run_id,
@@ -89,7 +91,7 @@ def work_for(
             connection: sqlite3.Connection,
             reporter: Reporter
     ) -> None:
-        """ Collect the run's window again. """
+        """ Collect the run's date range again. """
         collect(
             connection=connection,
             run_id=job.run_id,

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-""" Tests for the reservations made against idempotency keys. """
+""" Tests for storing idempotency keys. """
 
 # pylint: disable=missing-function-docstring,missing-class-docstring
 

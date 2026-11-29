@@ -4,7 +4,7 @@
     Both modes must return the same results, so these tests run each
     operation in both modes and compare the results.
 
-    The tests for reads and writes both use these fixtures.  The
+    The tests for reads and writes both use these fixtures. The
     fixtures in 'tests/conftest.py' are also available.
 """
 
@@ -26,7 +26,7 @@ from star_pass_client import ApiProblem, Client, LocalClient
 from two_modes._asked import A_COLLECTION
 
 # Constants
-# The application's URL.  Requests are not sent over a network.
+# The application's URL. Requests are not sent over a network.
 SERVICE_URL = 'http://star-pass.test'
 
 
@@ -37,7 +37,7 @@ class InProcessAdapter(BaseAdapter):
         was used.
 
         The service returns before a job finishes, but the local client
-        does not.  Wait for each job, so that the results can be
+        does not. Wait for each job, so that the results can be
         compared.
     """
 
@@ -115,7 +115,7 @@ def fixture_remote_client(
 def fixture_local_client(
     connect_to_database: Callable[[], sqlite3.Connection]
 ) -> LocalClient:
-    """ Return a local client on the same database. """
+    """ Return a local client for the same database. """
     return LocalClient(connect_to=connect_to_database)
 
 
@@ -125,7 +125,7 @@ def fixture_collecting_service(
 ) -> None:
     """ Replace the collection in both modes.
 
-        'test_collect.py' tests collections.  These tests compare what
+        'test_collect.py' tests collections. These tests compare what
         the two modes create and refuse.
     """
 
@@ -135,7 +135,7 @@ def fixture_collecting_service(
         reporter: Any,
         principal_id: str
     ) -> None:
-        """ Stand in for the collection. """
+        """ Replace the collection. """
         del connection, run_id, reporter, principal_id
 
     monkeypatch.setattr('star_pass_api._runs.collect', nothing)
@@ -206,14 +206,14 @@ def fixture_both(
 
 @pytest.fixture(name='problem_from')
 def fixture_problem_from() -> Callable[..., ApiProblem]:
-    """ Return a way to read the failure an operation raised. """
+    """ Return a function that returns an operation's error. """
 
     def raised(
         client: Any,
         operation: str,
         **parameters: Any
     ) -> ApiProblem:
-        """ Return the error.  Fail the test if there is no error. """
+        """ Return the error. Fail the test if there is no error. """
         with pytest.raises(ApiProblem) as error:
             getattr(client, operation)(**parameters)
 
@@ -240,7 +240,7 @@ def fixture_both_refuse(
         operation: str = 'recollect_run',
         **parameters: Any
     ) -> int:
-        """ Return the status both modes refused with. """
+        """ Return the status code from both modes. """
         local_run, remote_run = collected
         local = problem_from(
             local_client,

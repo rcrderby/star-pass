@@ -1,8 +1,8 @@
 """ Tests for star_pass._gcal_time.resolve_window.
 
-    A time with no UTC offset is in 'GCAL_TIMEZONE'.  If a window were
-    in UTC, it would be up to eight hours early and would not include
-    the last evening.
+    A time with no UTC offset is in 'GCAL_TIMEZONE'. If a date range
+    were in UTC, it would be up to eight hours early and would not
+    include the last evening.
 """
 # pylint: disable=missing-function-docstring,missing-class-docstring
 
@@ -114,7 +114,8 @@ class TestAWindowThatCannotBeUsed:
         with pytest.raises(ValueError) as error:
             _resolve('2099-02-01', '2099-01-01')
 
-        # The message names the last day, the day before the stored end.
+        # The message has the last day, which is the day before the
+        # stored end date.
         assert str(error.value) == (
             'The first day (2099-02-01) must be on or before the last '
             'day (2098-12-31).'

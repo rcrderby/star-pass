@@ -2,7 +2,7 @@
 """ Tests for reading existing shifts from Amplify.
 
     A send uses these shifts to prevent duplicates, so the tests include
-    invalid ones.  'amplify_holds' replaces 'Helpers.send_api_request',
+    invalid ones. 'amplify_holds' replaces 'Helpers.send_api_request',
     so there are no live requests.
 """
 
@@ -103,7 +103,7 @@ class TestTheShiftsAnOpportunityHolds:
         make_amplify_shift: Callable[..., dict],
         helpers: Helpers
     ) -> None:
-        # Amplify's times may not include seconds.  If this shift were
+        # Amplify's times may not include seconds. If this shift were
         # not found, it would be created again.
         amplify_holds(
             {
@@ -233,7 +233,7 @@ class TestWhichOpportunitiesAreAsked:
         make_amplify_shift: Callable[..., dict],
         make_event: Callable[..., Event]
     ) -> None:
-        # Read both opportunities.  Otherwise, a send could create
+        # Read both opportunities. Otherwise, a send could create
         # duplicate shifts.
         amplify_holds(
             {

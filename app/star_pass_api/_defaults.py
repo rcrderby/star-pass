@@ -13,7 +13,7 @@ from __version__ import __version__
 # Use the core's functions to read settings.
 from star_pass._defaults import float_env, int_env
 
-# The API's bearer token.  Read it only from the environment, because
+# The API's bearer token. Read it only from the environment, because
 # other users on the host can see command line flags.
 API_TOKEN = getenv('STAR_PASS_API_TOKEN')
 
@@ -26,7 +26,7 @@ API_PRINCIPAL_ID = 'static-token'
 # The encoding for the API specification file.
 FILE_ENCODING = 'utf-8'
 
-# The path prefix for every endpoint.  Changes within a version must be
+# The path prefix for every endpoint. Changes within a version must be
 # additive.
 API_VERSION_PREFIX = '/v1'
 

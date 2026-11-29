@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-""" Logging configuration for the front-end service.
+""" The logging configuration for the frontend service.
 
     One handler on the root logger writes JSON to standard error.
 
     Each refusal's log line includes its reason and its reference.
 """
-# The formatter and the level lookup repeat the core's.  This package
+# The formatter and the level lookup repeat the core's. This package
 # must not import the core, and 'tests/test_bff_configuration.py' checks
-# that it does not.  'tests/test_bff_logging.py' checks that the two
+# that it does not. 'tests/test_bff_logging.py' checks that the two
 # copies match, and '.github/linters/.jscpd.json' excludes this file.
 # pylint: disable=duplicate-code
 
@@ -42,7 +42,7 @@ SERVER_LOGGERS = (
 
 
 class JSONFormatter(logging.Formatter):
-    """ Render a record as one line of JSON.
+    """ Format a log record as one line of JSON.
 
         Each record is one line of JSON.
 
@@ -53,15 +53,15 @@ class JSONFormatter(logging.Formatter):
             self,
             record: logging.LogRecord
     ) -> str:
-        """ Return the record as a JSON object on one line.
+        """ Return a log record as one line of JSON.
 
             Args:
                 record (logging.LogRecord):
-                    The record to render.
+                    The log record.
 
             Returns:
                 line (str):
-                    The record as one line of JSON.  The encoder escapes
+                    The record as one line of JSON. The encoder escapes
                     newlines.
         """
 
@@ -88,15 +88,16 @@ def resolve_level(
 
         Args:
             level_name (str):
-                Case-insensitive level name, for example 'INFO'.
+                The log level's name, such as 'INFO', in upper or lower
+                case.
 
         Raises:
             ConfigurationError:
-                When the name is not a level.
+                When the name is not a log level.
 
         Returns:
             level (int):
-                The matching 'logging' level.
+                The log level's value.
     """
 
     level = LEVELS.get(level_name.strip().upper())
@@ -111,18 +112,18 @@ def resolve_level(
 
 
 def configure_logging() -> logging.Logger:
-    """ Put every log line on one stream in one format.
+    """ Configure logging to use one stream and one format.
 
         The root logger's handler formats records from every package.
 
-        Idempotent: repeated calls do not attach a second handler.
+        Adds only one handler, even if it is called more than once.
 
         Args:
             None.
 
         Raises:
             ConfigurationError:
-                When LOG_LEVEL is not a level.
+                When LOG_LEVEL is not a log level.
 
         Returns:
             logging.Logger:
@@ -147,7 +148,7 @@ def configure_logging() -> logging.Logger:
 
 
 def send_server_logs_the_same_way() -> None:
-    """ Put the server's own lines through the same handler.
+    """ Use the same handler for the server's logs.
 
         Uvicorn adds its own handlers and turns off propagation.
 
@@ -175,17 +176,17 @@ def send_server_logs_the_same_way() -> None:
 def get_logger(
         name: str = PACKAGE_LOGGER_NAME
 ) -> logging.Logger:
-    """ Return a configured logger.
+    """ Return a logger.
 
         Args:
             name (str, optional):
-                Logger name.  Defaults to the package logger name.
+                Logger name. Defaults to the package logger name.
                 Pass '__name__' from a module in this package to tag
                 records with their source.
 
         Returns:
             logging.Logger:
-                A configured logger for 'name'.
+                The logger for 'name'.
     """
 
     configure_logging()

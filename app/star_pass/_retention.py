@@ -43,14 +43,14 @@ class Swept:
 
         Attributes:
             job_events (int):
-                Event log rows deleted.
+                The number of deleted job events.
 
             revisions (int):
-                The number of deleted revisions.  The database also
+                The number of deleted revisions. The database also
                 deletes their events, which are not counted.
 
             unmatched_titles (int):
-                Sightings deleted, across every title forgotten.
+                The number of deleted sightings, for all titles.
 
             idempotency_keys (int):
                 The number of deleted idempotency keys with no response.
@@ -69,7 +69,7 @@ class Swept:
 
             Returns:
                 removed (bool):
-                    Whether any count is above zero.
+                    Whether anything was deleted.
         """
 
         return bool(
@@ -89,14 +89,14 @@ def sweep(
 
         Args:
             connection (sqlite3.Connection):
-                The connection to use.  It must be used on one thread.
+                The connection to use. It must be used on one thread.
 
             now (datetime, optional):
-                The time to measure retention periods from.  Defaults to
-                the current time.  Tests supply their own value.
+                The time to measure retention periods from. Defaults to
+                the current time. Tests supply their own value.
 
             helpers (Helpers, optional):
-                Checks titles against the data model.  Defaults to a new
+                Checks titles against the data model. Defaults to a new
                 'Helpers'.
 
         Raises:
@@ -167,10 +167,10 @@ def _forget_titles(
         moment: datetime,
         helpers: Helpers
 ) -> int:
-    """ Forget the titles that have stopped being worth a look.
+    """ Delete the unmatched titles that are no longer needed.
 
         Deletes a title if the data model matches it, because titles can
-        include people's names.  Uses the same check as a collection.
+        include people's names. Uses the same check as a collection.
 
         Also deletes a title whose latest sighting is too old. Use the
         latest sighting, and not each row's time, so that the title's
@@ -178,7 +178,7 @@ def _forget_titles(
 
         Args:
             connection (sqlite3.Connection):
-                Connection to write on.
+                The database connection to write to.
 
             moment (datetime):
                 The time to measure the retention period from.
@@ -188,11 +188,11 @@ def _forget_titles(
 
         Raises:
             UpstreamError:
-                If a title cannot be read or removed.
+                If a title cannot be read or deleted.
 
         Returns:
             removed (int):
-                How many sightings were deleted.
+                The number of deleted sightings.
     """
 
     unmatched = UnmatchedTitleRepository(connection=connection)
@@ -226,17 +226,17 @@ def _before(
 
         Args:
             moment (datetime):
-                What to measure back from.
+                The current time.
 
             days (int, optional):
-                How many days the window is.
+                The number of days.
 
             hours (int, optional):
-                How many hours the window is.
+                The number of hours.
 
         Returns:
             cutoff (str):
-                An ISO-8601 UTC timestamp, in the same format as the
+                An ISO 8601 UTC timestamp, in the same format as the
                 database, so that SQL can compare them.
     """
 

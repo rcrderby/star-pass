@@ -1,4 +1,4 @@
-""" Unit tests for star_pass.slack_notify.
+""" Tests for star_pass.slack_notify.
 
     The client is a Mock, so there are no live requests. The check mode
     tests check that no message is sent.
@@ -26,14 +26,14 @@ from star_pass.slack_notify import (
     _split_title,
 )
 
-# A test token for posting messages.  Bandit reports string literals
+# A test token for posting messages. Bandit reports string literals
 # used as tokens (B105 and B106), so use a variable with another name.
 FAKE_XOXB = 'xoxb-test'
 
 
 @pytest.fixture
 def summary() -> dict:
-    # Two events with four opportunities.  The adult event has two time
+    # Two events with four opportunities. The adult event has two time
     # slots, one after the other.
     def _need(title, url, slots):
         return {
@@ -104,7 +104,8 @@ class RecordingReporter(Reporter):
 
 class TestSplitTitle:
     def test_default_separator_matches_amplify_titles(self):
-        # Live titles read 'Adult Scrimmages: Skating Officials'.
+        # The titles are similar to 'Adult Scrimmages: Skating
+        # Officials'.
         assert slack_notify.TITLE_SEPARATOR == ': '
 
     def test_splits_on_the_separator(self):
@@ -372,7 +373,7 @@ class TestBuildSummaryBlocks:
         sections = [b for b in blocks if b['type'] == 'section']
 
         # Use one block for every shift, because a message can have only
-        # 50 blocks.  The sign-up text is the only section.
+        # 50 blocks. The sign-up text is the only section.
         assert len(rich_text) == 1
         assert len(sections) == 1
         assert 'Juniors Scrimmages 6:00-7:00 p.m.' in _flatten(rich_text[0])
@@ -398,7 +399,7 @@ class TestBuildSummaryBlocks:
         text = _flatten(_rich_text_blocks(build_summary_blocks(summary))[0])
         before_day, _, _ = text.partition('Thursday, December 18')
 
-        # Wider than the '\n\n' that separates rows within a day.
+        # This has more space than the '\n\n' between a day's rows.
         assert before_day.endswith('\n\n\n')
 
     def test_one_button_per_need_each_on_its_own_row(self, summary):
@@ -419,7 +420,8 @@ class TestBuildSummaryBlocks:
             'Juniors Scrimmages: NSOs \u2197\ufe0e'
         )
         assert button['url'] == 'https://example.org/need/3'
-        # Slack rejects duplicate action_ids within a message.
+        # Slack requires a different action_id for each button in a
+        # message.
         ids = [block['elements'][0]['action_id'] for block in actions]
         assert len(set(ids)) == 4
 
@@ -480,7 +482,7 @@ class TestBuildSummaryBlocks:
         )
 
     def test_an_empty_style_leaves_the_key_off(self, summary, monkeypatch):
-        # Slack rejects an empty 'style'; the key must be absent.
+        # Slack does not accept an empty 'style', so do not include it.
         monkeypatch.setattr(slack_notify, 'SLACK_SIGN_UP_BUTTON_STYLE', '')
         blocks = build_summary_blocks(summary)
         actions = [b for b in blocks if b['type'] == 'actions']
@@ -490,7 +492,7 @@ class TestBuildSummaryBlocks:
         )
 
     def test_the_suffix_can_be_turned_off(self, summary, monkeypatch):
-        # The escape hatch for a console that cannot print the arrow.
+        # Use an empty value for no arrow.
         monkeypatch.setattr(
             slack_notify, 'SLACK_SIGN_UP_BUTTON_SUFFIX', ''
         )
@@ -590,7 +592,7 @@ class TestSlackNotifierPost:
             token=FAKE_XOXB,
             client=Mock()
         )
-        # Simulate a missing token at post time.
+        # Remove the token before posting.
         notifier.token = None
         with pytest.raises(ValueError):
             notifier.post(blocks=[])
@@ -623,7 +625,8 @@ class TestPostSummary:
         _, kwargs = client.chat_postMessage.call_args
         assert kwargs['channel'] == 'C123'
         assert kwargs['blocks'][0]['type'] == 'header'
-        # Fallback text names the summary and the shift count.
+        # The plain text includes the summary's title and number of
+        # shifts.
         assert kwargs['text'] == (
             'Shift sign-ups for Wednesday, December 17 2025 - '
             '6 shifts'
@@ -670,7 +673,7 @@ class TestPostSummarySkipsEmpty:
 
     def test_check_mode_is_skipped_too(self):
         # A dry run must match a live run, so it must not report an
-        # empty message.  The reporter controls the output, so check the
+        # empty message. The reporter controls the output, so check the
         # reporter.
         client = Mock()
         reporter = RecordingReporter()

@@ -2,19 +2,19 @@
 """ Draw the architecture diagrams and write them to 'docs/architecture'.
 
     Run this after changing the deployment or a run's steps, and commit
-    the files that it writes.  Deployment changes include its services,
-    its networks and where its credentials are stored:
+    the files that it writes. Deployment changes include its services,
+    its networks, and where its credentials are stored:
 
         python scripts/generate_architecture.py
 
-    To change a diagram, edit its boxes, frames and arrows below, and
+    To change a diagram, edit its boxes, frames, and arrows below, and
     not its SVG file.
 
-    Each position is set by hand.  The script stops if a label is too
+    Each position is set by hand. The script stops if a label is too
     wide for its box, or if an arrow uses a box or a side that does not
     exist.
 
-    '_drawing.py' draws the diagrams.  'tests/test_architecture.py'
+    '_drawing.py' draws the diagrams. 'tests/test_architecture.py'
     fails if a committed file is out of date.
 """
 
@@ -26,17 +26,17 @@ from typing import Tuple
 # Imports - Local
 from _drawing import Box, Diagram, Edge, Frame, Note, render
 
-# The output directory and the command to update the files.  A test
+# The output directory and the command to update the files. A test
 # shows this command if a file is out of date.
 OUTPUT_DIRECTORY = Path(__file__).parent.parent / 'docs' / 'architecture'
 REGENERATE_COMMAND = 'python scripts/generate_architecture.py'
 
-# The deployment, from left to right.  Only Caddy publishes a port. The
-# two frames are the networks in 'compose.yaml'.  Only the frontend
+# The deployment, from left to right. Only Caddy publishes a port. The
+# two frames are the networks in 'compose.yaml'. Only the frontend
 # service is on both networks.
 TOPOLOGY = Diagram(
     name='topology',
-    title='star-pass deployment: two networks, one published port',
+    title='star-pass deployment: two networks, two published ports',
     description=(
         'A browser reaches Caddy, the only service that publishes a port. '
         'Caddy sends requests to the frontend on the edge network. The '
@@ -63,7 +63,7 @@ TOPOLOGY = Diagram(
             at=(204, 156, 160, 98),
             lines=(
                 'Caddy',
-                'only published port',
+                'only published ports',
                 '80 and 443',
                 'TLS ends here'
             )
@@ -145,8 +145,8 @@ TOPOLOGY = Diagram(
     )
 )
 
-# The steps in a run.  The middle column shows the four steps in order,
-# and the other columns show what each step uses.  The scheduled Slack
+# The steps in a run. The middle column shows the four steps in order,
+# and the other columns show what each step uses. The scheduled Slack
 # message is below the line, and is separate.
 RUN_PATHS = Diagram(
     name='run-paths',
@@ -182,9 +182,9 @@ RUN_PATHS = Diagram(
                 'log, and the shifts',
                 'a send recorded',
                 '',
-                'read by every step',
-                'below, written by',
-                'all but the preview'
+                'read by every step,',
+                'and written by all',
+                'except the preview'
             )
         ),
         Box(
@@ -373,11 +373,12 @@ DIAGRAMS = (TOPOLOGY, RUN_PATHS)
 def write(
         directory: Path = OUTPUT_DIRECTORY
 ) -> Tuple[Path, ...]:
-    """ Draw every diagram and write it where it belongs.
+    """ Draw each diagram, and write it to its file.
 
         Args:
             directory (Path):
-                Where the files go.  Created when it is absent.
+                The directory for the files. It is created if it does
+                not exist.
 
         Returns:
             written (Tuple[Path, ...]):
@@ -396,14 +397,14 @@ def write(
 
 
 def main() -> int:
-    """ Write every diagram and report where each one went.
+    """ Write each diagram, and print its path.
 
         Args:
             None.
 
         Returns:
             status (int):
-                Zero, for a process that succeeded.
+                0, when the script succeeds.
     """
 
     for path in write():

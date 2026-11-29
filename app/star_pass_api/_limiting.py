@@ -4,7 +4,7 @@
     Applies to the API service, and not to the command line client's
     local mode.
 
-    Stores the attempts in memory, so a restart clears them.  Each
+    Stores the attempts in memory, so a restart clears them. Each
     process has its own limits.
 
     Uses a sliding window, because a fixed window allows twice the limit
@@ -19,17 +19,17 @@ from typing import Deque, Dict, Optional
 
 
 class RateLimit:
-    """ A count of recent attempts per caller, and what it allows.
+    """ A rate limit for each caller's attempts.
 
         Attributes:
             _allowed (int):
-                How many attempts one caller may make in a window.
+                The number of attempts each caller may make in a period.
 
             _window (float):
-                How long that window is, in seconds.
+                The length of the period, in seconds.
 
             _attempts (Dict[str, Deque[float]]):
-                When each caller's recent attempts were made.
+                The times of each caller's recent attempts.
 
             _lock (Lock):
                 Lock this before reading or changing the attempts,
@@ -45,10 +45,11 @@ class RateLimit:
 
             Args:
                 allowed (int):
-                    How many attempts one caller may make in a window.
+                    The number of attempts each caller may make in a
+                    period.
 
                 window_seconds (float):
-                    How long the window is.
+                    The length of the period.
 
             Returns:
                 None.
@@ -65,7 +66,7 @@ class RateLimit:
             self,
             caller: str
     ) -> Optional[float]:
-        """ Count one attempt, or say how long until one is allowed.
+        """ Count an attempt, or return the time to wait.
 
             Does not count refused attempts, so that retries do not
             extend the wait.
@@ -97,7 +98,7 @@ class RateLimit:
             self,
             now: float
     ) -> None:
-        """ Drop attempts that have left the window, and empty callers.
+        """ Remove old attempts, and callers with no attempts.
 
             Removes old attempts for every caller, so that inactive
             callers do not use memory.

@@ -31,7 +31,7 @@ export class Modal {
    *
    * @param {Node} panel The dialog or drawer, with its own `role` and
    *     label.
-   * @param {Object} options How it behaves.
+   * @param {Object} options The modal's options.
    * @param {string} options.scrimClass The backdrop's class, which sets
    *     the panel's position.
    * @param {Function} options.onClose Called when Escape or a click
@@ -77,7 +77,7 @@ export class Modal {
 
   /** Keep the focus in the panel, and close it with Escape.
    *
-   * @param {KeyboardEvent} event What was pressed.
+   * @param {KeyboardEvent} event The key press.
    * @returns {void}
    */
   key(event) {
@@ -125,7 +125,7 @@ export class Modal {
     }
   }
 
-  /** Close it the way changing your mind closes it.
+  /** Close the modal in the same way as its cancel button.
    *
    * @returns {void}
    */

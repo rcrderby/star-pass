@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-""" The browser's session, and the token that proves a request is ours.
+""" Create and check browser sessions and CSRF tokens.
 
     Creates sessions, and checks session cookies and CSRF tokens.
 
-    A session is a random ID with no user data.  The CSRF token is an
+    A session is a random ID with no user data. The CSRF token is an
     HMAC of that ID, so neither value is stored, and a restart does not
     end sessions.
 
@@ -31,11 +31,11 @@ SESSION_BYTES = 32
 def csrf_token(
         session: str
 ) -> str:
-    """ Return the token that goes with one session.
+    """ Return a session's CSRF token.
 
         Args:
             session (str):
-                The session identifier.
+                The session's ID.
 
         Returns:
             token (str):
@@ -109,7 +109,7 @@ def carries_our_token(
 ) -> bool:
     """ Return whether a request has its session's CSRF token.
 
-        Uses a constant-time comparison to protect the token.  Compares
+        Uses a constant-time comparison to protect the token. Compares
         bytes, because the string comparison does not accept non-ASCII
         characters.
 
@@ -142,11 +142,11 @@ def _set_cookie(
         value: str,
         readable_by_script: bool
 ) -> None:
-    """ Set one of the pair, with the flags both of them share.
+    """ Set a cookie, with the flags that both cookies use.
 
         Args:
             response (Response):
-                The response to set it on.
+                The response to set the cookie on.
 
             name (str):
                 Cookie name.
@@ -155,7 +155,7 @@ def _set_cookie(
                 Cookie value.
 
             readable_by_script (bool):
-                Whether scripts can read the cookie.  True only for the
+                Whether scripts can read the cookie. True only for the
                 CSRF cookie.
 
         Returns:

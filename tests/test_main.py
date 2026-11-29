@@ -1,12 +1,12 @@
 """ Tests for the application entry point (app/__main__.py).
 
-    Loads the script from its path.  These tests replace the Slack
-    summary and the helpers, so there are no live requests.  They use
+    Loads the script from its path. These tests replace the Slack
+    summary and the helpers, so there are no live requests. They use
     the real 'convert_to_bool' to check '--check-mode', and 'caplog' to
     check the banner.
 
     **The Slack summary is the only run mode**, and it runs on a
-    schedule.  These tests check its options, and that it does not open
+    schedule. These tests check its options, and that it does not open
     a database.
 """
 # pylint: disable=missing-function-docstring,missing-class-docstring
@@ -26,8 +26,8 @@ from conftest import ENTRY_POINT, load_entry_point
 from _importing import imported_modules
 
 # Constants
-# The packages that the Slack image does not include.  The '-s' option
-# must not import them.  The 'httpx2' package's module is also 'httpx2',
+# The packages that the Slack image does not include. The '-s' option
+# must not import them. The 'httpx2' package's module is also 'httpx2',
 # and not 'httpx'.
 WEB_MODULES = ('fastapi', 'starlette', 'uvicorn', 'httpx2')
 
@@ -48,7 +48,7 @@ def app_main():
     # not run.
     module = load_entry_point()
 
-    # Replace the external services.  Keep the real 'convert_to_bool',
+    # Replace the external services. Keep the real 'convert_to_bool',
     # so that '--check-mode' is checked.
     mock_helpers = Mock()
     mock_helpers.convert_to_bool = Helpers().convert_to_bool
@@ -66,7 +66,8 @@ class TestResolveNeedIds:
         assert app_main.resolve_need_ids(['1,2', '3']) == ['1', '2', '3']
 
     def test_order_is_preserved_and_duplicates_dropped(self, app_main):
-        # Order drives the message, so it must survive de-duplication.
+        # Keep the order when removing duplicates, because the message
+        # uses it.
         assert app_main.resolve_need_ids(
             ['3', '1,3', '2', '1']
         ) == ['3', '1', '2']
@@ -75,7 +76,7 @@ class TestResolveNeedIds:
         assert app_main.resolve_need_ids([' 1 , ,2 ']) == ['1', '2']
 
     def test_dash_reads_ids_from_stdin(self, app_main):
-        # stdin is a value of -N, not a separate option.
+        # '-' is a value for -N, and not an option.
         stdin = io.StringIO('607934 628861\n')
 
         assert app_main.resolve_need_ids(['-'], stdin=stdin) == [
@@ -100,7 +101,7 @@ class TestResolveNeedIds:
         assert app_main.resolve_need_ids(['-'], stdin=io.StringIO('')) == []
 
     def test_falls_back_to_the_configured_ids(self, app_main, monkeypatch):
-        # With no -N at all, a scheduled run needs no arguments.
+        # A scheduled run can use the setting without -N.
         monkeypatch.setattr(
             app_main, 'SLACK_SUMMARY_NEED_IDS', ['11', '22']
         )
@@ -131,7 +132,7 @@ class TestMainRunModeDispatch:
                 need_ids=['879610'], title=None, days=None,
                 start_in_days=None
             )
-        # Check mode is the default.  The channel uses its setting,
+        # Check mode is the default. The channel uses its setting,
         # which is None in these tests.
         kwargs = app_main.SlackNotifier.call_args.kwargs
         assert kwargs['channel'] is None
@@ -200,7 +201,7 @@ class TestSlackNeedIdOptions:
 
 class TestSlackWindowOffset:
     def test_the_offset_reaches_the_builder(self, app_main):
-        # The Friday notice covering Saturday and Sunday.
+        # Friday's post includes Saturday and Sunday.
         app_main.main(['-s', '-N', '5', '-D', '1', '-d', '2'])
 
         app_main.AmplifyResponses.return_value.build_summary \
@@ -266,7 +267,8 @@ class TestMainArgumentErrors:
         app_main.AmplifyResponses.assert_not_called()
 
     def test_zero_days_exits_nonzero(self, app_main):
-        # Day one is today, so a window must cover at least one day.
+        # The first day counts as one, so there must be at least one
+        # day.
         with pytest.raises(SystemExit) as exc_info:
             app_main.main(['-s', '-N', '5', '-d', '0'])
         assert exc_info.value.code != 0
@@ -392,7 +394,7 @@ class TestWhatTheScheduledSummaryDependsOn:
         # The scheduled runner does not keep files and may not be able
         # to write to this path, so do not open a database.
         def refuse(*args, **kwargs):
-            """ Stand in for opening a database, and refuse. """
+            """ Raise an error if the database is opened. """
             del args, kwargs
 
             raise AssertionError(
@@ -409,7 +411,7 @@ class TestWhatTheScheduledSummaryDependsOn:
     def test_the_summary_imports_nothing_its_image_does_not_carry(
         self
     ) -> None:
-        # The Slack image installs only the core requirements.  Use a
+        # The Slack image installs only the core requirements. Use a
         # new process, because the test process has already imported the
         # API service.
         loaded = imported_modules(statement=LOAD_THE_ENTRY_POINT)

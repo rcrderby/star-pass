@@ -2,14 +2,14 @@
 """ Problem documents and log entries for refused requests.
 
     Problem documents (RFC 9457) from this service and the API have the
-    same format.  This service does not change the API's problem
+    same format. This service does not change the API's problem
     documents.
 
     Each refusal's log entry includes the reference in its problem
     document.
 
     The handler is for Starlette's HTTPException, because the mount at
-    the root raises it for a missing file.  FastAPI's subclass does not
+    the root raises it for a missing file. FastAPI's subclass does not
     include it.
 """
 
@@ -37,7 +37,7 @@ logger = get_logger(__name__)
 def add_problem_handlers(
         api: FastAPI
 ) -> None:
-    """ Shape this service's own refusals as problem documents.
+    """ Return this service's errors as problem documents.
 
         Args:
             api (FastAPI):
@@ -52,7 +52,7 @@ def add_problem_handlers(
             request: Request,
             exc: HTTPException
     ) -> JSONResponse:
-        """ Return one refusal as a document, and record it. """
+        """ Log an error, and return it as a problem document. """
         reference = uuid4().hex
 
         _log_refusal(
@@ -85,7 +85,7 @@ def _log_refusal(
 ) -> None:
     """ Log a refusal and its reference.
 
-        Logs only the request's method and path.  Do not log the query
+        Logs only the request's method and path. Do not log the query
         string.
 
         Args:
@@ -93,7 +93,7 @@ def _log_refusal(
                 The request.
 
             status_code (int):
-                The status it was refused with.
+                The response's status code.
 
             reference (str):
                 The refusal's reference.

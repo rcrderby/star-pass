@@ -46,7 +46,7 @@ SENT_HEADERS = (
     'SENT BY'
 )
 
-# The columns for an opportunity in a preview.  'SHIFTS' is the number
+# The columns for an opportunity in a preview. 'SHIFTS' is the number
 # of new shifts, and 'IN AMPLIFY' is the number of shifts already in
 # Amplify.
 PREVIEW_HEADERS = (
@@ -88,7 +88,7 @@ EVENT_PHRASES = {
     'job_finished': 'The job ended:'
 }
 
-# The text for each step, for local runs and job events.  A test checks
+# The text for each step, for local runs and job events. A test checks
 # that every step has text.
 STEP_PHRASES = {
     STEP_READ_CALENDAR: 'Reading League Calendar events',
@@ -101,7 +101,7 @@ STEP_PHRASES = {
     )
 }
 
-# The fields that can have an event's text.  The first field in the
+# The fields that can have an event's text. The first field in the
 # event is used.
 EVENT_DETAIL_FIELDS = (
     'title',
@@ -130,7 +130,7 @@ def preview_row(
 
         Returns:
             row (List[str]):
-                One value per column in 'PREVIEW_HEADERS'.
+                A value for each column in 'PREVIEW_HEADERS'.
     """
 
     return [
@@ -155,7 +155,7 @@ def skipped_row(
 
         Returns:
             row (List[str]):
-                One value per column in 'SKIPPED_HEADERS'.
+                A value for each column in 'SKIPPED_HEADERS'.
     """
 
     return [
@@ -169,7 +169,7 @@ def skipped_row(
 def blocker_row(
         blocker: Dict[str, Any]
 ) -> List[str]:
-    """ Return one reason an event cannot be sent, as a row.
+    """ Return a reason an event cannot be sent, as a row.
 
         Uses the text for the reason.
 
@@ -179,7 +179,7 @@ def blocker_row(
 
         Returns:
             row (List[str]):
-                One value per column in 'BLOCKER_HEADERS'.
+                A value for each column in 'BLOCKER_HEADERS'.
     """
 
     reason = blocker['reason']
@@ -201,7 +201,7 @@ def preview_totals(
 
         Returns:
             text (str):
-                The totals, one to a line.
+                The totals, with one on each line.
     """
 
     return labelled(
@@ -279,7 +279,7 @@ def job_text(
 
         Returns:
             text (str):
-                The job's values, one to a line.
+                The job's values, with one on each line.
     """
 
     return labelled(
@@ -300,14 +300,14 @@ def step_text(
         step: str,
         subject: str = ''
 ) -> str:
-    """ Return what to call one step, in the present participle.
+    """ Return the text for a step, such as 'Filtering events'.
 
-        Used for local runs and job events.  A step with no text uses
+        Used for local runs and job events. A step with no text uses
         its name.
 
         Args:
             step (str):
-                The identifier the core reported, from 'STEPS'.
+                The step's name, from 'STEPS'.
 
             subject (str, optional):
                 The item for the step's message, if it needs one.
@@ -315,7 +315,7 @@ def step_text(
 
         Returns:
             text (str):
-                What to call it.
+                The step's text.
     """
 
     return STEP_PHRASES.get(step, step).replace('{subject}', subject)
@@ -324,7 +324,7 @@ def step_text(
 def event_detail(
         payload: Dict[str, Any]
 ) -> str:
-    """ Return the readable part of one event's payload.
+    """ Return the text from an event's data.
 
         Args:
             payload (Dict[str, Any]):
@@ -360,11 +360,11 @@ def event_line(
 
         Args:
             answer (Any):
-                One 'StreamEvent' from a job's stream.
+                An event from a job's stream.
 
         Returns:
             line (str):
-                What happened, and what it was about.
+                The event's text and its details.
     """
 
     said = EVENT_PHRASES.get(answer.kind, answer.kind)
@@ -383,7 +383,7 @@ def send_restatement(
 
         Args:
             run (Dict[str, Any]):
-                The run, which names the calendar and the window.
+                The run, which has the calendar and the date range.
 
             preview (Dict[str, Any]):
                 The preview of the send.
@@ -424,7 +424,7 @@ def send_restatement(
 def sent_row(
         shift: Dict[str, Any]
 ) -> List[str]:
-    """ Return one shift a run created in Amplify, as a row.
+    """ Return a sent shift as a row.
 
         Args:
             shift (Dict[str, Any]):
@@ -432,7 +432,7 @@ def sent_row(
 
         Returns:
             row (List[str]):
-                One value per column in 'SENT_HEADERS'.
+                A value for each column in 'SENT_HEADERS'.
     """
 
     return [
@@ -450,7 +450,7 @@ def sent_text(
 ) -> str:
     """ Return the shifts a run created in Amplify.
 
-        One table per opportunity, under its title and need ID.
+        Each opportunity has a table, below its title and need ID.
 
         Args:
             answer (Sequence[Dict[str, Any]]):

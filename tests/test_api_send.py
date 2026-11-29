@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """ Tests for sending a run with the API.
 
-    'test_send.py' tests the send, which is replaced here.  These tests
+    'test_send.py' tests the send, which is replaced here. These tests
     check the refusals and the idempotency keys.
 """
 
@@ -37,14 +37,14 @@ from star_pass_contract import IDEMPOTENCY_KEY_HEADER
 RUNS_PATH = f'{_defaults.API_VERSION_PREFIX}/runs'
 PROBLEM_MEDIA_TYPE = 'application/problem+json'
 
-# The opportunity, and an idempotency key.  Gitleaks flags names that
+# The opportunity, and an idempotency key. Gitleaks flags names that
 # look like credentials.
 NEED_ID = '905196'
 SEND_ATTEMPT = 'send-attempt-one'
 
 
 def send_path(run_id: str) -> str:
-    """ Return the address a run is sent from. """
+    """ Return the URL for sending a run. """
     return f'{RUNS_PATH}/{run_id}/send'
 
 
@@ -57,7 +57,7 @@ def fixture_sending(
 ) -> Callable[..., Any]:
     """ Return a function that sends a run, and waits for the job.
 
-        Replaces the send.  Amplify still returns the existing shifts,
+        Replaces the send. Amplify still returns the existing shifts,
         because the API uses them to check the number of shifts.
     """
     amplify_holds()
@@ -210,8 +210,8 @@ class TestWhatIsRefused:
         runs: RunRepository,
         collected: str
     ) -> None:
-        # The run has no events to send.  A send would set 'sent_at',
-        # and the run could not be deleted.  There are no requests to
+        # The run has no events to send. A send would set 'sent_at',
+        # and the run could not be deleted. There are no requests to
         # Amplify.
         runs.set_status(run_id=collected, status=RUN_STATUS_FAILED)
 
@@ -338,7 +338,7 @@ class TestAKeyThatIsAlreadyInUse:
         another_sendable_run: str,
         collected: str
     ) -> None:
-        # A key cannot be used for a different run.  Both runs have the
+        # A key cannot be used for a different run. Both runs have the
         # same number of shifts, so only their IDs are different.
         sending(collected)
 
@@ -361,7 +361,7 @@ class TestWhatAJobReports:
         seen: Dict[str, Any] = {}
 
         def record(**parameters: Any) -> None:
-            """ Stand in for the send, reading the job as it runs. """
+            """ Replace the send, and read its job while it runs. """
             seen['status'] = JobRepository(
                 connection=parameters['connection']
             ).get(job_id=seen['id']).status

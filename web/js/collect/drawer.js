@@ -1,4 +1,4 @@
-/* The drawer to collect events, with a calendar and a window.
+/* The drawer to collect events, with a calendar and a date range.
  *
  * **Do not use the browser's time zone for dates.** Use `format.today`
  * to get the current date. The user selects the last day, and the
@@ -6,7 +6,7 @@
  *
  * The search terms are read-only.
  *
- * **When collecting a run again, the calendar and window cannot
+ * **When collecting a run again, the calendar and date range cannot
  * change**, because `POST /runs/{id}/recollect` does not include them.
  * The controls are disabled.
  *
@@ -24,8 +24,8 @@ import {
 } from '../format.js';
 import { Modal } from '../modal.js';
 
-/* The preset windows. A date that the user enters changes the preset to
- * `custom`. */
+/* The preset date ranges. A date that the user enters changes the
+ * preset to `custom`. */
 const THIS_MONTH = 'this';
 const NEXT_MONTH = 'next';
 const CUSTOM = 'custom';
@@ -43,31 +43,31 @@ const LEDE = 'Creates a list of events to review. No data is sent to '
 /* The message when a date is missing. The button is disabled. */
 const DAYS_NEEDED = 'A first day and a last day are required.';
 
-/* The text below the window when collecting a run again. */
+/* The text below the date range when collecting a run again. */
 const THE_RUNS_OWN_WINDOW = (
   'Collecting a run again uses the same calendar and date range. To '
   + 'use a different calendar or date range, start a new run.'
 );
 
-/* Under the window control, where the calendar control has its own. */
+/* The text below the date range when collecting a run again. */
 const WINDOW_IS_FIXED = 'Set when the run was collected.';
 
-/** Return what to call the zone note.
+/** Return the text about the dates' time zone.
  *
  * Shows the name of the service's time zone.
  *
- * @param {string} timezone The zone the configuration reports.
- * @returns {string} The note.
+ * @param {string} timezone The configured time zone.
+ * @returns {string} The text.
  */
 function zoneNote(timezone) {
   return `Dates are in the ${timezone} time zone.`;
 }
 
-/** Return what the window's search leaves out.
+/** Return the text about events that are not collected.
  *
  * @param {Array<string>} excluded The terms that exclude titles from a
  *     collection.
- * @returns {Array<Array>} An icon name and a sentence, per note.
+ * @returns {Array<Array>} An icon's name and text for each note.
  */
 function windowNotes(excluded) {
   const terms = excluded.map((term) => `"${term}"`).join(', ');
@@ -82,7 +82,7 @@ function windowNotes(excluded) {
   ];
 }
 
-/** Return the warning shown when collecting again replaces a run.
+/** Return the warning for collecting a run again.
  *
  * Always show this when collecting a run again, even if it has no
  * changes.
@@ -113,12 +113,12 @@ function replaceWarning(changes) {
 export class CollectDrawer {
   /** Set up the drawer.
    *
-   * @param {Object} what What it is being opened over.
+   * @param {Object} what The drawer's data.
    * @param {Object} what.config The configuration, with the calendars
    *     and the time zone.
    * @param {Object} [what.run] The run to collect again. Its calendar,
-   *     window, and number of changes are shown.
-   * @param {Object} handlers What leaving it does.
+   *     date range, and number of changes are shown.
+   * @param {Object} handlers The drawer's handlers.
    * @param {Function} handlers.onStarted Called with the job and the
    *     calendar.
    */
@@ -127,7 +127,7 @@ export class CollectDrawer {
     this.run = run;
     this.handlers = handlers;
 
-    /* Show the run's window. Use `lastDay` from the API, and do not
+    /* Show the run's date range. Use `lastDay` from the API, and do not
      * calculate it from `end`. */
     const start = run === null
       ? monthWindow(config.timezone, 0)
@@ -158,7 +158,7 @@ export class CollectDrawer {
     this.draw();
   }
 
-  /** Put the drawer on screen.
+  /** Show the drawer.
    *
    * @param {Node} parent The parent element.
    * @returns {void}
@@ -167,7 +167,7 @@ export class CollectDrawer {
     this.modal.open(parent);
   }
 
-  /** Close it, unless a request is in the air.
+  /** Close the drawer, unless a request is in progress.
    *
    * Do not close the drawer during a request, because it shows any
    * error.
@@ -201,9 +201,10 @@ export class CollectDrawer {
     ).length;
   }
 
-  /** Return whether the window is valid.
+  /** Return whether the date range is valid.
    *
-   * @returns {boolean} Whether the last day is not before the first.
+   * @returns {boolean} Whether the last day is on or after the first
+   *     day.
    */
   valid() {
     return spanDays(this.state.first, this.state.last) > 0;
@@ -211,7 +212,7 @@ export class CollectDrawer {
 
   /** Choose a calendar.
    *
-   * @param {string} key Which one.
+   * @param {string} key The calendar's key.
    * @returns {void}
    */
   chooseCalendar(key) {
@@ -219,9 +220,9 @@ export class CollectDrawer {
     this.draw();
   }
 
-  /** Choose a window preset, or move to a custom window.
+  /** Choose a date range option, or a custom date range.
    *
-   * @param {Object} preset The preset chosen.
+   * @param {Object} preset The chosen option.
    * @returns {void}
    */
   choosePreset(preset) {
@@ -249,7 +250,7 @@ export class CollectDrawer {
    * shows a message for the missing date.
    *
    * @param {string} which `first` or `last`.
-   * @param {string} value The date typed.
+   * @param {string} value The new date.
    * @returns {void}
    */
   setDay(which, value) {
@@ -286,7 +287,7 @@ export class CollectDrawer {
       expectedChangeCount: this.changes()
     };
 
-    /* Collecting a run again does not use a window. */
+    /* Collecting a run again does not use a date range. */
     if (this.run === null) {
       asked.window = {
         start: this.state.first,
@@ -301,7 +302,7 @@ export class CollectDrawer {
       this.handlers.onStarted(job, this.state.calendar);
     } catch (error) {
       /* There is no job, so show the error in the drawer. The user can
-       * change the window. */
+       * change the date range. */
       this.state.busy = false;
       this.state.failure = error;
 
@@ -320,7 +321,8 @@ export class CollectDrawer {
    *
    * If this fails, keep showing the first error.
    *
-   * @returns {Promise<void>} When it has been read, or has not.
+   * @returns {Promise<void>} Resolves after the request succeeds or
+   *     fails.
    */
   async reread() {
     if (this.run === null || this.handlers.onReread === undefined) {
@@ -334,7 +336,7 @@ export class CollectDrawer {
     }
   }
 
-  /** Return the calendar control.
+  /** Return the calendar field.
    *
    * @returns {HTMLElement} The field.
    */
@@ -365,7 +367,7 @@ export class CollectDrawer {
     );
   }
 
-  /** Return the window presets.
+  /** Return the date range options.
    *
    * @returns {HTMLElement} The field.
    */
@@ -384,7 +386,7 @@ export class CollectDrawer {
             class: 'seg-opt drawer-seg-opt',
             'aria-pressed': String(this.state.preset === preset.key),
             /* Disable the presets when collecting again, because the
-             * window cannot change. */
+             * date range cannot change. */
             disabled: this.state.busy || this.run !== null,
             onclick: () => this.choosePreset(preset)
           },
@@ -400,7 +402,7 @@ export class CollectDrawer {
     );
   }
 
-  /** Return one of the two date fields.
+  /** Return a date field.
    *
    * @param {string} which `first` or `last`.
    * @param {string} words The field's label.
@@ -422,11 +424,11 @@ export class CollectDrawer {
     );
   }
 
-  /** Return the panel restating the window.
+  /** Return the panel that shows the date range.
    *
-   * For a new run, shows the window and its exclusive end. **Collecting
-   * again does not send a window**, so this shows only the run's window
-   * and why it cannot change.
+   * For a new run, shows the date range and its exclusive end.
+   * **Collecting again does not send a date range**, so this shows only
+   * the run's date range and why it cannot change.
    *
    * @returns {HTMLElement} The panel.
    */
@@ -472,7 +474,7 @@ export class CollectDrawer {
     );
   }
 
-  /** Return the notes about what the search picks up.
+  /** Return the notes about the collection.
    *
    * @returns {HTMLElement} The notes.
    */
@@ -499,9 +501,9 @@ export class CollectDrawer {
     );
   }
 
-  /** Return the two buttons.
+  /** Return the drawer's buttons.
    *
-   * @returns {HTMLElement} The actions.
+   * @returns {HTMLElement} The buttons.
    */
   actions() {
     return el(
@@ -533,7 +535,7 @@ export class CollectDrawer {
     );
   }
 
-  /** Draw the whole drawer.
+  /** Show the drawer's content.
    *
    * @returns {void}
    */

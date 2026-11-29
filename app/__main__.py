@@ -31,10 +31,10 @@ from star_pass_cli import (
 
 # Constants
 VERBOSITY_LEVELS = _defaults.VERBOSITY_LEVELS
-# Slack destination channels (deployment config; may be None).
+# The Slack channel IDs, which may be None.
 SLACK_CHANNEL_ID = _defaults.SLACK_CHANNEL_ID
 SLACK_DEV_CHANNEL_ID = _defaults.SLACK_DEV_CHANNEL_ID
-# Need IDs summarized when -N is omitted (non-secret deployment config).
+# The need IDs to summarize when -N is not used.
 SLACK_SUMMARY_NEED_IDS = _defaults.SLACK_SUMMARY_NEED_IDS
 
 # The usage text shows the required options for each run mode without
@@ -60,7 +60,7 @@ logger = get_logger('star_pass.main')
 
 
 class TerminalReporter(Reporter):
-    """ Render core progress and results as terminal text.
+    """ Show the core's progress and results as text.
 
         Controls the format of progress messages and the amount of
         detail about each sent batch.
@@ -74,7 +74,7 @@ class TerminalReporter(Reporter):
 
             Args:
                 verbosity (str, optional):
-                    One of 'VERBOSITY_LEVELS'.  Any other value uses the
+                    One of 'VERBOSITY_LEVELS'. Any other value uses the
                     simplest level.
 
             Returns:
@@ -96,13 +96,13 @@ class TerminalReporter(Reporter):
             step: str,
             subject: str = ''
     ) -> None:
-        """ Open a status line, leaving it for 'step_finished'.
+        """ Show a step, and leave the line open for its result.
 
             Uses the same step names as 'jobs watch'.
 
             Args:
                 step (str):
-                    Which one, from 'STEPS'.
+                    The step's name, from 'STEPS'.
 
                 subject (str, optional):
                     The item for the step's message, if it needs one.
@@ -157,7 +157,7 @@ class TerminalReporter(Reporter):
 
             Args:
                 opportunities (int):
-                    How many opportunities the send will work through.
+                    The number of opportunities in the send.
 
             Returns:
                 None.
@@ -211,7 +211,7 @@ class TerminalReporter(Reporter):
             self,
             batch: ShiftBatch
     ) -> None:
-        """ Render one opportunity's turn at the chosen verbosity.
+        """ Show an opportunity's result at the current verbosity.
 
             Prints the opportunity's title, and not its need ID.
 
@@ -281,22 +281,22 @@ class TerminalReporter(Reporter):
 def _bool_arg(
         value: str
 ) -> bool:
-    """ Parse a boolean CLI value, reusing the shared converter.
+    """ Convert a command line value to a boolean.
 
         Raises 'argparse.ArgumentTypeError' for an invalid value, so
         that argparse prints the message with the valid values.
 
         Args:
             value (str):
-                Raw argument value.
+                The value to convert.
 
         Raises:
             argparse.ArgumentTypeError:
-                If 'value' is not a recognized boolean string.
+                If 'value' is not a valid boolean.
 
         Returns:
             bool:
-                The parsed boolean value.
+                The boolean value.
     """
 
     try:
@@ -308,11 +308,11 @@ def _bool_arg(
 def _split_need_ids(
         values: Sequence[str]
 ) -> list:
-    """ Expand comma-separated need IDs into a de-duplicated list.
+    """ Split need IDs at commas, and remove duplicates.
 
         Args:
             values (Sequence[str]):
-                Raw '-N' values, each possibly comma-separated.
+                The '-N' values, which can include commas.
 
         Returns:
             need_ids (list):
@@ -333,21 +333,22 @@ def resolve_need_ids(
         values: Optional[Sequence[str]],
         stdin: Optional[TextIO] = None
 ) -> list:
-    """ Resolve the need IDs to summarize from the available sources.
+    """ Return the need IDs to summarize.
 
-        Uses the '-N' values.  '-N -' also reads IDs from stdin.
+        Uses the '-N' values. '-N -' also reads IDs from stdin.
         Without '-N', uses 'SLACK_SUMMARY_NEED_IDS'.
 
         Args:
             values (Sequence[str], optional):
-                Raw '-N' values, or None when the option was omitted.
+                The '-N' values, or None if the option was not used.
 
             stdin (TextIO, optional):
-                Stream read for a '-' value.  Defaults to 'sys.stdin'.
+                The stream to read for a '-' value. Defaults to
+                'sys.stdin'.
 
         Returns:
             need_ids (list):
-                The resolved IDs, in order and without duplicates.
+                The IDs, in order and without duplicates.
     """
 
     if not values:
@@ -367,7 +368,7 @@ def build_parser() -> argparse.ArgumentParser:
     """ Build the command-line argument parser.
 
         Select a command, such as "runs collect" or "jobs watch", or use
-        '-s/--post-slack-summary' for the Slack sign-up summary.  The
+        '-s/--post-slack-summary' for the Slack sign-up summary. The
         API does not provide the summary.
 
         'main' checks for the options that a run mode requires.
@@ -377,7 +378,7 @@ def build_parser() -> argparse.ArgumentParser:
 
         Returns:
             parser (argparse.ArgumentParser):
-                The configured argument parser.
+                The argument parser.
     """
 
     parser = argparse.ArgumentParser(
@@ -456,7 +457,7 @@ def build_parser() -> argparse.ArgumentParser:
     # Add the commands last, so that they are after the run modes in the
     # help text.
     #
-    # argparse allows only one set of subparsers.  The maintenance
+    # argparse allows only one set of subparsers. The maintenance
     # command does not have '--api-url', because the API does not
     # provide it.
     add_maintenance(commands=add_commands(parser=parser))
@@ -468,9 +469,9 @@ def _command_answered(
         parser: argparse.ArgumentParser,
         args: argparse.Namespace
 ) -> bool:
-    """ Run a command word, if one selected this run.
+    """ Run a command, if there is one.
 
-        Runs the selected command, if there is one.  Exits with an error
+        Runs the selected command, if there is one. Exits with an error
         if there is no command and no run mode.
 
         Args:
@@ -479,7 +480,7 @@ def _command_answered(
                 selection.
 
             args (argparse.Namespace):
-                The parsed command line.
+                The parsed command line arguments.
 
         Raises:
             SystemExit:
@@ -491,7 +492,7 @@ def _command_answered(
                 Whether a command ran.
     """
 
-    # Check for this command first.  'selected' does not include it,
+    # Check for this command first. 'selected' does not include it,
     # because it is not an API operation.
     if maintenance_selected(args=args):
         run_maintenance()
@@ -524,17 +525,17 @@ def main(
         Runs the selected run mode, and exits with a nonzero status if
         it raises 'StarPassError'.
 
-        The code that raises 'StarPassError' logs the cause.  Other
+        The code that raises 'StarPassError' logs the cause. Other
         exceptions are not handled.
 
         Args:
             argv (Optional[Sequence[str]]):
-                The arguments to parse.  Defaults to None, which uses
-                'sys.argv'.  Tests supply their own arguments.
+                The arguments to parse. Defaults to None, which uses
+                'sys.argv'. Tests supply their own arguments.
 
         Raises:
             SystemExit:
-                With status 1 when a run mode reports a failure.
+                With status 1 if the Slack summary fails.
 
         Returns:
             None.
@@ -543,7 +544,7 @@ def main(
     try:
         _run(argv=argv)
     except (StarPassError, ValueError, SlackApiError) as error:
-        # Format the message first.  Pylint requires brace-style
+        # Format the message first. Pylint requires brace-style
         # logging, but the 'logging' module uses '%' formatting.
         message = f'The Slack summary failed: {error!r}'
         logger.debug(message)
@@ -555,18 +556,18 @@ def main(
 def _run(
         argv: Optional[Sequence[str]] = None
 ) -> None:
-    """ Parse arguments and run the selected run mode.
+    """ Parse the arguments, and run the command or the Slack summary.
 
         Args:
             argv (Optional[Sequence[str]]):
-                The arguments to parse.  Defaults to None, which uses
+                The arguments to parse. Defaults to None, which uses
                 'sys.argv'.
 
         Returns:
             None.
     """
 
-    # Parse CLI arguments (argparse exits non-zero on invalid input)
+    # Parse the arguments, and exit with an error if they are invalid
     parser = build_parser()
     args = parser.parse_args(argv)
 
@@ -575,7 +576,7 @@ def _run(
 
     # The Slack sign-up summary.
     #
-    # Reads from Amplify and posts to Slack.  Do not use a database
+    # Reads from Amplify and posts to Slack. Do not use a database
     # here, because the scheduled runner does not keep files.
     need_ids = resolve_need_ids(values=args.need_id)
     if not need_ids:
@@ -591,7 +592,7 @@ def _run(
         parser.error(
             '-D/--start-in-days must be 0 or more'
         )
-    # Apply the check-mode default (dry run) and resolve the channel
+    # Set the check mode and the channel
     check_mode = (
         True if args.check_mode is None else args.check_mode
     )
@@ -601,13 +602,13 @@ def _run(
         or SLACK_DEV_CHANNEL_ID
     )
 
-    # Both modes read from Amplify.  Only a live post needs the Slack
+    # Both modes read from Amplify. Only a live post needs the Slack
     # token.
     require_env_vars('AMPLIFY_TOKEN')
     if check_mode is False:
         require_env_vars('SLACK_BOT_TOKEN')
 
-    # Announce the run mode
+    # Log the run mode
     logger.info(
         'Run mode is "Post Slack Summary"'
     )

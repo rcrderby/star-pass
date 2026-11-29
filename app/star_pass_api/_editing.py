@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-""" Changing the events in a run's current revision.
+""" Edit the events in a run's current revision.
 
     An edit finishes during its request and does not start a job. Edits
     require an idempotency key, because a repeated edit can change an
@@ -88,14 +88,14 @@ async def edit_events(
         ),
         principal: Principal = requires(SCOPE_RUNS_WRITE)
 ) -> EditView:
-    """ Apply one action's operations to a run's current revision.
+    """ Edit a run's current revision.
 
         Args:
             asked (EditRequest):
                 The edit request.
 
             run_id (str):
-                Identifier of the run to edit.
+                The run's ID.
 
             idempotency_key (str):
                 The idempotency key.
@@ -134,34 +134,34 @@ def _pulled_in(
         uncollected_id: str,
         principal_id: str
 ) -> EditView:
-    """ Pull an event in and return the revision it joined.
+    """ Add an uncollected event, and return the current revision.
 
         Returns every event in the revision, because a new event can
         change values for other events.
 
         Args:
             connection (sqlite3.Connection):
-                Connection to write on.
+                The database connection to write to.
 
             run_id (str):
-                Run whose current revision to add to.
+                The ID of the run to add the event to.
 
             uncollected_id (str):
-                The event to pull in.
+                The ID of the event to add.
 
             principal_id (str):
                 Who added the event.
 
         Raises:
             HTTPException:
-                404 when there is no such run, 409 when the run has
+                404 when the run does not exist, 409 when the run has
                 sent shifts to Amplify.
 
             ValidationError:
-                If the event may not be pulled into this run.
+                If the event may not be added to this run.
 
             UpstreamError:
-                If an opportunity it names cannot be read.
+                If an opportunity cannot be read.
 
         Returns:
             added (EditView):
@@ -235,27 +235,27 @@ async def add_event(
         ),
         principal: Principal = requires(SCOPE_RUNS_WRITE)
 ) -> EditView:
-    """ Pull one of a run's uncollected events into its revision.
+    """ Add an uncollected event to a run's current revision.
 
         Args:
             asked (AddEventRequest):
-                Which event to pull in.
+                The ID of the event to add.
 
             run_id (str):
-                Identifier of the run to add to.
+                The run's ID.
 
             principal (Principal):
                 The authenticated caller.
 
         Raises:
             HTTPException:
-                404 when there is no such run.
+                404 when the run does not exist.
 
             ValidationError:
-                If the event cannot be added.  The response is a 422.
+                If the event cannot be added. The response is a 422.
 
             UpstreamError:
-                If an opportunity it names cannot be read.
+                If an opportunity cannot be read.
 
         Returns:
             added (EditView):

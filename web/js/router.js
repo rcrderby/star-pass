@@ -1,10 +1,10 @@
-/* Matches addresses to screens.
+/* Matches paths to screens.
  *
- * Every screen has an address, for reloading and for Back.
+ * Every screen has a path, so that reloading and Back work.
  *
  * Uses the History API. The frontend service returns the page **only
- * for the addresses in its list**. `tests/test_web_routes.py` checks
- * that the lists match.
+ * for the paths in its list**. `tests/test_web_routes.py` checks that
+ * the lists match.
  *
  * A route can have a run ID. It does not include the search, filters,
  * or closed groups.
@@ -22,7 +22,7 @@ export const RUN_PREVIEW = 'runPreview';
 export const RUN_SENT = 'runSent';
 export const SETTINGS = 'settings';
 
-/* The screens that have an address.
+/* The screens that have a path.
  *
  * Put more specific routes first.
  *
@@ -42,13 +42,13 @@ export const ROUTES = [
 /* Matches a run ID, which cannot include a slash. */
 const SEGMENT = '([^/]+)';
 
-/* The placeholder in the table above, wherever it appears. */
+/* Finds each placeholder in a route's path. */
 const PLACEHOLDER = /\{[^}]+\}/gu;
 
-/** Return the pattern a route matches paths with.
+/** Return the pattern that matches a route's paths.
  *
  * @param {string} path The route's path, with its placeholder.
- * @returns {RegExp} What it matches.
+ * @returns {RegExp} The pattern.
  */
 function pattern(path) {
   return new RegExp(`^${path.replace(PLACEHOLDER, SEGMENT)}$`, 'u');
@@ -70,7 +70,7 @@ function tidied(path) {
   return path.endsWith('/') ? path.slice(0, -1) : path;
 }
 
-/** Return the screen a path names, and the run it is over.
+/** Return a path's screen, and its run if it has one.
  *
  * @param {string} path The address.
  * @returns {Object|null} The route and its run ID, or null when there
@@ -92,8 +92,8 @@ export function match(path) {
 
 /** Return the path for a screen.
  *
- * @param {string} name Which screen, from the names above.
- * @param {string} [runId] The run it is over, where it has one.
+ * @param {string} name The screen's name, from the list above.
+ * @param {string} [runId] The ID of the screen's run, if it has one.
  * @returns {string} The path.
  */
 export function pathFor(name, runId = '') {
@@ -128,7 +128,7 @@ export class Router {
     window.addEventListener('popstate', () => this.draw());
   }
 
-  /** Draw whatever the address currently names.
+  /** Show the screen for the current path.
    *
    * Saves the previous address's scroll position, and restores the new
    * address's.
@@ -157,7 +157,7 @@ export class Router {
    *
    * Adds the address to the history, unless it is the current address.
    *
-   * @param {string} path Where to go.
+   * @param {string} path The path to open.
    * @returns {void}
    */
   go(path) {
@@ -171,12 +171,12 @@ export class Router {
     this.draw();
   }
 
-  /** Say where the page is without adding to the history.
+  /** Change the path without adding it to the history.
    *
    * Use this when the user did not select the address, such as for a
    * new collection's run. Back skips the previous address.
    *
-   * @param {string} path Where the page turned out to be.
+   * @param {string} path The new path.
    * @returns {void}
    */
   say(path) {

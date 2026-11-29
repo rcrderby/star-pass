@@ -5,8 +5,8 @@
     user reloads the page.
 
     The paths are in 'ROUTES' in 'web/js/router.js' and in
-    'SCREEN_PATHS' in the frontend service.  If a path is missing from
-    the service, reloading that screen fails.  If it is missing from the
+    'SCREEN_PATHS' in the frontend service. If a path is missing from
+    the service, reloading that screen fails. If it is missing from the
     page, the screen is blank.
 
     There are no JavaScript tests, so this Python test reads the route
@@ -33,22 +33,22 @@ from star_pass_bff import _defaults, create_app
 # The path to the page's route table.
 ROUTER_PATH = Path(__file__).parent.parent / 'web' / 'js' / 'router.js'
 
-# Finds the path of each route.  Compare only the paths, because the
+# Finds the path of each route. Compare only the paths, because the
 # names are different.
 ROUTE = r'\{\s*name:\s*\w+,\s*path:\s*\'([^\']+)\'\s*\}'
 
-# Finds each parameter.  The page uses '{runId}' and the service uses
+# Finds each parameter. The page uses '{runId}' and the service uses
 # '{run_id}', so compare only their positions.
 PARAMETER = r'\{[^}]+\}'
 
 
 def routed() -> List[str]:
-    """ Return every path the page routes. """
+    """ Return every path in the page's route table. """
     return findall(ROUTE, ROUTER_PATH.read_text(encoding='utf-8'))
 
 
 def shaped(paths: List[str]) -> List[str]:
-    """ Return the paths with their parameters made anonymous. """
+    """ Return the paths without their parameter names. """
     return sorted(sub(PARAMETER, '{}', path) for path in paths)
 
 
@@ -63,7 +63,7 @@ class TestTheTwoListsAgree:
         assert ROUTER_PATH.is_file()
 
     def test_the_table_was_read(self) -> None:
-        # Check that this is not empty.  Otherwise, the next test could
+        # Check that this is not empty. Otherwise, the next test could
         # compare two empty lists.
         assert len(routed()) > 1
 
@@ -159,7 +159,7 @@ class TestWhatTheFrontEndAnswers:
             ).status_code == 404, path
 
     def test_the_root_is_given_no_redirect(self) -> None:
-        # '//' is not a valid path.  Check the routes and not a
+        # '//' is not a valid path. Check the routes and not a
         # response, because the mount also answers '//'.
         registered = [
             getattr(route, 'path', '')

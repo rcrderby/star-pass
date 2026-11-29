@@ -1,4 +1,4 @@
-""" Shared pytest configuration and fixtures.
+""" The fixtures that all of the tests share.
 
     Sets test values in the environment *before* importing star_pass.
     Tests must not need a .env file or network access.
@@ -17,11 +17,11 @@ from typing import Any, Callable, Dict, Iterator, List
 import dotenv
 
 # Do not load a real .env file, because its values could change the test
-# results.  star_pass loads it when it is imported, so replace
+# results. star_pass loads it when it is imported, so replace
 # 'load_dotenv' first.
 dotenv.load_dotenv = lambda *args, **kwargs: False
 
-# Set these before importing star_pass.  Do not use real values.
+# Set these before importing star_pass. Do not use real values.
 os.environ.setdefault('AMPLIFY_TOKEN', 'test-amplify-token')
 os.environ.setdefault('GCAL_TOKEN', 'test-gcal-token')
 # Test IDs for the calendars, which have no default values.
@@ -34,7 +34,7 @@ os.environ.setdefault(
     'STAR_PASS_API_TOKEN',
     'test-star-pass-api-value-not-a-real-one'
 )
-# This must meet the session secret's minimum length.  The test client
+# This must meet the session secret's minimum length. The test client
 # uses HTTP, so turn off Secure cookies.
 os.environ.setdefault(
     'STAR_PASS_SESSION_SECRET',
@@ -45,7 +45,7 @@ os.environ.setdefault('STAR_PASS_COOKIES_SECURE', 'false')
 # The fixtures that replace external services.
 pytest_plugins = ('_upstream',)
 
-# Imports below intentionally follow the env setup above.
+# These imports must be below the environment changes above.
 # pylint: disable=wrong-import-position
 
 # Imports - Third-Party
@@ -107,7 +107,7 @@ ENTRY_POINT = Path(__file__).resolve().parent.parent / 'app' / '__main__.py'
 
 
 def load_entry_point() -> Any:
-    """ Return 'app/__main__.py' as an importable module.
+    """ Load 'app/__main__.py' as a module.
 
         Uses a name other than '__main__', so that the script does not
         run when it is imported.
@@ -130,19 +130,19 @@ def fixture_entry_point() -> Any:
 
 @pytest.fixture
 def helpers() -> Helpers:
-    """ Return a fresh Helpers instance for each test. """
+    """ Return a new Helpers instance for each test. """
     return Helpers()
 
 
 @pytest.fixture(name='database_path')
 def fixture_database_path(tmp_path: Path) -> Path:
-    """ Return a path for a database that does not exist yet. """
+    """ Return the path for a new database. """
     return tmp_path / 'state' / 'star_pass.db'
 
 
 @pytest.fixture(name='connection')
 def fixture_connection(database_path: Path) -> Iterator[sqlite3.Connection]:
-    """ Return a connection to an empty database of this test's own. """
+    """ Return a connection to a new, empty database. """
     open_connection = connect(path=database_path)
     yield open_connection
     open_connection.close()
@@ -152,7 +152,7 @@ def fixture_connection(database_path: Path) -> Iterator[sqlite3.Connection]:
 def fixture_connect_to_database(
     database_path: Path
 ) -> Callable[[], sqlite3.Connection]:
-    """ Return a way to open a connection to the test's database.
+    """ Return a function that connects to the test database.
 
         A SQLite connection must stay on one thread, so other threads
         use this function to open their own.
@@ -162,37 +162,37 @@ def fixture_connect_to_database(
 
 @pytest.fixture(name='runs')
 def fixture_runs(connection: sqlite3.Connection) -> RunRepository:
-    """ Return a run repository on the test's database. """
+    """ Return a run repository for the test database. """
     return RunRepository(connection=connection)
 
 
 @pytest.fixture(name='revisions')
 def fixture_revisions(connection: sqlite3.Connection) -> RevisionRepository:
-    """ Return a revision repository on the test's database. """
+    """ Return a revision repository for the test database. """
     return RevisionRepository(connection=connection)
 
 
 @pytest.fixture(name='events')
 def fixture_events(connection: sqlite3.Connection) -> EventRepository:
-    """ Return an event repository on the test's database. """
+    """ Return an event repository for the test database. """
     return EventRepository(connection=connection)
 
 
 @pytest.fixture(name='change_log')
 def fixture_change_log(connection: sqlite3.Connection) -> ChangeLogRepository:
-    """ Return a change log repository on the test's database. """
+    """ Return a change log repository for the test database. """
     return ChangeLogRepository(connection=connection)
 
 
 @pytest.fixture(name='jobs')
 def fixture_jobs(connection: sqlite3.Connection) -> JobRepository:
-    """ Return a job repository on the test's database. """
+    """ Return a job repository for the test database. """
     return JobRepository(connection=connection)
 
 
 @pytest.fixture(name='sent')
 def fixture_sent(connection: sqlite3.Connection) -> SentShiftRepository:
-    """ Return a sent shift repository on the test's database. """
+    """ Return a sent shift repository for the test database. """
     return SentShiftRepository(connection=connection)
 
 
@@ -200,7 +200,7 @@ def fixture_sent(connection: sqlite3.Connection) -> SentShiftRepository:
 def fixture_uncollected(
     connection: sqlite3.Connection
 ) -> UncollectedRepository:
-    """ Return an uncollected event repository on the database. """
+    """ Return an uncollected event repository for the test database. """
     return UncollectedRepository(connection=connection)
 
 
@@ -208,7 +208,7 @@ def fixture_uncollected(
 def fixture_unmatched(
     connection: sqlite3.Connection
 ) -> UnmatchedTitleRepository:
-    """ Return an unmatched title repository on the database. """
+    """ Return an unmatched title repository for the test database. """
     return UnmatchedTitleRepository(connection=connection)
 
 
@@ -216,19 +216,19 @@ def fixture_unmatched(
 def fixture_idempotency(
     connection: sqlite3.Connection
 ) -> IdempotencyRepository:
-    """ Return an idempotency repository on the test's database. """
+    """ Return an idempotency repository for the test database. """
     return IdempotencyRepository(connection=connection)
 
 
 @pytest.fixture(name='shift_identity')
 def fixture_shift_identity() -> ShiftIdentity:
-    """ Return one shift's identity: need, date, start and end. """
+    """ Return a shift's identity: need ID, date, start, and end. """
     return ('123456', '2026-09-05', '18:00', '20:00')
 
 
 @pytest.fixture(name='run_id')
 def fixture_run_id(runs: RunRepository) -> str:
-    """ Return the ID of a run stored with a one-month window. """
+    """ Return the ID of a run with a one-month date range. """
     return runs.create(
         calendar='practices',
         window_start='2026-09-01',
@@ -238,7 +238,7 @@ def fixture_run_id(runs: RunRepository) -> str:
 
 @pytest.fixture(name='other_run_id')
 def fixture_other_run_id(runs: RunRepository) -> str:
-    """ Return the ID of a second run, for a test that needs two. """
+    """ Return the ID of another run. """
     return runs.create(
         calendar='events',
         window_start='2026-09-01',
@@ -251,7 +251,7 @@ def fixture_revision(
     revisions: RevisionRepository,
     run_id: str
 ) -> int:
-    """ Return the number of a first, empty revision of the run. """
+    """ Return the number of the run's first revision, which is empty. """
     return revisions.create(run_id=run_id, replacing=True).number
 
 
@@ -284,7 +284,7 @@ def fixture_edited(
     collected: str,
     make_event: Callable[..., Event]
 ) -> str:
-    """ Return that run with a second revision moving the event. """
+    """ Return the run with a second revision, which moves the event. """
     revisions.create(run_id=collected)
     events.replace(
         run_id=collected,
@@ -349,14 +349,14 @@ def fixture_populated(
 def fixture_not_collected(
     uncollected: UncollectedRepository
 ) -> Callable[[str], List[Any]]:
-    """ Return a way to record what a run's window left out.
+    """ Return a function that stores a run's uncollected events.
 
-        Has one event for each reason.  Only the first can be added.
+        Has one event for each reason. Only the first can be added.
         The dates are not in the same order as the reasons.
     """
 
     def record(run_id: str) -> List[Any]:
-        """ Store one left-out event per reason, and return them. """
+        """ Store an uncollected event for each reason, and return them. """
         rows = [
             UncollectedEvent(
                 id='gcal-8',
@@ -402,10 +402,10 @@ def fixture_add_second_event(
     revision: int,
     make_event: Callable[..., Event]
 ) -> Callable[..., None]:
-    """ Return a way to add one more event to the collected run. """
+    """ Return a function that adds an event to the collected run. """
 
     def add(**overrides: Any) -> None:
-        """ Add an event, replacing any field named in 'overrides'. """
+        """ Add an event with the fields in 'overrides'. """
         events.add(
             run_id=collected,
             revision=revision,
@@ -419,7 +419,7 @@ def fixture_add_second_event(
 def fixture_add_log_entry(
     change_log: ChangeLogRepository
 ) -> Callable[..., None]:
-    """ Return a way to append one entry to a run's change log. """
+    """ Return a function that adds an entry to a run's change log. """
 
     def add(
         run_id: str,
@@ -427,7 +427,7 @@ def fixture_add_log_entry(
         action: str = OP_NUDGE,
         **values: Any
     ) -> None:
-        """ Append one entry, recorded against the one principal.
+        """ Add an entry for the test user.
 
             Adds a nudge by default.
         """
@@ -453,7 +453,7 @@ def fixture_job_id(
     run_id: str,
     job_principal: str
 ) -> str:
-    """ Return the ID of a queued collect job for the run. """
+    """ Return the ID of a queued collection job for the run. """
     return jobs.create(
         run_id=run_id,
         kind=JOB_KIND_COLLECT,
@@ -467,7 +467,7 @@ def fixture_finished_job(
     job_principal: str,
     run_id: str
 ) -> str:
-    """ Return a job that has ended, with an entry in its log. """
+    """ Return a finished job that has an event in its log. """
     job = jobs.create(
         run_id=run_id,
         kind=JOB_KIND_SEND,
@@ -486,7 +486,7 @@ def fixture_labelled(
     collected: str,
     make_opportunity: Callable[..., Opportunity]
 ) -> str:
-    """ Return the collected run with its opportunity stored. """
+    """ Return the collected run with its opportunity. """
     runs.set_opportunities(
         run_id=collected,
         opportunities=[make_opportunity()]
@@ -499,7 +499,7 @@ def fixture_labelled(
 def fixture_build_parser(
     entry_point: Any
 ) -> Callable[[], Any]:
-    """ Return the entry point's parser builder. """
+    """ Return the function that creates the argument parser. """
     return entry_point.build_parser
 
 
@@ -509,7 +509,7 @@ def fixture_cli(
     monkeypatch: pytest.MonkeyPatch,
     service_database: Path
 ) -> Callable[..., int]:
-    """ Return a way to run a command against the test's database.
+    """ Return a function that runs a command with the test database.
 
         Uses the real client with a test database.
     """
@@ -518,7 +518,7 @@ def fixture_cli(
     monkeypatch.delenv(API_URL_VARIABLE, raising=False)
 
     def run(*argv: str) -> int:
-        """ Parse the arguments and run what they selected. """
+        """ Parse the arguments, and run the command. """
         return run_command(args=build_parser().parse_args(argv))
 
     return run
@@ -528,14 +528,14 @@ def fixture_cli(
 def fixture_working_on(
     jobs: JobRepository
 ) -> Callable[..., Any]:
-    """ Return a way to put a running job on a run. """
+    """ Return a function that starts a job for a run. """
 
     def start(
         run_id: str,
         kind: str = JOB_KIND_SEND,
         principal_id: str = 'someone-else'
     ) -> Any:
-        """ Return a job that has begun on that run. """
+        """ Return a running job for the run. """
         job = jobs.create(
             run_id=run_id,
             kind=kind,
@@ -549,7 +549,7 @@ def fixture_working_on(
 
 
 def an_event(**overrides: Any) -> Event:
-    """ Return an event, replacing any field named in 'overrides'.
+    """ Return an event with the fields in 'overrides'.
 
         The collected category is the same as the category by default.
     """
@@ -581,13 +581,13 @@ def an_event(**overrides: Any) -> Event:
 
 @pytest.fixture(name='make_event')
 def fixture_make_event() -> Callable[..., Event]:
-    """ Return a factory building an event, with fields overridable. """
+    """ Return a function that creates an event. """
     return an_event
 
 
 @pytest.fixture(name='matching_model')
 def fixture_matching_model(shift_model: Callable[..., None]) -> None:
-    """ Install a data model the fixture event's category is in.
+    """ Use a data model that has the test event's category.
 
         The data model does not have the category and need ID in
         'make_event', so this adds them.
@@ -616,7 +616,7 @@ def fixture_moved_event(
     make_event: Callable[..., Event],
     matching_model: None
 ) -> str:
-    """ Return the collected run, its event's shift start moved.
+    """ Return the collected run, with a new shift start time.
 
         The event's shift times do not match the data model.
     """
@@ -632,10 +632,10 @@ def fixture_moved_event(
 
 @pytest.fixture(name='make_role')
 def fixture_make_role() -> Callable[..., EventRole]:
-    """ Return a factory building an event role, fields overridable. """
+    """ Return a function that creates an event role. """
 
     def build(**overrides: Any) -> EventRole:
-        """ Return a role, replacing any overridden field. """
+        """ Return a role with the fields in 'overrides'. """
         fields: dict = {
             'need_id': '905196',
             'slots': 4,
@@ -653,10 +653,10 @@ def fixture_make_role() -> Callable[..., EventRole]:
 
 @pytest.fixture(name='make_opportunity')
 def fixture_make_opportunity() -> Callable[..., Opportunity]:
-    """ Return a factory building an opportunity, fields overridable. """
+    """ Return a function that creates an opportunity. """
 
     def build(**overrides: Any) -> Opportunity:
-        """ Return an opportunity, replacing any overridden field. """
+        """ Return an opportunity with the fields in 'overrides'. """
         fields: dict = {
             'need_id': '905196',
             'title': 'Adult Scrimmages: Skating Officials',
@@ -671,7 +671,7 @@ def fixture_make_opportunity() -> Callable[..., Opportunity]:
 
 @pytest.fixture(name='api')
 def fixture_api() -> FastAPI:
-    """ Return a service of this test's own. """
+    """ Return a new API service. """
     return create_app()
 
 
@@ -689,7 +689,7 @@ def fixture_client(api: FastAPI) -> TestClient:
 
 @pytest.fixture(name='api_credential')
 def fixture_api_credential() -> str:
-    """ Return the token the test service authenticates against. """
+    """ Return the test service's API token. """
     return os.environ['STAR_PASS_API_TOKEN']
 
 
@@ -698,7 +698,7 @@ def fixture_authenticated_client(
     api: FastAPI,
     api_credential: str
 ) -> TestClient:
-    """ Return a client that presents a valid bearer token. """
+    """ Return a client that sends a valid API token. """
     return TestClient(
         app=api,
         raise_server_exceptions=False,
@@ -711,7 +711,7 @@ def fixture_service_database(
     monkeypatch: pytest.MonkeyPatch,
     database_path: Path
 ) -> Path:
-    """ Point the service at the test's own database.
+    """ Use the test database for the service.
 
         Changes the path of the service's database.
     """
@@ -725,16 +725,18 @@ def fixture_start_service(
     service_database: Path,
     api_credential: str
 ) -> Callable[[], Any]:
-    """ Return a way to start a service on the test's database.
+    """ Return a function that starts a service with the test database.
 
-        Runs the service's startup and shutdown.  The other client does
+        Runs the service's startup and shutdown. The other client does
         not.
     """
     del service_database
 
     @contextmanager
     def start() -> Iterator[TestClient]:
-        """ Start a service and yield a client that authenticates. """
+        """ Start a service, and return a client that sends its API
+            token.
+        """
         with TestClient(
             app=create_app(),
             raise_server_exceptions=False,
@@ -748,12 +750,12 @@ def fixture_start_service(
 class WaitingRunner(JobRunner):
     """ A job runner that can wait for its jobs.
 
-        Saves each job's future.  Tests must wait for a job before they
+        Saves each job's future. Tests must wait for a job before they
         read its results.
     """
 
     def __init__(self, connect_to: Any) -> None:
-        """ Run one job at a time and remember them. """
+        """ Run one job at a time, and record each one. """
         super().__init__(connect=connect_to, workers=1)
         self.futures: list = []
 
@@ -769,7 +771,7 @@ class WaitingRunner(JobRunner):
 def fixture_started_client(
     running_client: TestClient
 ) -> TestClient:
-    """ Return a started service whose jobs a test can wait for. """
+    """ Return a running service, with jobs that a test can wait for. """
     running_client.app.state.runner = WaitingRunner(
         # pylint: disable-next=protected-access
         connect_to=running_client.app.state.runner._connect
@@ -782,7 +784,7 @@ def fixture_started_client(
 def fixture_finish_jobs(
     started_client: TestClient
 ) -> Callable[[], None]:
-    """ Return a way to wait for every job the service has started. """
+    """ Return a function that waits for the service's jobs. """
 
     def wait() -> None:
         """ Wait for all of the jobs. """
@@ -798,7 +800,7 @@ def fixture_finish_jobs(
 def fixture_anonymous_client(
     service_database: Path
 ) -> Iterator[TestClient]:
-    """ Return a started service's client that presents no credential. """
+    """ Return a client for a running service, with no API token. """
     del service_database
 
     with TestClient(
@@ -812,7 +814,7 @@ def fixture_anonymous_client(
 def fixture_running_client(
     start_service: Callable[[], Any]
 ) -> Iterator[TestClient]:
-    """ Return a client for a service that has actually started. """
+    """ Return a client for a running service. """
     with start_service() as client:
         yield client
 
@@ -831,7 +833,7 @@ def a_need(
     max_length: Any = 165,
     slots: int = 12
 ) -> Dict[str, Any]:
-    """ Return one need ID's entry in a category. """
+    """ Return the settings for a need ID in a category. """
     return {
         'id': identifier,
         'offset_start': offset_start,
@@ -845,7 +847,7 @@ def a_category(
     need_ids: List[Dict[str, Any]],
     aliases: tuple = ('wheels',)
 ) -> Dict[str, Any]:
-    """ Return one category of the shift data model. """
+    """ Return a category for the shift data model. """
     return {
         'description': 'Adult Games',
         'aliases': list(aliases),
@@ -876,7 +878,7 @@ def a_model(
 def fixture_shift_model(
     monkeypatch: pytest.MonkeyPatch
 ) -> Callable[..., None]:
-    """ Return a way to replace the shift data model. """
+    """ Return a function that replaces the shift data model. """
 
     def replace(
         categories: Dict[str, Any],

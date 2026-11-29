@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-""" Tests for sealing and reverting revisions with the API.
+""" Tests for saving and reverting revisions with the API.
 
-    'test_revising.py' tests the changes to revisions.  These tests
+    'test_revising.py' tests the changes to revisions. These tests
     check the idempotency keys and the refusals.
 
-    A seal's fingerprint is always the same.  A revert's fingerprint is
+    A save's fingerprint is always the same. A revert's fingerprint is
     the revision number, so its key cannot be used for another revision.
 """
 
@@ -32,7 +32,7 @@ from star_pass_contract import IDEMPOTENCY_KEY_HEADER
 # Constants
 RUNS_PATH = f'{_defaults.API_VERSION_PREFIX}/runs'
 
-# Idempotency keys.  Gitleaks flags names that look like credentials.
+# Idempotency keys. Gitleaks flags names that look like credentials.
 SEAL_ATTEMPT = 'seal-attempt-one'
 SECOND_ATTEMPT = 'seal-attempt-two'
 REVERT_ATTEMPT = 'revert-attempt-one'
@@ -42,7 +42,7 @@ MISSED_ID = 'gcal-11'
 
 
 def revisions_path(run_id: str) -> str:
-    """ Return the address a run's revisions are sealed at. """
+    """ Return the URL for a run's revisions. """
     return f'{RUNS_PATH}/{run_id}/revisions'
 
 
@@ -56,7 +56,7 @@ def fixture_seal(
     authenticated_client: TestClient,
     service_database: Path
 ) -> Callable[..., Any]:
-    """ Return a function that seals a revision. """
+    """ Return a function that saves a revision. """
     del service_database
 
     def send(run_id: str, key: str = SEAL_ATTEMPT) -> Any:
@@ -73,10 +73,10 @@ def fixture_seal(
 def fixture_listed(
     authenticated_client: TestClient
 ) -> Callable[[str], List[Dict[str, Any]]]:
-    """ Return a way to read a run's revisions. """
+    """ Return a function that reads a run's revisions. """
 
     def read(run_id: str) -> List[Dict[str, Any]]:
-        """ Read them, failing the test if they were refused. """
+        """ Read the revisions, and fail the test if there is an error. """
         response = authenticated_client.get(revisions_path(run_id=run_id))
 
         assert response.status_code == 200
@@ -338,7 +338,9 @@ def fixture_offered(
     del service_database
 
     def read(run_id: str) -> Any:
-        """ Return the identifiers the run offers, failing on a refusal. """
+        """ Return the IDs of the events that can be added, and fail the
+            test if there is an error.
+        """
         response = authenticated_client.get(
             f'{RUNS_PATH}/{run_id}/uncollected'
         )

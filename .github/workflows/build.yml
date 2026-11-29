@@ -1,5 +1,5 @@
 ---
-# Build the deployable artifacts and smoke test them.
+# Build and test the container images and the Python package.
 #
 # These tests find missing dependencies and files before a deployment.
 #

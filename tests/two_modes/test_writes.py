@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-""" The two modes write the same way.
+""" Tests that both modes write the same data.
 
-    These tests run each write in both modes.  They compare the results,
-    the recorded users, the runs and the error messages.
+    These tests run each write in both modes. They compare the results,
+    the recorded users, the runs, and the error messages.
 
-    These tests replace the collection, send and resume work, which
+    These tests replace the collection, send, and resume work, which
     other tests check.
 """
 
@@ -238,14 +238,14 @@ def fixture_sending_service(
 ) -> None:
     """ Replace the send in both modes.
 
-        'test_send.py' tests sends.  These tests compare the idempotency
-        keys, the errors and the jobs.  Both modes still read from
+        'test_send.py' tests sends. These tests compare the idempotency
+        keys, the errors, and the jobs. Both modes still read from
         Amplify, to check the expected number of shifts.
     """
     amplify_holds()
 
     def nothing(**parameters: Any) -> None:
-        """ Stand in for the send. """
+        """ Replace the send. """
         del parameters
 
     monkeypatch.setattr('star_pass_api._sending.send', nothing)
@@ -258,7 +258,7 @@ def fixture_sending_service(
 def fixture_send_asked_of_both(
     sendable_in_both: Tuple[str, str]
 ) -> dict:
-    """ Return the per-mode parameters for sending each mode's run.
+    """ Return each mode's parameters for sending its run.
 
         Both modes use the same database, so each send needs its own
         key.
@@ -284,14 +284,14 @@ def fixture_send_asked_of_both(
 def fixture_resuming_service(
     monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """ Replace what a resumed job runs, in both modes.
+    """ Replace the function for a resumed job, in both modes.
 
-        These tests compare how the two modes queue, run and refuse a
+        These tests compare how the two modes queue, run, and refuse a
         resumed job.
     """
 
     def nothing(job: Any, principal_id: str) -> Callable[..., None]:
-        """ Stand in for the work a resumed job runs. """
+        """ Replace the resumed job's function. """
         del job, principal_id
 
         return lambda _connection, _reporter: None
@@ -308,7 +308,7 @@ def fixture_ended_job(
     jobs: JobRepository,
     collected: str
 ) -> str:
-    """ Return a job that succeeded, which no resume applies to. """
+    """ Return a job that succeeded, which may not be resumed. """
     del resuming_service
 
     job = jobs.create(
@@ -328,7 +328,7 @@ def fixture_interrupted_in_both(
     collected: str,
     other_run_id: str
 ) -> Tuple[str, str]:
-    """ Return an interrupted job for each mode to resume.
+    """ Return an interrupted job for each mode.
 
         Each mode needs its own job, because a job can be resumed only
         once.
@@ -482,7 +482,7 @@ class TestSweepingUpAfterACommandThatStopped:
         collected: str,
         other_run_id: str
     ) -> None:
-        # Do not interrupt the service's jobs.  Otherwise, a second send
+        # Do not interrupt the service's jobs. Otherwise, a second send
         # could start while the first is still running.
         del collecting_service
         theirs = jobs.create(
@@ -543,7 +543,8 @@ class TestResumingInEitherMode:
         jobs: JobRepository,
         interrupted_in_both: Tuple[str, str]
     ) -> None:
-        # It is the new holder a later sweep has to recognize.
+        # The new process must be recorded, so that it can mark the job
+        # as interrupted.
         del resuming_service
         local_job, remote_job = interrupted_in_both
 
@@ -675,7 +676,7 @@ class TestDeletingInEitherMode:
         collected_in_both: Tuple[str, str],
         runs: RunRepository
     ) -> None:
-        # These errors need different messages.  A user can wait for a
+        # These errors need different messages. A user can wait for a
         # job to finish, but a sent run can never be deleted.
         del collecting_service
         sent_run, _ = collected_in_both

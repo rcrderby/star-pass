@@ -37,7 +37,7 @@ def status_for_authorization(
     """ Return the status code for an 'Authorization' header.
 
         Calls the application directly, because httpx cannot send
-        non-ASCII headers.  Unexpected exceptions are raised here.
+        non-ASCII headers. Unexpected exceptions are raised here.
 
         Args:
             api (FastAPI):
@@ -48,7 +48,7 @@ def status_for_authorization(
 
         Returns:
             status (int):
-                The status of the response that was started.
+                The response's status code.
     """
 
     sent: List[Dict[str, Any]] = []
@@ -58,7 +58,7 @@ def status_for_authorization(
         return {'type': 'http.request', 'body': b'', 'more_body': False}
 
     async def send(message: Dict[str, Any]) -> None:
-        """ Record what the application sends. """
+        """ Record the application's response. """
         sent.append(message)
 
     asyncio.run(
@@ -100,7 +100,9 @@ def fixture_scoped_client(
     """ Return a function that adds a route with the required scopes. """
 
     def build(*scopes: str) -> TestClient:
-        """ Return an authenticated client for a route needing 'scopes'. """
+        """ Return a client with a token, for a route that requires
+            'scopes'.
+        """
 
         @api.get('/scoped')
         async def _scoped(

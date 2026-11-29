@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-""" Which of the two modes a command runs in.
+""" Choose the local database or the API for a command.
 
-    The default is local mode, which uses the database.  Remote mode
+    The default is local mode, which uses the database. Remote mode
     requires the API service's address.
 
     The command line option for the address overrides the environment
@@ -18,7 +18,7 @@ from star_pass._logging import get_logger
 from star_pass_client import Client, LocalClient
 
 # Constants
-# Where a service is, when one is being used at all.
+# The variable with the API address, which is optional.
 API_URL_VARIABLE = 'STAR_PASS_API_URL'
 
 # The API token, which the API service also reads.
@@ -31,16 +31,16 @@ logger = get_logger(__name__)
 def service_url(
         supplied: Optional[str] = None
 ) -> Optional[str]:
-    """ Return the address of the service to use, if any.
+    """ Return the API address, if it is set.
 
         Args:
             supplied (str, optional):
-                The address from the command line.  Defaults to None,
+                The address from the command line. Defaults to None,
                 which uses the environment variable.
 
         Returns:
             url (str | None):
-                Where the service is, or None to work locally.
+                The API address, or None to use the local database.
     """
 
     return supplied or getenv(API_URL_VARIABLE) or None
@@ -53,7 +53,7 @@ def client_for(
 
         Args:
             api_url (str, optional):
-                The API service's address.  Defaults to None, which uses
+                The API service's address. Defaults to None, which uses
                 the environment variable, or local mode if it is not
                 set.
 

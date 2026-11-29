@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """ Tests for the API's preview of a send.
 
-    'test_preview.py' tests the preview.  These tests check that the API
+    'test_preview.py' tests the preview. These tests check that the API
     uses the current revision, groups rows by opportunity, skips
     existing shifts, and requires authentication.
 """
@@ -32,7 +32,7 @@ RUNS_PATH = f'{_defaults.API_VERSION_PREFIX}/runs'
 
 
 def preview_path(run_id: str) -> str:
-    """ Return the address of one run's preview. """
+    """ Return the URL for a run's preview. """
     return f'{RUNS_PATH}/{run_id}/preview'
 
 
@@ -41,9 +41,9 @@ def fixture_read_preview(
     running_client: TestClient,
     amplify_holds: Callable[..., None]
 ) -> Callable[[str], Dict[str, Any]]:
-    """ Return a way to read one run's preview.
+    """ Return a function that reads a run's preview.
 
-        Amplify has no shifts by default.  There are no live requests.
+        Amplify has no shifts by default. There are no live requests.
     """
     amplify_holds()
 
@@ -138,7 +138,8 @@ class TestPreviewingASend:
         collected: str,
         add_second_event: Callable[..., None]
     ) -> None:
-        # Fixing one should not reveal another.
+        # Report both reasons, so that the user can correct them
+        # together.
         add_second_event(
             shift_start='21:30',
             shift_end='19:15',

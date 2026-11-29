@@ -1,6 +1,6 @@
 """ Tests for star_pass._models.
 
-    Each data model is read when it is first used.  An invalid model
+    Each data model is read when it is first used. An invalid model
     raises ConfigurationError.
 """
 # pylint: disable=missing-function-docstring,missing-class-docstring
@@ -55,7 +55,7 @@ class TestDataModelsAreReadOnFirstUse:
             with pytest.raises(ConfigurationError):
                 _models.get_shifts_info()
 
-        # Logged as well as raised, so the operator sees the path.
+        # Log the error too, so that the log includes the path.
         assert 'absent.yml' in caplog.text
 
     def test_a_malformed_shift_model_is_a_configuration_error(
@@ -85,7 +85,7 @@ class TestDataModelsAreReadOnFirstUse:
     def test_a_malformed_role_label_model_still_fails(
         self, monkeypatch, tmp_path
     ):
-        # A file that exists is meant to be used.
+        # If the file exists, it must be valid.
         bad = tmp_path / 'bad.yml'
         bad.write_text('labels: [unclosed\n', encoding='utf-8')
         monkeypatch.setattr(_defaults, 'SLACK_ROLE_LABELS_FILE', bad)

@@ -66,7 +66,7 @@ class TestWhatTheCalendarWrote:
         assert as_text(description=description) is None
 
     def test_a_long_description_is_capped(self) -> None:
-        # It crosses the wire on every read of every row of a run.
+        # The API returns the note with every event in a run.
         assert len(as_text(description='x' * (NOTE_LIMIT * 3))) == NOTE_LIMIT
 
     def test_a_tag_is_never_kept(self) -> None:

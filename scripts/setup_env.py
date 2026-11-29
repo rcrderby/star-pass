@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-""" Write the '.env' a deployment needs, without printing a secret.
+""" Create the '.env' file for a deployment, without printing secrets.
 
         python scripts/setup_env.py
 
-    A deployment needs six values.  The script asks for AMPLIFY_TOKEN
+    A deployment needs six values. The script asks for AMPLIFY_TOKEN
     and GCAL_TOKEN without showing them, and for GCAL_EVENTS_CAL_ID and
-    GCAL_PRACTICES_CAL_ID.  It generates STAR_PASS_API_TOKEN and
-    STAR_PASS_SESSION_SECRET.  It adds only the values that are missing,
-    and never replaces a value.  The file's mode is 0640.
+    GCAL_PRACTICES_CAL_ID. It generates STAR_PASS_API_TOKEN and
+    STAR_PASS_SESSION_SECRET. It adds only the values that are missing,
+    and never replaces a value. The file's mode is 0640.
 
     To test the credentials, use the web UI's Settings screen.
 """
@@ -26,18 +26,18 @@ REPOSITORY_ROOT = Path(__file__).parent.parent
 TEMPLATE = REPOSITORY_ROOT / '.env.example'
 TARGET = REPOSITORY_ROOT / '.env'
 
-# The minimum length of a generated value.  A test checks that it
+# The minimum length of a generated value. A test checks that it
 # matches the minimum length in both services.
 MINIMUM_LENGTH = 32
 
 # The standard exit code for Ctrl+C, which is 128 plus SIGINT (2).
 INTERRUPTED = 130
 
-# The number of random bytes in a generated value.  Its text is longer
+# The number of random bytes in a generated value. Its text is longer
 # than MINIMUM_LENGTH.
 GENERATED_BYTES = 32
 
-# The names to generate and the credentials to ask for.  A deployment
+# The names to generate and the credentials to ask for. A deployment
 # does not start without these values and the calendar IDs below.
 GENERATED = (
     'STAR_PASS_API_TOKEN',
@@ -71,17 +71,17 @@ PLACEHOLDERS = (
 
 
 def _setting(line: str) -> Optional[Tuple[str, str]]:
-    """ Return the name and value a line sets, if it sets one.
+    """ Return a line's name and value, or None.
 
         Ignore comments and placeholders.
 
         Args:
             line (str):
-                One line of the file.
+                A line from the file.
 
         Returns:
             setting (tuple | None):
-                The name and its value, or None.
+                The name and value, or None.
     """
 
     bare = line.strip()
@@ -103,11 +103,11 @@ def already_set(lines: List[str]) -> Dict[str, str]:
 
         Args:
             lines (list):
-                The file, as lines.
+                The file's lines.
 
         Returns:
             settings (dict):
-                Each name set, and what it is set to.
+                Each name and its value.
     """
 
     settings = {}
@@ -133,7 +133,7 @@ def short(name: str, value: str) -> Optional[str]:
 
         Returns:
             complaint (str | None):
-                What to say about it, or None when it is long enough.
+                The message, or None when the value is valid.
     """
 
     if name in GENERATED and len(value) < MINIMUM_LENGTH:
@@ -155,43 +155,43 @@ def short(name: str, value: str) -> Optional[str]:
 def without_the_template_block(lines: List[str]) -> List[str]:
     """ Return the template without its first block.
 
-        The first block describes the template.  It ends at the first
+        The first block describes the template. It ends at the first
         blank line.
 
         Args:
             lines (list):
-                The template, as lines.
+                The template's lines.
 
         Returns:
             lines (list):
-                What to write from.
+                The lines to use.
     """
 
     for position, line in enumerate(lines):
         if not line.strip():
             return lines[position + 1:]
 
-    # Keep a template that has only one block.  Otherwise, the new file
+    # Keep a template that has only one block. Otherwise, the new file
     # would be empty.
     return lines
 
 
 def written(lines: List[str], values: Dict[str, str]) -> List[str]:
-    """ Return the file with each value written where it belongs.
+    """ Return the file's lines with their values set.
 
         If the template has a name, even in a comment, its value
-        replaces that line.  Other names are added to the end.
+        replaces that line. Other names are added to the end.
 
         Args:
             lines (list):
-                The file, as lines.
+                The file's lines.
 
             values (dict):
-                What to set, by name.
+                Each name and the value to set.
 
         Returns:
             lines (list):
-                The file, with them set.
+                The file's lines, with their values set.
     """
 
     remaining = dict(values)
@@ -220,11 +220,11 @@ def ask(prompt: str, secret: bool = True) -> str:
                 The text to show.
 
             secret (bool, optional):
-                Whether to hide the value.  Defaults to True.
+                Whether to hide the value. Defaults to True.
 
         Returns:
             answer (str):
-                What they typed, stripped.
+                The value, without spaces at the start or end.
     """
 
     if secret:
@@ -234,16 +234,16 @@ def ask(prompt: str, secret: bool = True) -> str:
 
 
 def collect(missing: Dict[str, str]) -> Dict[str, str]:
-    """ Return a value for every name still needing one.
+    """ Return a value for each missing name.
 
         Args:
             missing (dict):
-                Each name and its description.  If the description is
+                Each name and its description. If the description is
                 empty, generate the value.
 
         Returns:
             values (dict):
-                A value for each.
+                Each name and its value.
     """
 
     values = {}
@@ -275,11 +275,11 @@ def collect(missing: Dict[str, str]) -> Dict[str, str]:
 
 
 def main() -> int:
-    """ Fill in what '.env' is missing, and say what happened.
+    """ Add the missing values to '.env', and print the results.
 
         Returns:
             code (int):
-                What to exit with.
+                The exit code.
     """
 
     if not TEMPLATE.is_file():
@@ -291,7 +291,7 @@ def main() -> int:
     lines = source.read_text(encoding='utf-8').splitlines(keepends=True)
 
     # The template's first block describes the template, so do not copy
-    # it.  Keep the first block of an existing '.env'.
+    # it. Keep the first block of an existing '.env'.
     if source is TEMPLATE:
         lines = without_the_template_block(lines)
 

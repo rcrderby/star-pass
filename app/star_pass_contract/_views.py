@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-""" Turning what is stored into what a caller is shown.
+""" Convert stored records to API responses.
 
-    Converts the core's records to API response models.  The API service
+    Converts the core's records to API response models. The API service
     and the command line client's local mode both use these functions,
     so their responses match.
 
@@ -98,17 +98,18 @@ from ._schemas import (
 def _window_view(
         run: Run
 ) -> WindowView:
-    """ Return a run's window, with its exclusive end and its last day.
+    """ Return a run's date range, with its exclusive end and its last
+        day.
 
-        The stored end date is exclusive.  Clients display the last day.
+        The stored end date is exclusive. Clients display the last day.
 
         Args:
             run (Run):
-                The run whose window is being shown.
+                The run.
 
         Returns:
             view (WindowView):
-                The window, with its last day and its zone.
+                The date range, with its last day and time zone.
     """
 
     return WindowView(
@@ -124,7 +125,7 @@ def _window_view(
 def _categories_of(
         calendar: str
 ) -> List[CategoryView]:
-    """ Return the categories a calendar's data model offers.
+    """ Return the categories in a calendar's data model.
 
         Includes every category that can create a shift, and not only
         the categories in a run.
@@ -134,11 +135,11 @@ def _categories_of(
 
         Args:
             calendar (str):
-                Which calendar's model to read.
+                The calendar's key.
 
         Returns:
             categories (List[CategoryView]):
-                The categories, in the order the model names them.
+                The categories, in the data model's order.
     """
 
     model = get_shifts_info()['calendar'].get(calendar, {})
@@ -168,7 +169,7 @@ def _categories_of(
 def _by_need_id(
         opportunities: Iterable[Opportunity]
 ) -> Dict[str, Opportunity]:
-    """ Return a run's opportunities, keyed on the need they belong to.
+    """ Return a run's opportunities, by need ID.
 
         Args:
             opportunities (Iterable[Opportunity]):
@@ -188,15 +189,15 @@ def _by_need_id(
 def to_job_view(
         job: Job
 ) -> JobView:
-    """ Return a job as a caller sees it.
+    """ Convert a job to an API response.
 
         Args:
             job (Job):
-                The stored job.
+                The job.
 
         Returns:
             view (JobView):
-                The job, shaped for the contract.
+                The API response.
     """
 
     return JobView(
@@ -214,18 +215,18 @@ def to_job_view(
 def to_run_view(
         run: Run
 ) -> RunView:
-    """ Return a run as a caller sees it.
+    """ Convert a run to an API response.
 
-        The window's time zone is the calendar's time zone, which can
-        differ from the league's.
+        The date range's time zone is the calendar's time zone, which
+        can differ from the league's.
 
         Args:
             run (Run):
-                The stored run.
+                The run.
 
         Returns:
             view (RunView):
-                The run, shaped for the contract.
+                The API response.
     """
 
     return RunView(
@@ -260,11 +261,11 @@ def _to_event_view(
         calendar: str,
         helpers: Helpers
 ) -> EventView:
-    """ Return an event as a caller sees it.
+    """ Convert an event to an API response.
 
         Args:
             event (Event):
-                The stored event.
+                The event.
 
             repeats (Dict[str, str]):
                 The events that repeat other events in the revision.
@@ -274,12 +275,12 @@ def _to_event_view(
                 categories.
 
             helpers (Helpers):
-                Reads the data model.  Create one for each response, and
+                Reads the data model. Create one for each response, and
                 not one for each event.
 
         Returns:
             view (EventView):
-                The event, shaped for the contract.
+                The API response.
     """
 
     match = event.match
@@ -332,17 +333,17 @@ def _to_event_view(
 def _to_log_entry_view(
         entry: LogEntry
 ) -> LogEntryView:
-    """ Return one change log entry as a caller sees it.
+    """ Convert a change log entry to an API response.
 
         Used for a run's full change log, and for an edit's new entries.
 
         Args:
             entry (LogEntry):
-                The stored entry.
+                The change log entry.
 
         Returns:
             view (LogEntryView):
-                The entry, shaped for the contract.
+                The API response.
     """
 
     return LogEntryView(
@@ -372,7 +373,7 @@ def to_detail_view(
 
         Returns:
             view (RunDetailView):
-                The run in full, shaped for the contract.
+                The API response.
     """
 
     repeats = repeated(events=detail.events)
@@ -408,21 +409,21 @@ def to_revision_views(
         run: Run,
         revisions: Sequence[Revision]
 ) -> List[RevisionView]:
-    """ Return a run's revisions as a caller sees them.
+    """ Convert a run's revisions to an API response.
 
         Uses the run's current revision number to mark the current
         revision.
 
         Args:
             run (Run):
-                The stored run.
+                The run.
 
             revisions (Sequence[Revision]):
-                Its revisions, oldest first.
+                The run's revisions, oldest to newest.
 
         Returns:
             views (List[RevisionView]):
-                The revisions, shaped for the contract.
+                The API response.
     """
 
     return [
@@ -442,25 +443,27 @@ def to_sent_views(
         sent: Sequence[SentShift],
         opportunities: Sequence[Opportunity]
 ) -> List[SentOpportunityView]:
-    """ Return what a run created in Amplify, by opportunity.
+    """ Return the shifts a run created in Amplify, by opportunity.
 
-        Built from the sent record, not the revision.  Opportunities
-        are in need ID order, with the earliest shifts first in each.
+        Uses the sent shifts, and not the revision. The opportunities
+        are in order of need ID. The shifts for each opportunity are in
+        order, earliest first.
 
         Args:
             sent (Sequence[SentShift]):
-                The run's sent record.
+                The run's sent shifts.
 
             opportunities (Sequence[Opportunity]):
-                The opportunities the run resolved, for their titles.
+                The run's opportunities, which have their titles.
 
         Raises:
             ValueError:
-                If a recorded shift's times are not times.
+                If a sent shift's times are not valid.
 
         Returns:
             views (List[SentOpportunityView]):
-                One group per opportunity the run created shifts under.
+                A group for each opportunity with shifts that the run
+                created.
     """
 
     titles = {
@@ -508,7 +511,7 @@ def to_uncollected_views(
         in_revision: AbstractSet[str] = frozenset(),
         may_change: bool = True
 ) -> List[UncollectedGroupView]:
-    """ Return the events in a run's window that the run did not
+    """ Return the events in a run's date range that the run did not
         collect.
 
         Grouped by reason, in the order of 'UNCOLLECTED_REASONS'.
@@ -517,7 +520,7 @@ def to_uncollected_views(
         Sets 'addable' to match the events that the API allows a client
         to add.
 
-        An event in the revision is listed, but is not addable.  It
+        An event in the revision is listed, but is not addable. It
         becomes addable again after a revert to the first revision.
 
         Args:
@@ -529,8 +532,8 @@ def to_uncollected_views(
                 an empty set.
 
             may_change (bool):
-                Whether the run may be changed.  Defaults to True.  No
-                event is addable when False.
+                Whether the run may be changed. Defaults to True. If
+                this is False, no events may be added.
 
         Returns:
             views (List[UncollectedGroupView]):
@@ -623,7 +626,7 @@ def to_preview_view(
 
             existing (AbstractSet[ShiftIdentity]):
                 The shifts already in Amplify, from
-                '_opportunities.shifts_in_amplify'.  Required, because a
+                '_opportunities.shifts_in_amplify'. Required, because a
                 preview without them would count shifts that a send
                 skips.
 
@@ -681,14 +684,14 @@ def to_edit_view(
         entries: Sequence[LogEntry],
         calendar: str
 ) -> EditView:
-    """ Return a revision after an edit, and what the edit logged.
+    """ Return an edited revision and its new change log entries.
 
         Returns every event in the revision, because an edit can change
         values for other events.
 
         Args:
             events (Sequence[Event]):
-                The revision's events as they now are.
+                The revision's current events.
 
             entries (Sequence[LogEntry]):
                 The new change log entries.
@@ -699,7 +702,7 @@ def to_edit_view(
 
         Returns:
             view (EditView):
-                The revision and the entries, shaped for the contract.
+                The API response.
     """
 
     repeats = repeated(events=events)
@@ -751,7 +754,7 @@ def to_operations(
 def to_config_view(
         credential_test_limit: Optional[CredentialTestLimitView] = None
 ) -> ConfigView:
-    """ Return what the deployment was configured with.
+    """ Return the settings.
 
         Uses the service's settings.
 
@@ -760,8 +763,8 @@ def to_config_view(
         Args:
             credential_test_limit (CredentialTestLimitView | None,
                     optional):
-                How often each credential may be tested, or None
-                where testing is not rate-limited.  Defaults to None.
+                The rate limit for each credential test, or None when
+                there is none. Defaults to None.
 
         Returns:
             view (ConfigView):
@@ -843,15 +846,15 @@ def to_calendar_credential_view(
 def to_unmatched_view(
         unmatched: UnmatchedTitle
 ) -> UnmatchedTitleView:
-    """ Return one title the data model did not match.
+    """ Convert an unmatched title to an API response.
 
         Args:
             unmatched (UnmatchedTitle):
-                The title and its sightings, as they are stored.
+                The title and its sightings.
 
         Returns:
             view (UnmatchedTitleView):
-                The entry a caller is shown, shaped for the contract.
+                The API response.
     """
 
     return UnmatchedTitleView(
@@ -866,15 +869,15 @@ def to_unmatched_view(
 def to_unmatched_title_views(
         unmatched: Sequence[UnmatchedTitle]
 ) -> List[UnmatchedTitleView]:
-    """ Return every title the data model has not matched.
+    """ Return the titles that the data model has not matched.
 
         Args:
             unmatched (Sequence[UnmatchedTitle]):
-                The titles, in the order to publish them.
+                The titles, in order.
 
         Returns:
             views (List[UnmatchedTitleView]):
-                One entry per title in a calendar.
+                An entry for each title in each calendar.
     """
 
     return [to_unmatched_view(unmatched=entry) for entry in unmatched]

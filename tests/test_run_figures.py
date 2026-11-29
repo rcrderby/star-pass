@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-""" Tests for the figures a run's own row cannot state.
+""" Tests for a run's calculated values.
 
     Each value is calculated from other tables, so these tests read it
     through the repository.
@@ -38,7 +38,7 @@ def fixture_job_that_succeeded(
     jobs: JobRepository,
     job_id: str
 ) -> str:
-    """ Return the run's job, run to completion. """
+    """ Return the run's job, which succeeded. """
     jobs.start(job_id=job_id)
     jobs.finish(job_id=job_id, status=JOB_STATUS_SUCCEEDED)
 
@@ -277,7 +277,7 @@ class TestTheInterruptedJob:
         run_id: str,
         job_id: str
     ) -> None:
-        # A queued job is the 'activeJobId'.  Resuming it would run it
+        # A queued job is the 'activeJobId'. Resuming it would run it
         # twice.
         del job_id
 
@@ -323,7 +323,7 @@ class TestTheInterruptedJob:
         run_id: str,
         job_id: str
     ) -> None:
-        # A failed job cannot be resumed.  To try again, send the run
+        # A failed job cannot be resumed. To try again, send the run
         # again.
         jobs.start(job_id=job_id)
         jobs.finish(job_id=job_id, status=JOB_STATUS_FAILED)
@@ -338,7 +338,7 @@ class TestTheInterruptedJob:
         job_id: str,
         job_principal: str
     ) -> None:
-        # Check only the run's latest job.  A later send replaces an
+        # Check only the run's latest job. A later send replaces an
         # interrupted one.
         del job_id
 

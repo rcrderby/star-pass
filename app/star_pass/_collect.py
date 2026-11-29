@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-""" Turning a calendar window into a stored run.
+""" Collect a date range's League Calendar events into a run.
 
     Reads the calendar, matches each event to a category, and creates
-    its roles.  Each event has a role for each need ID.
+    its roles. Each event has a role for each need ID.
 
     Also stores the events that were not collected, and the reason for
-    each.  Reads the calendar with the search terms, and again without
+    each. Reads the calendar with the search terms, and again without
     them.
 
     **A collection stops if an event cannot create a correct shift.**
@@ -74,7 +74,7 @@ def _read_moment(
         value: Any,
         timezone: ZoneInfo
 ) -> Optional[datetime]:
-    """ Return a calendar time in the league's zone, or None.
+    """ Return a time in the league's time zone, or None.
 
         Args:
             value (Any):
@@ -82,7 +82,7 @@ def _read_moment(
                 datetime.
 
             timezone (ZoneInfo):
-                The zone to read it in.
+                The time zone to use.
 
         Returns:
             moment (datetime | None):
@@ -101,17 +101,17 @@ def _local_moment(
         value: str,
         timezone: ZoneInfo
 ) -> datetime:
-    """ Return a calendar time, or stop the run for want of one.
+    """ Return a League Calendar time, or raise an error.
 
-        Raises an error for an invalid time.  Use '_read_moment' for an
+        Raises an error for an invalid time. Use '_read_moment' for an
         event that is not collected.
 
         Args:
             value (str):
-                An ISO 8601 datetime, as the calendar gives one.
+                An ISO 8601 date and time from the League Calendar.
 
             timezone (ZoneInfo):
-                The zone to read it in.
+                The time zone to use.
 
         Raises:
             ValidationError:
@@ -119,7 +119,7 @@ def _local_moment(
 
         Returns:
             moment (datetime):
-                The same instant, in the league's zone.
+                The same time, in the league's time zone.
     """
 
     moment = _read_moment(
@@ -147,7 +147,7 @@ def carries_notes(
 
         Args:
             calendar (str):
-                The calendar a run was collected from.
+                The run's calendar.
 
         Returns:
             carries (bool):
@@ -163,11 +163,11 @@ def _note_of(
         item: Dict[str, Any],
         carries: bool
 ) -> Optional[str]:
-    """ Return what to store as this item's calendar note.
+    """ Return the League Calendar note to store for an event.
 
         Args:
             item (Dict[str, Any]):
-                A calendar item.  Its description may be text, HTML, or
+                A calendar item. Its description may be text, HTML, or
                 missing.
 
             carries (bool):
@@ -203,7 +203,7 @@ def _event_from(
                 The category that matches the title.
 
             timezone (ZoneInfo):
-                The zone its times are read in.
+                The time zone of the event's times.
 
             note (str | None):
                 The note, or None when there is no note.
@@ -214,7 +214,7 @@ def _event_from(
 
         Returns:
             event (Event):
-                The event, with a role per need ID it serves.
+                The event, with a role for each need ID.
     """
 
     # Add the note here, because 'event_from' calculates only the
@@ -245,26 +245,27 @@ def _uncollected_from(
 ) -> UncollectedEvent:
     """ Convert a calendar item to an uncollected event.
 
-        Only the ID and the reason are required.  Missing or invalid
+        Only the ID and the reason are required. Missing or invalid
         values are None.
 
         Args:
             item (Dict[str, Any]):
-                A calendar item that will not become an event.
+                A League Calendar event that cannot become an event in
+                the run.
 
             reason (str):
                 One of '_records.UNCOLLECTED_REASONS'.
 
             timezone (ZoneInfo):
-                The zone its times are read in.
+                The time zone of the event's times.
 
             note (str | None):
-                The note, or None when there is no note.  Adding the
+                The note, or None when there is no note. Adding the
                 event later uses this note.
 
         Returns:
             uncollected (UncollectedEvent):
-                The item, as the run records what it left out.
+                The uncollected event to store.
     """
 
     times = item_times(gcal_item=item)
@@ -308,17 +309,18 @@ def _uncollected(
         timezone: ZoneInfo,
         carries: bool
 ) -> List[UncollectedEvent]:
-    """ Return the events in a window that the run does not collect.
+    """ Return the events in a date range that the run does not collect.
 
         An event that is only in the results without search terms has
         the 'search' reason.
 
         Args:
             read (WindowRead):
-                The window as searched and as it stands.
+                The results of the calendar searches and of reading all
+                events.
 
             timezone (ZoneInfo):
-                The zone the calendar's times are read in.
+                The time zone of the League Calendar's times.
 
         Returns:
             uncollected (List[UncollectedEvent]):
@@ -356,7 +358,7 @@ def _window_contents(
         timezone: ZoneInfo,
         reporter: Reporter
 ) -> Tuple[List[Dict[str, Any]], List[UncollectedEvent]]:
-    """ Return a window's collected and uncollected events.
+    """ Return a date range's collected and uncollected events.
 
         Searches the calendar for each search term, and removes
         duplicate events.
@@ -368,7 +370,7 @@ def _window_contents(
                 The run, which has the calendar and the dates.
 
             timezone (ZoneInfo):
-                The zone the calendar's times are read in.
+                The time zone of the League Calendar's times.
 
             reporter (Reporter):
                 Reports the progress.
@@ -381,7 +383,7 @@ def _window_contents(
                 If the calendar cannot be read.
 
             ValueError:
-                If the run's window cannot be resolved.
+                If the run's date range cannot be resolved.
 
         Returns:
             contents (Tuple[List[Dict[str, Any]], List[UncollectedEvent]]):
@@ -432,13 +434,13 @@ def _collected(
 
         Args:
             items (Sequence[Dict[str, Any]]):
-                The calendar items to build events from.
+                The League Calendar events to convert.
 
             run (Run):
                 The run, which has the calendar to use for matches.
 
             timezone (ZoneInfo):
-                The zone the calendar's times are read in.
+                The time zone of the League Calendar's times.
 
             helpers (Helpers):
                 Sends the requests to Amplify.
@@ -448,14 +450,15 @@ def _collected(
 
         Raises:
             ValidationError:
-                If an item cannot become a correct shift.
+                If an event cannot become a correct shift.
 
             UpstreamError:
                 If an opportunity cannot be read.
 
         Returns:
             collected (Tuple[List[Event], List[Opportunity]]):
-                The events, and one opportunity per need ID they name.
+                The events, and the opportunity for each of their need
+                IDs.
     """
 
     reporter.step_started(step=STEP_MATCH_EVENTS)
@@ -506,7 +509,7 @@ def collect(
         reporter: Reporter,
         principal_id: str
 ) -> Run:
-    """ Fill in a run from the calendar it names.
+    """ Collect events into a run from its calendar.
 
         Requires an existing run, so that a job can be created for the
         collection.
@@ -518,10 +521,10 @@ def collect(
 
         Args:
             connection (sqlite3.Connection):
-                The database to write to.
+                The database connection to write to.
 
             run_id (str):
-                Run to collect into.
+                The ID of the run to collect events into.
 
             reporter (Reporter):
                 Reports the progress.
@@ -555,7 +558,7 @@ def collect(
         raise ValidationError(message)
 
     # Catch every exception, so that the run's status does not stay
-    # 'collecting'.  Then raise the exception again.
+    # 'collecting'. Then raise the exception again.
     try:
         return _into(
             connection=connection,
@@ -576,17 +579,18 @@ def _after_failing(
         The run's status is already 'collecting', so use its current
         revision to select the new status.
 
-        A run with no revisions becomes 'failed'.  Any other run becomes
+        A run with no revisions becomes 'failed'. Any other run becomes
         'unsent', because a run that sent shifts cannot be collected
         again.
 
         Args:
             run (Run):
-                The run as it stood when the collection began.
+                The run before this collection started.
 
         Returns:
             status (str):
-                'failed', or 'unsent' where a revision survives.
+                'unsent' if the run has a revision, or 'failed' if it
+                does not.
     """
 
     if run.current_revision == 0:
@@ -608,10 +612,10 @@ def _into(
 
         Args:
             connection (sqlite3.Connection):
-                The database to write to.
+                The database connection to write to.
 
             run (Run):
-                The run being collected.
+                The run to collect events into.
 
             reporter (Reporter):
                 Reports the progress.
@@ -701,16 +705,16 @@ def _record_unmatched(
         events: Sequence[Event],
         principal_id: str
 ) -> None:
-    """ Record the window's titles that do not match the data model.
+    """ Record the date range's titles that do not match the data model.
 
-        An unmatched event has no roles and blocks the run.  The log
+        An unmatched event has no roles and blocks the run. The log
         keeps its title for use in updating the data model.
 
         Records each title once for a run.
 
         Args:
             connection (sqlite3.Connection):
-                Connection to write on.
+                The database connection to write to.
 
             run (Run):
                 The run, which has the titles' calendar.

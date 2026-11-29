@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """ The client that uses the local database.
 
-    The command line client uses this client by default.  It does not
+    The command line client uses this client by default. It does not
     need the API service.
 
     It inherits the same generated operations as the remote client.
 
     It uses 'star_pass_contract' to return the same responses as the API
-    service.  The tests in 'tests/two_modes' compare the two clients.
+    service. The tests in 'tests/two_modes' compare the two clients.
 
     An operation that is not available in local mode raises an error.
 """
@@ -61,7 +61,7 @@ from ._operations import Operations
 from ._stream import StreamEvent
 
 # Constants
-# The method for each operation.  The keys must match the methods and
+# The method for each operation. The keys must match the methods and
 # paths in the API specification.
 HANDLERS = {
     ('GET', '/v1/version'): '_version',
@@ -83,7 +83,7 @@ HANDLERS = {
     ('GET', '/v1/jobs/{job_id}'): '_job'
 }
 
-# The operations that are not available in local mode, and why.  A test
+# The operations that are not available in local mode, and why. A test
 # checks that every operation is either here or in 'HANDLERS'.
 UNAVAILABLE = {
     (
@@ -156,11 +156,11 @@ class LocalClient(OperationCaller, LocalWrites, Operations):
             self,
             connect_to: Optional[Callable[[], sqlite3.Connection]] = None
     ) -> None:
-        """ Point the client at a database.
+        """ Set the database for the client.
 
             Args:
                 connect_to (Callable[[], sqlite3.Connection], optional):
-                    A function that opens a connection.  Defaults to
+                    A function that opens a connection. Defaults to
                     None, which opens the configured database.
 
             Returns:
@@ -203,7 +203,7 @@ class LocalClient(OperationCaller, LocalWrites, Operations):
 
             Args:
                 operation (Operation):
-                    The call a generated method made.
+                    The operation's request.
 
             Raises:
                 LocalOperationUnavailable:
@@ -245,7 +245,7 @@ class LocalClient(OperationCaller, LocalWrites, Operations):
             path: str,
             **parameters: Any
     ) -> Iterator[StreamEvent]:
-        """ Refuse to follow an operation over time, locally.
+        """ Raise an error, because local mode cannot follow a job.
 
             Args:
                 method (str):
@@ -255,7 +255,7 @@ class LocalClient(OperationCaller, LocalWrites, Operations):
                     The operation's path template.
 
                 **parameters (Any):
-                    Values the path names.
+                    The values to use in the path.
 
             Raises:
                 LocalOperationUnavailable:
@@ -304,14 +304,14 @@ class LocalClient(OperationCaller, LocalWrites, Operations):
         )
 
     def _version(self) -> Dict[str, Any]:
-        """ Return which version is running.
+        """ Return the version of star-pass.
 
             Args:
                 None.
 
             Returns:
                 answer (Dict[str, Any]):
-                    The running version.
+                    The version.
         """
 
         del self
@@ -319,7 +319,7 @@ class LocalClient(OperationCaller, LocalWrites, Operations):
         return {'version': __version__}
 
     def _config(self) -> Dict[str, Any]:
-        """ Return what the deployment was configured with.
+        """ Return the settings.
 
             Reads the settings, and does not open the database.
 
@@ -328,7 +328,7 @@ class LocalClient(OperationCaller, LocalWrites, Operations):
 
             Returns:
                 answer (Dict[str, Any]):
-                    The settings this process resolved.
+                    The current settings.
         """
 
         del self
@@ -339,7 +339,7 @@ class LocalClient(OperationCaller, LocalWrites, Operations):
         )
 
     def _credential(self) -> Dict[str, Any]:
-        """ Report whether Amplify accepts the configured credential.
+        """ Return whether Amplify accepts the configured token.
 
             Does not open the database.
 
@@ -351,7 +351,8 @@ class LocalClient(OperationCaller, LocalWrites, Operations):
 
             Returns:
                 answer (Dict[str, Any]):
-                    Whether it works, and its last four characters.
+                    Whether the token works, and its last four
+                    characters.
         """
 
         del self
@@ -364,7 +365,7 @@ class LocalClient(OperationCaller, LocalWrites, Operations):
         )
 
     def _calendar_credential(self) -> Dict[str, Any]:
-        """ Report whether each calendar accepts the configured key.
+        """ Return whether each calendar accepts the configured key.
 
             Does not have a rate limit.
 
@@ -387,14 +388,15 @@ class LocalClient(OperationCaller, LocalWrites, Operations):
         )
 
     def _unmatched_titles(self) -> List[Dict[str, Any]]:
-        """ Return every title the data model has not matched.
+        """ Return the titles that the data model has not matched.
 
             Args:
                 None.
 
             Returns:
                 answer (List[Dict[str, Any]]):
-                    One entry per title in a calendar, newest first.
+                    An entry for each title in each calendar, newest to
+                    oldest.
         """
 
         with self._opened() as connection:
@@ -408,7 +410,7 @@ class LocalClient(OperationCaller, LocalWrites, Operations):
         ]
 
     def _runs(self) -> List[Dict[str, Any]]:
-        """ Return every run, newest first.
+        """ Return all runs, newest to oldest.
 
             Args:
                 None.
@@ -437,7 +439,7 @@ class LocalClient(OperationCaller, LocalWrites, Operations):
 
             Args:
                 run_id (str):
-                    Run to read.
+                    The run's ID.
 
             Raises:
                 ApiProblem:
@@ -445,7 +447,7 @@ class LocalClient(OperationCaller, LocalWrites, Operations):
 
             Returns:
                 answer (Dict[str, Any]):
-                    The run in full.
+                    The run and its details.
         """
 
         with self._opened() as connection:
@@ -472,10 +474,10 @@ class LocalClient(OperationCaller, LocalWrites, Operations):
 
             Args:
                 connection (sqlite3.Connection):
-                    The database to read.
+                    The database connection to read from.
 
                 run_id (str):
-                    Run to read the history of.
+                    The run's ID.
 
             Raises:
                 ApiProblem:
@@ -483,7 +485,7 @@ class LocalClient(OperationCaller, LocalWrites, Operations):
 
             Returns:
                 history (Tuple[Run, List[Revision]]):
-                    The run and its revisions, oldest first.
+                    The run and its revisions, oldest to newest.
         """
 
         history = read_run_history(
@@ -500,11 +502,11 @@ class LocalClient(OperationCaller, LocalWrites, Operations):
             self,
             run_id: str
     ) -> List[Dict[str, Any]]:
-        """ Return a run's revisions, oldest first.
+        """ Return a run's revisions, oldest to newest.
 
             Args:
                 run_id (str):
-                    Run to read the history of.
+                    The run's ID.
 
             Raises:
                 ApiProblem:
@@ -530,14 +532,14 @@ class LocalClient(OperationCaller, LocalWrites, Operations):
             self,
             run_id: str
     ) -> List[Dict[str, Any]]:
-        """ Return the events in a run's window that the run did not
+        """ Return the events in a run's date range that the run did not
             collect.
 
             Uses the stored results of the collection.
 
             Args:
                 run_id (str):
-                    Run to read.
+                    The run's ID.
 
             Raises:
                 ApiProblem:
@@ -570,13 +572,13 @@ class LocalClient(OperationCaller, LocalWrites, Operations):
             self,
             run_id: str
     ) -> List[Dict[str, Any]]:
-        """ Return what the run created in Amplify.
+        """ Return the shifts the run created in Amplify.
 
             Read from the local database.
 
             Args:
                 run_id (str):
-                    Run to read.
+                    The run's ID.
 
             Raises:
                 ApiProblem:
@@ -584,8 +586,8 @@ class LocalClient(OperationCaller, LocalWrites, Operations):
 
             Returns:
                 answer (List[Dict[str, Any]]):
-                    One group per opportunity the run created shifts
-                    under.
+                    A group for each opportunity with shifts that the
+                    run created.
         """
 
         with self._opened() as connection:
@@ -612,7 +614,7 @@ class LocalClient(OperationCaller, LocalWrites, Operations):
 
             Args:
                 run_id (str):
-                    Run to preview.
+                    The run's ID.
 
             Raises:
                 ApiProblem:
@@ -651,11 +653,11 @@ class LocalClient(OperationCaller, LocalWrites, Operations):
 
             Args:
                 job_id (str):
-                    Job to read.
+                    The job's ID.
 
             Raises:
                 ApiProblem:
-                    If there is no such job.
+                    If the job does not exist.
 
             Returns:
                 answer (Dict[str, Any]):

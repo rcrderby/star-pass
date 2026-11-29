@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-""" The committed specification describes the service that is running.
+""" Tests that the committed specification matches the service.
 
     These tests check that the committed API specification is current.
 """

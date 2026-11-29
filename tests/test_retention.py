@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-""" Forgetting what a run leaves behind, and keeping what matters.
+""" Tests for deleting old run data.
 
-    Each type of data has its own retention period.  These tests check
+    Each type of data has its own retention period. These tests check
     what is deleted and what is kept.
 
     Sent shifts must never be deleted, because they prevent duplicate
@@ -44,14 +44,14 @@ from star_pass._retention import Swept, sweep
 SOMEBODY = 'a-principal'
 
 # One title that does not match the 'practices' data model, and one that
-# does.  Use both, to check that only a matched title is deleted.
+# does. Use both, to check that only a matched title is deleted.
 UNMATCHED_TITLE = 'Bake Sale Fundraiser'
 MATCHED_TITLE = 'Adult Scrimmage'
 CALENDAR = 'practices'
 
 
 def hours_later(hours: int) -> datetime:
-    """ Return a moment that many hours from now.
+    """ Return the time after a number of hours.
 
         Changes the current time, and not the stored times.
     """
@@ -59,7 +59,7 @@ def hours_later(hours: int) -> datetime:
 
 
 def later(days: int) -> datetime:
-    """ Return a moment that many days from now.
+    """ Return the time after a number of days.
 
         Changes the current time, and not the stored times.
     """
@@ -71,7 +71,7 @@ def fixture_sealed(
     revisions: RevisionRepository,
     run_id: str
 ) -> List[int]:
-    """ Return a run with four revisions, the last one current. """
+    """ Return a run with four revisions. The last one is current. """
     return [
         revisions.create(run_id=run_id).number
         for _number in range(1, 5)
@@ -238,10 +238,10 @@ class TestWhichRevisionsAreKept:
         revisions: RevisionRepository,
         runs: RunRepository
     ) -> None:
-        # Sealing does not add a change log entry, so check the
-        # revision's time too.
+        # Saving a revision does not add a change log entry, so check
+        # the revision's time too.
         #
-        # Use an old collection time, so that only the seal is recent.
+        # Use an old collection time, so that only the save is recent.
         long_ago = (
             datetime.now(timezone.utc) - timedelta(days=400)
         ).isoformat(timespec='seconds')

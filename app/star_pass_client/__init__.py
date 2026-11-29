@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-""" A client for the star-pass API, generated from its contract.
+""" A client for the star-pass API, generated from its specification.
 
     The operations are generated from 'docs/api/openapi.json'.
 """

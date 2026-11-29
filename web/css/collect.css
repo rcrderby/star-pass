@@ -106,7 +106,7 @@
   color: var(--color-accent);
 }
 
-/* Shows the window's exclusive end, which the request uses. */
+/* Shows the date range's exclusive end, which the request uses. */
 .drawer-summary-sent {
   font-size: 10.5px;
   word-break: break-all;

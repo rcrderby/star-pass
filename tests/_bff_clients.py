@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-""" A browser opened onto the front end, with the API stood in for.
+""" A browser and a test API for the frontend service.
 
     Replace the API connection after the application starts, because
-    startup creates the real one.  Enter the test client to run startup.
+    startup creates the real one. Enter the test client to run startup.
 
     The API always returns the same response.
 """
@@ -30,7 +30,7 @@ def _answer(
 
         Returns:
             answer (httpx2.Response):
-                The same empty list of runs, every time.
+                Always return an empty list of runs.
     """
 
     return httpx2.Response(
@@ -40,7 +40,7 @@ def _answer(
 
 
 def opened() -> Tuple[TestClient, FastAPI]:
-    """ Return a browser onto the front end, and the service behind it.
+    """ Return a browser for the frontend service, and its test API.
 
         Returns:
             opened (Tuple[TestClient, FastAPI]):

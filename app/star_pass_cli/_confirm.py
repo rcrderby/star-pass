@@ -8,7 +8,7 @@
 
     The user must answer 'y' or 'yes' to confirm.
 
-    Never assume that the answer is yes.  The action is refused when
+    Never assume that the answer is yes. The action is refused when
     there is no terminal, and no option can change this.
 """
 
@@ -18,7 +18,7 @@ import sys
 # Imports - Local
 from ._output import write
 
-# The answers that mean yes.  Every other answer, including an empty
+# The answers that mean yes. Every other answer, including an empty
 # line, means no.
 AFFIRMATIVE = frozenset({'y', 'yes'})
 

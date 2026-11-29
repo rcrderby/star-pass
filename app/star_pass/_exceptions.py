@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """ star_pass exception types.
 
-    The core raises these exceptions and does not exit.  The command
+    The core raises these exceptions and does not exit. The command
     line converts them to an exit status, and the API converts them to a
     response.
 
@@ -10,7 +10,7 @@
 
 
 class StarPassError(Exception):
-    """ Base class for every error the core raises deliberately.
+    """ The base class for the core's errors.
 
         The message must describe the failure and how to fix it.
     """
@@ -24,10 +24,10 @@ class ConfigurationError(StarPassError):
 
 
 class ValidationError(StarPassError):
-    """ Supplied data cannot become a correct shift.
+    """ The data cannot become a correct shift.
 
         The data is missing or invalid, or cannot create a correct
-        shift.  The message identifies the invalid data.
+        shift. The message identifies the invalid data.
     """
 
 

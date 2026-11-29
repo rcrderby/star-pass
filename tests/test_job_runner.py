@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-""" Tests for running a job and recording what it reported. """
+""" Tests for running a job and recording its events. """
 
 # pylint: disable=missing-function-docstring,missing-class-docstring
 
@@ -36,7 +36,7 @@ from star_pass._repository import JobRepository
 # The maximum time to wait for a job.
 JOB_TIMEOUT_SECONDS = 15
 
-# A job must not store this text.  Bandit reports names that look like
+# A job must not store this text. Bandit reports names that look like
 # credentials.
 WITHHELD_REASON = 'connection refused for token abcd1234secret'
 
@@ -45,7 +45,9 @@ WITHHELD_REASON = 'connection refused for token abcd1234secret'
 def fixture_runner(
     connect_to_database: Callable[[], sqlite3.Connection]
 ) -> Iterator[JobRunner]:
-    """ Return a runner on the test's database, shut down afterwards. """
+    """ Return a job runner for the test database, and stop it after the
+        test.
+    """
     job_runner = JobRunner(connect=connect_to_database)
     yield job_runner
     job_runner.shutdown()
@@ -56,7 +58,7 @@ def run_to_completion(
     job_id: str,
     work: Callable[[Reporter], None]
 ) -> None:
-    """ Submit work and wait for the job to be over. """
+    """ Run a job, and wait for it to end. """
     runner.submit(
         job_id=job_id,
         work=work
@@ -186,7 +188,7 @@ class TestWhenWorkFails:
         job_id: str,
         caplog: pytest.LogCaptureFixture
     ) -> None:
-        # Withheld from the caller, not from whoever has to fix it.
+        # Log the full error, but do not return it to the caller.
         def work(reporter: Reporter) -> None:
             del reporter
             raise ConfigurationError(

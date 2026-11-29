@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-""" The policy the page is served under, and who sets it.
+""" Tests for the web UI's security headers.
 
     The frontend service and the Caddyfile both set the security
-    headers.  The service sets them so that they apply when it runs
+    headers. The service sets them so that they apply when it runs
     without Caddy.
 
     These tests check that every response has the headers.
@@ -36,7 +36,7 @@ HEADER_NAMES = sorted(SECURITY_HEADERS)
 
 
 def _caddy_sets(name: str) -> str:
-    """ Return the value the Caddyfile sets for one header. """
+    """ Return a header's value from the Caddyfile. """
     found = search(
         rf'^\s*{name}\s+"(?P<value>[^"]*)"\s*$',
         CADDYFILE.read_text(encoding='utf-8'),

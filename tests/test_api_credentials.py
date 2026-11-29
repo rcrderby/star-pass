@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """ Tests for the API's Amplify credential test.
 
-    'test_credentials.py' tests the check.  These tests check the last
+    'test_credentials.py' tests the check. These tests check the last
     four characters, the rate limit, and the time to wait.
 """
 
@@ -26,14 +26,14 @@ CREDENTIALS_PATH = f'{_defaults.API_VERSION_PREFIX}/credentials/test'
 # The test credential.
 CONFIGURED = 'test-amplify-token'
 
-# Do not calculate this value.  It tests the number of characters that
+# Do not calculate this value. It tests the number of characters that
 # can be shown.
 SHOWN = 'oken'
 
 
 @pytest.fixture(name='counted_afresh', autouse=True)
 def fixture_counted_afresh() -> Iterator[None]:
-    """ Give each test its own count of recent attempts.
+    """ Use a new rate limit for each test.
 
         The process stores the count, so it must be reset for each test.
     """
@@ -112,7 +112,7 @@ def fixture_asked_too_often(
     credential_accepted: List[Dict[str, Any]],
     test_credential: Callable[[], Any]
 ) -> Any:
-    """ Use the allowance up, and return what the next attempt got. """
+    """ Use all of the allowed attempts, and return the next response. """
     del credential_accepted
 
     for _attempt in range(_defaults.CREDENTIAL_TEST_ATTEMPTS):

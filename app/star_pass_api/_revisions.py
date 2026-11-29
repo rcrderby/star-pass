@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-""" The numbered versions of a run's events, and moving between them.
+""" List and save revisions, and revert to them.
 
-    Endpoints to list, seal, and revert revisions.
+    Endpoints to list and save revisions, and revert to them.
 
-    Sealing and reverting each add a revision, and do not change or
+    Saving and reverting each add a revision, and do not change or
     delete earlier revisions.
 
     Both require an idempotency key, because each request adds a
@@ -62,19 +62,19 @@ async def list_revisions(
 
         Args:
             run_id (str):
-                Identifier of the run to read the history of.
+                The run's ID.
 
             principal (Principal):
                 The authenticated caller.
 
         Raises:
             HTTPException:
-                404 when there is no such run.  A run with no revisions
+                404 when there is no such run. A run with no revisions
                 returns an empty list.
 
         Returns:
             revisions (List[RevisionView]):
-                Every revision of the run, oldest first.
+                The run's revisions, oldest to newest.
     """
 
     del principal
@@ -124,11 +124,11 @@ async def seal_revision(
         ),
         principal: Principal = requires(SCOPE_RUNS_WRITE)
 ) -> RevisionView:
-    """ Seal the revision a run is working in and open the next one.
+    """ Save the current revision, and add one that copies it.
 
         Args:
             run_id (str):
-                Identifier of the run to seal.
+                The run's ID.
 
             idempotency_key (str):
                 The idempotency key.
@@ -139,12 +139,12 @@ async def seal_revision(
         Raises:
             HTTPException:
                 404 when there is no such run, 409 when the run has no
-                events to seal or sent shifts, and 422 when the key was
+                events to save or sent shifts, and 422 when the key was
                 used for a different request.
 
         Returns:
             opened (RevisionView):
-                The revision now being worked in.
+                The new current revision.
     """
 
     return RevisionView.model_validate(
@@ -205,7 +205,7 @@ async def revert_revision(
                 The run's ID.
 
             number (int):
-                Which revision to go back to the contents of.
+                The number of the revision to copy.
 
             idempotency_key (str):
                 The idempotency key.

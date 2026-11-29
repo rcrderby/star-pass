@@ -7,7 +7,7 @@
     These models are separate from the core's records, so the API and
     the database can change separately.
 
-    Field names are camel case in JSON and snake case in Python.  The
+    Field names are camel case in JSON and snake case in Python. The
     alias generator converts them.
 """
 
@@ -30,17 +30,17 @@ from star_pass._records import (
 )
 
 
-# The header for idempotency keys.  The API service and the command line
+# The header for idempotency keys. The API service and the command line
 # client's local mode both use it.
 IDEMPOTENCY_KEY_HEADER = 'Idempotency-Key'
 
 
 class ApiModel(BaseModel):
-    """ The base every shape the service publishes is built on. """
+    """ The base model for API responses. """
 
     model_config = ConfigDict(
         alias_generator=to_camel,
-        # Accepts both names for a field.  Responses use the alias.
+        # Accepts both names for a field. Responses use the alias.
         populate_by_name=True
     )
 
@@ -143,7 +143,9 @@ class RunCountsView(ApiModel):
 
 
 class RunView(ApiModel):
-    """ A run: one collection of League Calendar events. """
+    """ A run, which contains the events from one calendar and date
+        range.
+    """
 
     id: str = Field(
         description="The run's ID."
@@ -226,7 +228,7 @@ class RunView(ApiModel):
 
 
 class MatchView(ApiModel):
-    """ How an event's title was matched to a category. """
+    """ How an event's title matched a category. """
 
     kind: str = Field(
         description=(
@@ -248,9 +250,8 @@ class MatchView(ApiModel):
 
 
 class EventRoleView(ApiModel):
-    """ One opportunity an event creates a shift for, and the shift's
-        timing. Two events may create shifts for the same opportunity
-        with different offsets.
+    """ One of an event's opportunities, and the settings for its shift.
+        Two events may have the same opportunity with different offsets.
     """
 
     need_id: str = Field(
@@ -291,7 +292,7 @@ class EventRoleView(ApiModel):
 
 
 class EventView(ApiModel):
-    """ One event in the current revision. """
+    """ An event in the current revision. """
 
     id: str = Field(
         description="The event's ID, which is unique in the revision."
@@ -408,8 +409,8 @@ class EventView(ApiModel):
 
 
 class OpportunityView(ApiModel):
-    """ An Amplify opportunity a run creates shifts for, as Amplify
-        describes it. Each event's role sets the shift's timing.
+    """ An opportunity for a run's shifts. Each event has its own
+        settings for the shift.
     """
 
     need_id: str = Field(
@@ -424,7 +425,7 @@ class OpportunityView(ApiModel):
 
 
 class LogEntryView(ApiModel):
-    """ One line of a run's change log. """
+    """ An entry in a run's change log. """
 
     id: int = Field(
         description=(
@@ -505,9 +506,7 @@ class LogEntryView(ApiModel):
 
 
 class RunDetailView(RunView):
-    """ A run with its events, opportunities, and change log, read
-        together.
-    """
+    """ A run with its events, opportunities, and change log. """
 
     events: List[EventView] = Field(
         description=(
@@ -526,7 +525,7 @@ class RunDetailView(RunView):
 
 
 class SentShiftView(ApiModel):
-    """ One shift a run created in Amplify. """
+    """ A shift a run created in Amplify. """
 
     date: str = Field(
         description="The shift's date, as an ISO date."
@@ -558,7 +557,7 @@ class SentShiftView(ApiModel):
 
 
 class SentOpportunityView(ApiModel):
-    """ The shifts a run created under one Amplify opportunity. """
+    """ The shifts a run created for one opportunity. """
 
     need_id: str = Field(
         description='The Amplify need ID for the shifts.'
@@ -576,7 +575,7 @@ class SentOpportunityView(ApiModel):
 
 
 class RevisionView(ApiModel):
-    """ One numbered version of a run's events. """
+    """ A saved version of a run. """
 
     number: int = Field(
         description="The revision's number, which starts at 1."
@@ -614,7 +613,7 @@ class RevisionView(ApiModel):
 
 
 class UncollectedEventView(ApiModel):
-    """ One event in the run's date range that is not in the run. """
+    """ An event in the run's date range that is not in the run. """
 
     id: str = Field(
         description=(
@@ -687,9 +686,7 @@ class UncollectedGroupView(ApiModel):
 
 
 class EditView(ApiModel):
-    """ The revision after an edit, and the change log entries the edit
-        added.
-    """
+    """ The revision after an edit, and the new change log entries. """
 
     events: List[EventView] = Field(
         description=(
@@ -706,12 +703,11 @@ class EditView(ApiModel):
 
 # Models for the service's configuration.
 class CategoryView(ApiModel):
-    """ One data model category a calendar offers.
+    """ A category in a calendar's data model.
 
-        A reviewer chooses from these to assign an event's opportunity.
-        An edit sends the category's key. The label is the data model's
-        name for the category. Clients display the Amplify titles for
-        its need IDs.
+        Users choose a category to set an event's opportunities. An edit
+        uses the category's key. The label is the category's name in the
+        data model. Clients display the Amplify titles of its need IDs.
     """
 
     key: str = Field(
@@ -740,7 +736,7 @@ class CategoryView(ApiModel):
 
 
 class CalendarView(ApiModel):
-    """ One calendar a run may be collected from. """
+    """ A calendar you may collect a run from. """
 
     key: str = Field(
         description=(
@@ -778,7 +774,9 @@ class CalendarView(ApiModel):
 
 
 class UnmatchedTitleView(ApiModel):
-    """ A title the data model did not match, and how often it was seen. """
+    """ A title the data model did not match, and its number of
+        sightings.
+    """
 
     calendar: str = Field(
         description='The key of the calendar that has this title.',
@@ -835,7 +833,7 @@ class RetentionView(ApiModel):
 
 
 class CredentialTestLimitView(ApiModel):
-    """ How often each credential may be tested. """
+    """ The rate limit for each credential test. """
 
     attempts: int = Field(
         description=(
@@ -850,7 +848,7 @@ class CredentialTestLimitView(ApiModel):
 
 
 class ConfigView(ApiModel):
-    """ The settings the service read from its environment at startup. """
+    """ The settings the service read at startup. """
 
     timezone: str = Field(
         description=(

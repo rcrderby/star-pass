@@ -4,12 +4,12 @@
     Collections and edits both use these functions, so that they create
     the same shifts.
 
-    **An event has one start time and one end time.**  All of the need
-    IDs in its category must have the same offsets.  Different
+    **An event has one start time and one end time.** All of the need
+    IDs in its category must have the same offsets. Different
     categories can use the same opportunity with different offsets.
 
     Shift times do not include a date, so a shift must end on the same
-    day.  Both of these errors stop a collection or an edit.
+    day. Both of these errors stop a collection or an edit.
 """
 
 # Imports - Python Standard Library
@@ -39,7 +39,7 @@ def role_timings(
 ) -> List[EventRole]:
     """ Return the timing for each of a category's need IDs.
 
-        Ignores empty need IDs.  If there are no others, the event has
+        Ignores empty need IDs. If there are no others, the event has
         no roles and blocks the run.
 
         Args:
@@ -95,17 +95,17 @@ def shift_times(
         timings: Sequence[EventRole],
         title: str
 ) -> Tuple[str, str]:
-    """ Return the times the shift an event creates runs between.
+    """ Return the start and end times of an event's shift.
 
         Adds the offsets to the calendar times, and then applies the
         maximum length.
 
         Args:
             start (datetime):
-                When the event starts, in the league's zone.
+                When the event starts, in the league's time zone.
 
             end (datetime):
-                When it ends.
+                When the event ends.
 
             timings (Sequence[EventRole]):
                 The event's roles, which must have the same offsets.
@@ -120,7 +120,7 @@ def shift_times(
 
         Returns:
             times (Tuple[str, str]):
-                The shift's start and end, as times of day.
+                The shift's start and end times.
     """
 
     first = timings[0]

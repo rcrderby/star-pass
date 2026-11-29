@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """ Tests for the frontend service's proxy.
 
-    Two claims, and the tests are mostly about the second.
+    These tests check two requirements.
 
     The browser must receive the API's response without changes,
     including streams.
 
-    The browser must never receive the API token.  A write requires a
+    The browser must never receive the API token. A write requires a
     session and a CSRF token, and must come from the same site.
 """
 
@@ -61,7 +61,7 @@ def fixture_answering(
             asked.append(request)
 
             if content is not None:
-                # Use an async iterator, so that this is a stream.  With
+                # Use an async iterator, so that this is a stream. With
                 # bytes, the test would not check that the proxy streams
                 # it.
                 return httpx2.Response(
@@ -85,7 +85,7 @@ def fixture_answering(
 def fixture_browser(
     answering: Callable[..., Any]
 ) -> Callable[..., Iterator[TestClient]]:
-    """ Return a way to open a browser onto the front end.
+    """ Return a function that creates a browser for the frontend.
 
         Replace the API connection after the application starts, because
         startup creates the real one.
@@ -110,14 +110,14 @@ def fixture_browser(
 def fixture_loaded(
     browser: Callable[..., Any]
 ) -> Callable[..., Tuple[TestClient, Any]]:
-    """ Return a way to open a browser that has loaded the page.
+    """ Return a function that creates a browser and loads the web UI.
 
-        Loading the page starts a session.  Do not use an API path,
+        Loading the page starts a session. Do not use an API path,
         because the request would be recorded.
     """
 
     def opened(**answers: Any) -> Tuple[TestClient, Any]:
-        """ Return a client with a session, and the stub behind it. """
+        """ Return a client with a session, and the test API. """
         client, api = browser(**answers)
         client.get('/')
 
@@ -395,7 +395,7 @@ class TestWhatMakesAReadOurs:
         self,
         loaded: Callable[..., Tuple[TestClient, Any]]
     ) -> None:
-        # The page is what mints the session.
+        # Loading the web UI creates a session.
         client, _api = loaded()
 
         assert client.get(RUNS_PATH).status_code == 200
@@ -404,7 +404,7 @@ class TestWhatMakesAReadOurs:
         self,
         loaded: Callable[..., Tuple[TestClient, Any]]
     ) -> None:
-        # The token is a write concern.
+        # Only writes use this token.
         client, _api = loaded()
         client.cookies.delete(_defaults.CSRF_COOKIE)
 
@@ -414,7 +414,8 @@ class TestWhatMakesAReadOurs:
         self,
         browser: Callable[..., Any]
     ) -> None:
-        # So the refusal's advice, reload the page, works.
+        # Reloading the page must work, because the error message
+        # suggests it.
         client, _api = browser()
 
         client.get(RUNS_PATH)
@@ -509,7 +510,7 @@ class TestWhatMakesAWriteOurs:
         self
     ) -> None:
         # Call the function directly, because httpx cannot send
-        # non-ASCII headers.  A non-ASCII token must be refused, and not
+        # non-ASCII headers. A non-ASCII token must be refused, and not
         # raise an error.
         carried = carries_our_token(
             request=_carrying('t\u00f6k\u00e9n'.encode('latin-1')),
@@ -666,7 +667,7 @@ def _carrying(token: bytes) -> Request:
 
 
 def _chunks() -> Iterator[bytes]:
-    """ Send more than the limit, a piece at a time. """
+    """ Send more than the maximum number of bytes, in parts. """
     for _ in range((MAX_BODY_BYTES // 8192) + 2):
         yield b'x' * 8192
 
@@ -684,7 +685,7 @@ def _writing_body(
 
 
 def _refuse(request: httpx2.Request) -> httpx2.Response:
-    """ Fail the way an unreachable service does. """
+    """ Raise the error for a service that is not available. """
     raise httpx2.ConnectError('nothing listening', request=request)
 
 
@@ -692,7 +693,7 @@ def _cookie_header(
     answer: Any,
     name: str
 ) -> str:
-    """ Return the 'Set-Cookie' line for one cookie, lowercased. """
+    """ Return a cookie's 'Set-Cookie' header, in lowercase. """
     return next(
         value.lower()
         for key, value in answer.headers.multi_items()

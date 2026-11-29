@@ -18,11 +18,12 @@ from star_pass._building import event_from
 from star_pass._helpers import CategoryMatch, Helpers
 
 # Constants
-# A title the "events" calendar's model matches, and one it does not.
+# Two titles. The "events" calendar's data model matches only the first
+# one.
 MATCHED_TITLE = 'Petals Scrimmage'
 UNMATCHED_TITLE = 'Quilting Circle Meetup'
 
-# An event that ends on the next day.  It must not have an opportunity,
+# An event that ends on the next day. It must not have an opportunity,
 # because a shift must end on the same day.
 LATE_START = datetime(2026, 9, 11, 23, 0)
 LATE_END = datetime(2026, 9, 12, 1, 0)
@@ -30,7 +31,7 @@ LATE_END = datetime(2026, 9, 12, 1, 0)
 
 @pytest.fixture(name='matched')
 def fixture_matched() -> Callable[[str], CategoryMatch]:
-    """ Return a way to match a title the way a collection does. """
+    """ Return a function that matches a title as a collection does. """
 
     def match(title: str) -> CategoryMatch:
         """ Return the category that matches a title. """
@@ -54,7 +55,7 @@ def fixture_built(
         end: datetime = datetime(2026, 9, 11, 19, 0),
         **overrides: Any
     ) -> Any:
-        """ Build the event, overriding what the test cares about. """
+        """ Create the event, with the fields in 'overrides'. """
         return event_from(
             identifier='gcal-1',
             title=title,
@@ -72,7 +73,7 @@ class TestTheDayAnEventIsOn:
         self,
         built: Callable[..., Any]
     ) -> None:
-        # Use the date of the start time.  Only an event with no
+        # Use the date of the start time. Only an event with no
         # opportunity can end on a different day.
         event = built(
             title=UNMATCHED_TITLE,

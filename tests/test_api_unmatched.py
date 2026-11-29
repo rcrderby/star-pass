@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """ Tests for the API's log of unmatched titles.
 
-    'test_unmatched_repository.py' tests the log.  These tests check
+    'test_unmatched_repository.py' tests the log. These tests check
     that the calendar is valid, that the response includes the number of
     sightings, and that a run is not required.
 """
@@ -33,7 +33,7 @@ def fixture_record(
     authenticated_client: TestClient,
     service_database: Path
 ) -> Callable[..., Any]:
-    """ Return a way to record one sighting of a title. """
+    """ Return a function that records a sighting of a title. """
     del service_database
 
     def send(**overrides: Any) -> Any:
@@ -51,11 +51,11 @@ def fixture_listed(
     authenticated_client: TestClient,
     service_database: Path
 ) -> Callable[[], List[Dict[str, Any]]]:
-    """ Return a way to read the log. """
+    """ Return a function that reads the log. """
     del service_database
 
     def read() -> List[Dict[str, Any]]:
-        """ Read it, failing the test if it was refused. """
+        """ Read the log, and fail the test if there is an error. """
         response = authenticated_client.get(UNMATCHED_PATH)
 
         assert response.status_code == 200

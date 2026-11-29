@@ -1,4 +1,4 @@
-/** The control that shows a run's identifier, and what it opens.
+/** The button that shows a run's ID.
  *
  * Used by the run picker and the runs list.
  *
@@ -16,18 +16,18 @@ const RUN_ID = 'Run ID';
 const COPY = 'Copy';
 const COPIED = 'Copied';
 
-/* On the control that opens it, and the one that shuts it again. */
+/* The labels of the buttons that show and hide the run ID. */
 const OPEN = 'Show the run ID';
 const CLOSE = 'Close';
 
-/** Return the control that opens a run's identifier, and the callout.
+/** Return the button that shows a run's ID, and the panel it opens.
  *
  * Returns the button and the panel separately, so that the panel can be
  * below the row.
  *
  * @param {Object} run A run from the API.
  * @param {string} named The run's name for screen readers.
- * @returns {Object} The 'info' control and the 'callout' it opens.
+ * @returns {Object} The 'info' button and its 'callout' panel.
  */
 export function runIdCallout(run, named) {
   const copy = el(
@@ -84,11 +84,11 @@ export function runIdCallout(run, named) {
     icon('info')
   );
 
-  /** Open it or shut it, from either control.
+  /** Open or close the panel, from either button.
    *
    * Update 'aria-expanded' each time the panel opens or closes.
    *
-   * @param {boolean} opening Whether it is being opened.
+   * @param {boolean} opening Whether to open the panel.
    * @returns {void}
    */
   function show(opening) {

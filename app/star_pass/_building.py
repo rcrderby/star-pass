@@ -38,19 +38,20 @@ def event_from(
                 The event's calendar ID.
 
             title (str):
-                Event title, as the calendar gave it.
+                The event's title, exactly as it is in the League
+                Calendar.
 
             start (datetime):
                 The event's start time, in the calendar's time zone.
 
             end (datetime):
-                When it ends, in the same zone.
+                When the event ends, in the same time zone.
 
             matched (CategoryMatch):
                 The category that matches the title.
 
             added_by_hand (bool):
-                Whether a user added the event.  Defaults to False, for
+                Whether a user added the event. Defaults to False, for
                 a collected event.
 
         Raises:
@@ -65,7 +66,7 @@ def event_from(
 
     timings = role_timings(matched=matched, title=title)
 
-    # An event with no opportunity uses its calendar times.  It has no
+    # An event with no opportunity uses its calendar times. It has no
     # roles, so it blocks the run.
     shift_start, shift_end = (
         shift_times(
@@ -101,7 +102,7 @@ def opportunity_read(
         helpers: Helpers,
         need_id: str
 ) -> Opportunity:
-    """ Return the opportunity a need ID names, as Amplify calls it.
+    """ Return an opportunity, with its title from Amplify.
 
         Collecting events and adding an event both use this function.
 
@@ -112,7 +113,7 @@ def opportunity_read(
                 Sends the request to Amplify.
 
             need_id (str):
-                Amplify need ID.
+                The Amplify need ID.
 
         Raises:
             UpstreamError:
@@ -120,7 +121,7 @@ def opportunity_read(
 
         Returns:
             opportunity (Opportunity):
-                The opportunity as the run stores it.
+                The opportunity to store.
     """
 
     return Opportunity(

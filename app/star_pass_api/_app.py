@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-""" The service, assembled.
+""" Create the API service.
 
     'create_app' is a factory, so a test can build its own application.
 
@@ -53,7 +53,7 @@ async def lifespan(
         Ends queued and running jobs from an earlier process before the
         service accepts requests.
 
-        Do not resume jobs automatically.  A resumed send writes to
+        Do not resume jobs automatically. A resumed send writes to
         Amplify, so a user must request it.
 
         Applies the retention policy at startup, and then at a regular
@@ -61,11 +61,11 @@ async def lifespan(
 
         Args:
             api (FastAPI):
-                The application starting up.
+                The application that is starting.
 
         Yields:
             None:
-                While the service is running.
+                Runs the service until it stops.
     """
 
     # Uvicorn configures its loggers before this point.
@@ -129,7 +129,7 @@ async def _sweep_once() -> None:
 
 
 async def _sweeping() -> None:
-    """ Apply the retention policy again, on the interval.
+    """ Apply the retention policy at each interval.
 
         Waits before each sweep, because the first sweep runs at
         startup.
@@ -149,25 +149,25 @@ async def _sweeping() -> None:
 def operation_id(
         route: APIRoute
 ) -> str:
-    """ Return the name an operation is published under.
+    """ Return an operation's ID for the specification.
 
-        Uses the route's function name.  Generated clients use the
+        Uses the route's function name. Generated clients use the
         operation ID as a method name.
 
         Args:
             route (APIRoute):
-                The route being published.
+                The route to name.
 
         Returns:
             identifier (str):
-                What to call the operation in the specification.
+                The operation's ID in the specification.
     """
 
     return route.name
 
 
 def create_app() -> FastAPI:
-    """ Build the service.
+    """ Create the API service.
 
         Args:
             None.
@@ -183,7 +183,7 @@ def create_app() -> FastAPI:
 
     check_configuration()
 
-    # Check the upstream credentials at startup.  A missing credential
+    # Check the upstream credentials at startup. A missing credential
     # can stop a send after it creates some shifts.
     require_env_vars(
         'AMPLIFY_TOKEN',

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-""" Editing the events in a run's current revision.
+""" Edit the events in a run's current revision.
 
     These tests do not use the database, and replace the data model.
 """

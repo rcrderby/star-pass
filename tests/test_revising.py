@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
-""" Sealing the revision a run is working in, and going back to one.
+""" Tests for saving a revision and reverting to one.
 
-    Sealing saves a revision, and reverting adds a copy of an earlier
-    one.
+    Saving adds a revision, and reverting adds a copy of an earlier one.
 
-    A revert must add only one revision.  Reverting to revision 1 must
+    A revert must add only one revision. Reverting to revision 1 must
     remove the events a user added.
 """
 
@@ -33,10 +32,10 @@ from star_pass._revising import revert, seal
 def fixture_sealing(
     connection: sqlite3.Connection
 ) -> Callable[..., Any]:
-    """ Return a way to seal one run's current revision. """
+    """ Return a function that saves a run's current revision. """
 
     def apply(run_id: str) -> Any:
-        """ Seal it and return the revision that was opened. """
+        """ Save the current revision, and return the new one. """
         return seal(connection=connection, run_id=run_id)
 
     return apply
@@ -49,7 +48,7 @@ def fixture_reverting(
     """ Return a function that reverts a run. """
 
     def apply(run_id: str, number: int) -> Any:
-        """ Go back to it and return the revision that was opened. """
+        """ Revert to a revision, and return the new one. """
         return revert(
             connection=connection,
             run_id=run_id,
@@ -64,7 +63,8 @@ def fixture_pulled_in(
     events: EventRepository,
     make_event: Callable[..., Event]
 ) -> Callable[..., None]:
-    """ Return a way to put a hand-added event into a revision.
+    """ Return a function that adds a manually added event to a
+        revision.
 
         Adds the event directly, without using the calendar.
     """
@@ -84,10 +84,10 @@ def fixture_pulled_in(
 def fixture_numbers(
     revisions: RevisionRepository
 ) -> Callable[[str], Any]:
-    """ Return a way to read the revisions a run has been through. """
+    """ Return a function that lists a run's revisions. """
 
     def listed(run_id: str) -> Any:
-        """ Return their numbers, oldest first. """
+        """ Return the revisions' numbers, oldest to newest. """
         return [
             revision.number
             for revision in revisions.list_all(run_id=run_id)
@@ -114,7 +114,7 @@ class TestWhatSealingOpens:
         events: EventRepository,
         sealing: Callable[..., Any]
     ) -> None:
-        # The new revision starts as a copy of the sealed one.
+        # The new revision starts as a copy of the saved one.
         opened = sealing(collected)
 
         assert [
@@ -163,8 +163,8 @@ class TestWhatSealingLeavesAlone:
         sealing: Callable[..., Any]
     ) -> None:
         # A change log entry would count as a change in the new
-        # revision.  The idempotency key's record includes who sealed
-        # the revision.
+        # revision. The idempotency key's record includes who saved the
+        # revision.
         sealing(collected)
 
         assert change_log.list_all(run_id=collected) == []
@@ -245,7 +245,7 @@ class TestWhatTheCollectionsRevisionHolds:
         events: EventRepository,
         reverting: Callable[..., Any]
     ) -> None:
-        # Revision 1 includes edits made before the first seal.
+        # Revision 1 includes edits made before the first save.
         # 'web/phrases.json' also explains this.
         #
         # Reverting to revision 1 keeps those edits.
@@ -341,7 +341,7 @@ class TestHowManyRevisionsARevertAdds:
         reverting: Callable[..., Any],
         sealing: Callable[..., Any]
     ) -> None:
-        # A revert must not also seal the current revision, because that
+        # A revert must not also save the current revision, because that
         # would add another copy.
         sealing(collected)
 
@@ -386,7 +386,7 @@ class TestTheEventsSomebodyPulledIn:
         pulled_in: Callable[..., None],
         reverting: Callable[..., Any]
     ) -> None:
-        # Reverting to revision 1 removes the events a user added.  They
+        # Reverting to revision 1 removes the events a user added. They
         # are still in the list of uncollected events, so they can be
         # added again.
         pulled_in(collected, 1)

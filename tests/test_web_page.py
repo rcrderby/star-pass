@@ -2,7 +2,7 @@
 """ Tests that the web UI's files exist.
 
     There is no build step, so a missing module or stylesheet is not
-    found until the page is opened.  Linters check each file separately,
+    found until the page is opened. Linters check each file separately,
     so they do not find it.
 
     There are no JavaScript tests, so this is a Python test.
@@ -17,7 +17,7 @@ from pathlib import Path
 from re import findall
 from typing import List, Tuple
 
-# Where the page is, from this file.
+# The path to the web UI's page.
 WEB_ROOT = Path(__file__).parent.parent / 'web'
 PAGE = WEB_ROOT / 'index.html'
 
@@ -27,17 +27,17 @@ IMPORT = r'from\s+\'(\.[^\']+)\''
 
 
 def modules() -> List[Path]:
-    """ Return every module the page ships. """
+    """ Return every JavaScript module in the web UI. """
     return sorted(WEB_ROOT.glob('js/**/*.js'))
 
 
 def stated() -> List[str]:
-    """ Return every same-origin path the page names. """
+    """ Return every path in the page that has the same origin. """
     return findall(REFERENCE, PAGE.read_text(encoding='utf-8'))
 
 
 def imports() -> List[Tuple[Path, str]]:
-    """ Return every relative import, with the module making it. """
+    """ Return every relative import, with its module. """
     found = []
 
     for module in modules():
@@ -56,7 +56,7 @@ class TestWhatThePageNames:
             assert (WEB_ROOT / path.lstrip('/')).is_file(), path
 
     def test_the_page_names_something_to_load(self) -> None:
-        # Check that this is not empty.  Otherwise, the test above would
+        # Check that this is not empty. Otherwise, the test above would
         # always pass.
         assert len(stated()) > 1
 
@@ -70,7 +70,7 @@ class TestWhatTheModulesImport:
             )
 
     def test_the_modules_import_each_other(self) -> None:
-        # Check that this is not empty.  Otherwise, the test above would
+        # Check that this is not empty. Otherwise, the test above would
         # always pass.
         assert len(imports()) > 1
 

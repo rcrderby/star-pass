@@ -5,7 +5,7 @@
     new column needs a migration.
 
     Do not change a version's steps after it is released, because an
-    updated database does not run them again.  Add a new version.
+    updated database does not run them again. Add a new version.
 """
 
 # Imports - Python Standard Library
@@ -16,24 +16,24 @@ from dataclasses import dataclass
 class Step:
     """ A migration step.
 
-        A step adds a column, sets its values, or removes it.  A new
+        A step adds a column, sets its values, or removes it. A new
         column's definition must match the schema.
 
         Attributes:
             table (str):
-                Table the step is about.
+                The table the step changes.
 
             column (str):
                 The column that shows whether the step needs to run. All
                 of a version's steps are checked before any of them run.
 
             removes (bool):
-                Whether the step removes the column.  If True, the step
-                runs when the column **exists**.  Otherwise, it runs
+                Whether the step removes the column. If True, the step
+                runs when the column **exists**. Otherwise, it runs
                 when the column **does not exist**.
 
             statement (str):
-                What to run.
+                The statements to run.
     """
 
     table: str
@@ -42,14 +42,14 @@ class Step:
     removes: bool = False
 
 
-# The migration steps for each schema version.  They run only if the
-# database has an earlier version.  A new table already has the current
+# The migration steps for each schema version. They run only if the
+# database has an earlier version. A new table already has the current
 # columns, so its steps do not run.
 #
-# A version's steps are fixed once a release has run them.
+# Do not change the steps in a released version.
 MIGRATIONS = {
     4: (
-        # The process that runs the job.  The default must be the value
+        # The process that runs the job. The default must be the value
         # of '_records.JOB_HOLDER_SERVICE'.
         Step(
             table='jobs',
@@ -61,8 +61,8 @@ MIGRATIONS = {
         ),
     ),
     7: (
-        # The kind of revision, and its source revision.  SQLite
-        # requires a default for a new NOT NULL column.  The next four
+        # The kind of revision, and its source revision. SQLite
+        # requires a default for a new NOT NULL column. The next four
         # steps set the values.
         Step(
             table='revisions',
@@ -77,7 +77,7 @@ MIGRATIONS = {
             column='source',
             statement='ALTER TABLE revisions ADD COLUMN source INTEGER'
         ),
-        # Convert each 'label' to a kind.  Do not change these strings,
+        # Convert each 'label' to a kind. Do not change these strings,
         # because they must match the values in the database.
         #
         # These steps check for 'kind' before any step runs, so it does
@@ -121,8 +121,8 @@ MIGRATIONS = {
             )
         ),
         # Remove 'label', because it is NOT NULL and new revisions do
-        # not have a value for it.  Do not rebuild the 'revisions'
-        # table.  The foreign key from 'events' cascades, so that would
+        # not have a value for it. Do not rebuild the 'revisions'
+        # table. The foreign key from 'events' cascades, so that would
         # delete every event.
         Step(
             table='revisions',
@@ -131,9 +131,9 @@ MIGRATIONS = {
         )
     ),
     8: (
-        # Each role's timing and default volunteer count.  Categories
-        # can use the same opportunity with different timing.  SQLite
-        # requires a default for a new NOT NULL column.  The next step
+        # Each role's timing and default volunteer count. Categories
+        # can use the same opportunity with different timing. SQLite
+        # requires a default for a new NOT NULL column. The next step
         # sets the values.
         Step(
             table='event_roles',
@@ -166,7 +166,7 @@ MIGRATIONS = {
                 'ADD COLUMN default_slots INTEGER NOT NULL DEFAULT 0'
             )
         ),
-        # Copy the timing from each role's opportunity.  If there is no
+        # Copy the timing from each role's opportunity. If there is no
         # opportunity, 'default_slots' uses the role's volunteer count.
         Step(
             table='event_roles',
@@ -232,7 +232,7 @@ MIGRATIONS = {
     ),
     9: (
         # The category from the collection, used by an undo and by
-        # 'was_edited'.  It is null when there was no match.
+        # 'was_edited'. It is null when there was no match.
         Step(
             table='events',
             column='collected_category',
@@ -249,8 +249,8 @@ MIGRATIONS = {
         )
     ),
     10: (
-        # The edit's action and values.  SQLite requires a default for a
-        # new NOT NULL column.  Existing entries do not have these
+        # The edit's action and values. SQLite requires a default for a
+        # new NOT NULL column. Existing entries do not have these
         # values.
         Step(
             table='change_log',
@@ -308,7 +308,7 @@ MIGRATIONS = {
         )
     ),
     11: (
-        # The calendar event's note.  It is null until the run is
+        # The calendar event's note. It is null until the run is
         # collected again.
         Step(
             table='events',

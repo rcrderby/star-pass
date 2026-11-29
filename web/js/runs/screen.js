@@ -1,4 +1,4 @@
-/* The runs list, which is where the page opens.
+/* The runs list, which is the first screen.
  *
  * Shows all runs, newest first, with buttons to open or delete each
  * one.
@@ -21,7 +21,7 @@ import { emptyState } from '../screens.js';
 import { refusalNotice } from '../refusal.js';
 import { collectedAt, runLabel, runStatusTag } from './summary.js';
 
-/* The heading, and what the list is. */
+/* The heading and the text below it. */
 const TITLE = 'Runs';
 const LEDE = (
   'A run contains the events from one calendar and date range. Open a '
@@ -42,7 +42,7 @@ const NOT_DELETED = 'The run was not deleted.';
 /* The delete button's screen reader label, which includes the run. */
 const DELETE_LABEL = 'Delete';
 
-/** Return the line under a run's name.
+/** Return the text below a run's name.
  *
  * Includes the counts, because runs can have the same calendar and
  * dates.
@@ -75,9 +75,10 @@ export class RunsScreen {
    * @param {Array<Object>} answers.runs All runs, newest first.
    * @param {boolean} [answers.missing] Whether the address has a run
    *     that does not exist.
-   * @param {Object} handlers What the screen's exits do.
-   * @param {Function} handlers.onOpenRun Open one, by its path.
-   * @param {Function} handlers.onCollectNew Open the collect drawer.
+   * @param {Object} handlers The screen's handlers.
+   * @param {Function} handlers.onOpenRun Opens a run's path.
+   * @param {Function} handlers.onCollectNew Opens the drawer for a new
+   *     run.
    * @param {Function} handlers.onChanged Reads the runs again after a
    *     deletion.
    * @param {Function} handlers.pathForRun Returns a run's address, for
@@ -97,7 +98,7 @@ export class RunsScreen {
     this.draw();
   }
 
-  /** Draw the whole screen.
+  /** Show the screen's content.
    *
    * @returns {void}
    */
@@ -155,7 +156,7 @@ export class RunsScreen {
     );
   }
 
-  /** Return one run's row.
+  /** Return a run's row.
    *
    * @param {Object} run A run from the API.
    * @returns {HTMLElement} The row.
@@ -217,7 +218,7 @@ export class RunsScreen {
 
   /** Open the dialog to delete a run.
    *
-   * @param {Object} run The run the control was pressed on.
+   * @param {Object} run The run to delete.
    * @returns {void}
    */
   confirmDelete(run) {
@@ -232,7 +233,7 @@ export class RunsScreen {
     dialog.open(document.body);
   }
 
-  /** Delete a run and read the list again.
+  /** Delete a run, and update the list.
    *
    * Read the list again after a deletion, because other runs may have
    * changed.
@@ -241,7 +242,8 @@ export class RunsScreen {
    * after the list was read.
    *
    * @param {Object} run The run to delete.
-   * @returns {Promise<void>} When it has gone, or been refused.
+   * @returns {Promise<void>} Resolves after the run is deleted or
+   *     refused.
    */
   async remove(run) {
     this.state.busy = true;

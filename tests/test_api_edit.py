@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """ Tests for editing a run with the API.
 
-    'test_editing.py' tests the edits.  These tests check the
+    'test_editing.py' tests the edits. These tests check the
     idempotency keys and the refusals.
 """
 
@@ -26,18 +26,18 @@ from star_pass_contract import IDEMPOTENCY_KEY_HEADER
 RUNS_PATH = f'{_defaults.API_VERSION_PREFIX}/runs'
 PROBLEM_MEDIA_TYPE = 'application/problem+json'
 
-# Idempotency keys.  Gitleaks flags names that look like credentials.
+# Idempotency keys. Gitleaks flags names that look like credentials.
 EDIT_ATTEMPT = 'edit-attempt-one'
 SECOND_ATTEMPT = 'edit-attempt-two'
 
 
 def events_path(run_id: str) -> str:
-    """ Return the address a run's events are edited at. """
+    """ Return the URL for editing a run's events. """
     return f'{RUNS_PATH}/{run_id}/events'
 
 
 def a_nudge(minutes: int = -15) -> Dict[str, Any]:
-    """ Return one operation moving the fixture's event. """
+    """ Return an operation that moves the test event. """
     return {
         'op': 'nudge',
         'eventIds': ['event-1'],
@@ -46,14 +46,14 @@ def a_nudge(minutes: int = -15) -> Dict[str, Any]:
 
 
 def an_unassign(event_id: str = 'event-2') -> Dict[str, Any]:
-    """ Return one operation putting a row back to unassigned. """
+    """ Return an operation that removes an event's opportunity. """
     return {'op': 'unassign', 'eventIds': [event_id]}
 
 
 def a_category_change(
     category: str = 'junior_scrimmage'
 ) -> Dict[str, Any]:
-    """ Return one operation putting the fixture's event elsewhere. """
+    """ Return an operation that changes the test event's category. """
     return {
         'op': 'set_category',
         'eventIds': ['event-1'],
@@ -92,7 +92,7 @@ def fixture_edit(
     authenticated_client: TestClient,
     service_database: Path
 ) -> Callable[..., Any]:
-    """ Return a way to send one edit. """
+    """ Return a function that sends an edit. """
     del service_database
 
     def send(

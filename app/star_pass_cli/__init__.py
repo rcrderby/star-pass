@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-""" The command line client's commands.
+""" The commands for the command line interface.
 
     '__main__.py' has the Slack sign-up summary, which the API does not
-    provide.  '_commands' has the commands for API operations.
+    provide. '_commands' has the commands for API operations.
 
     '_maintenance' applies the retention policy to the local database,
     which the API does not provide.

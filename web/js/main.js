@@ -1,4 +1,4 @@
-/* Starting the page, and which screen it is on.
+/* Start the web UI, and choose the screen to show.
  *
  * Loads the theme and the text, and then shows the screen for the
  * address.
@@ -51,8 +51,7 @@ import { SettingsScreen } from './settings/screen.js';
 import { shell } from './shell.js';
 import { Appearance } from './theme.js';
 
-/* The tab for each of a run's addresses, and the address for each
- * tab. */
+/* The tab for each of a run's paths, and the path for each tab. */
 const VIEW_OF = {
   [RUN]: SHIFTS_VIEW,
   [RUN_UNCOLLECTED]: UNCOLLECTED_VIEW,
@@ -64,7 +63,7 @@ const ROUTE_OF = {
   [SENT_VIEW]: RUN_SENT
 };
 
-/** Draw the page.
+/** Show the current screen.
  *
  * @returns {Promise<void>} Resolves after the screen displays.
  */
@@ -91,10 +90,10 @@ async function start() {
   /* The address to return to from Settings. Defaults to the runs list. */
   let cameFrom = pathFor(RUNS);
 
-  /** Put a screen on, letting go of the one before it.
+  /** Show a screen, and close the one before it.
    *
    * @param {Object} screen The screen to show.
-   * @param {string} [runId] The run it is over, where it is over one.
+   * @param {string} [runId] The ID of the screen's run, if it has one.
    * @returns {void}
    */
   function show(screen, runId = '') {
@@ -109,7 +108,7 @@ async function start() {
 
   /** Show an error in place of the current screen.
    *
-   * @param {Error} error What went wrong.
+   * @param {Error} error The error.
    * @returns {void}
    */
   function failed(error) {
@@ -131,13 +130,13 @@ async function start() {
     ));
   }
 
-  /** Return the job working on a run, when one is.
+  /** Return a run's active job, if it has one.
    *
    * **Returns only an active job.** Do not return an interrupted job,
    * because the user could not go back to the run. The review screen
    * shows a banner for it.
    *
-   * @param {Object} run The run, which names its active job.
+   * @param {Object} run The run, which has its active job's ID.
    * @returns {Promise<Object|null>} The job, or null.
    */
   async function activeJob(run) {
@@ -148,14 +147,14 @@ async function start() {
     return getJob(run.activeJobId);
   }
 
-  /** Show the job the service stopped in the middle of.
+  /** Show an interrupted job.
    *
    * Opens the same screen as an active job of that kind, where the user
    * can resume the job.
    *
    * Does not change the address. The run has the interrupted job's ID.
    *
-   * @param {Object} run The run, which names the job.
+   * @param {Object} run The run, which has the job's ID.
    * @returns {Promise<void>} Resolves after the screen displays.
    */
   async function seeInterrupted(run) {
@@ -180,14 +179,14 @@ async function start() {
     }
   }
 
-  /** Show a collection, and open the run when it finishes.
+  /** Show a collection, and open its run when it finishes.
    *
    * Changes to the run's address when the job has a run, so that
    * reloading shows this screen again. Replaces the address in the
    * history, because the user did not select it.
    *
-   * @param {Object} job The job doing it.
-   * @param {string} [calendar] Which calendar it reads, when known.
+   * @param {Object} job The collection job.
+   * @param {string} [calendar] The calendar's key, if it is known.
    * @returns {void}
    */
   function watchCollection(job, calendar = '') {
@@ -205,7 +204,7 @@ async function start() {
     );
   }
 
-  /** Open the drawer over whatever is on screen.
+  /** Open the drawer over the current screen.
    *
    * **Read the run before collecting it again**, because edits can
    * change the number of changes.
@@ -213,9 +212,9 @@ async function start() {
    * Read it when the drawer opens, and not when the request is sent.
    * Otherwise, the count would always match.
    *
-   * @param {Object} config What the deployment was configured with.
+   * @param {Object} config The service's settings.
    * @param {string} [runId] The run to collect again.
-   * @returns {Promise<void>} When the drawer is on screen.
+   * @returns {Promise<void>} Resolves after the drawer opens.
    */
   async function collect(config, runId = '') {
     let run = null;
@@ -249,7 +248,7 @@ async function start() {
   /** Read and show a run.
    *
    * @param {Array<Object>} runs All runs.
-   * @param {string} runId Which one to open.
+   * @param {string} runId The ID of the run to open.
    * @param {string} name The name of the run's route.
    * @returns {Promise<void>} Resolves after the screen displays.
    */
@@ -286,8 +285,8 @@ async function start() {
     /* A run that may not be sent has no preview. Show the Sent tab if
      * the run has sent shifts, or the run if it has not. */
     if (name === RUN_PREVIEW && run.maySend === false) {
-      /* Replaces the preview address in the history, so that Back
-       * skips it. */
+      /* Replaces the preview's path in the history, so that Back skips
+       * it. */
       router.say(pathFor(run.sentAt ? RUN_SENT : RUN, runId));
       router.draw();
 
@@ -322,7 +321,7 @@ async function start() {
     );
   }
 
-  /** Draw the runs list.
+  /** Show the runs list.
    *
    * Also shows the message for when there are no runs.
    *
@@ -347,7 +346,7 @@ async function start() {
     ));
   }
 
-  /** Draw the run a path named, or the list when it named none.
+  /** Show a path's run, or the runs list if the path has no run.
    *
    * Read the list each time, because a send changes a run's status.
    *
@@ -355,7 +354,7 @@ async function start() {
    * open a different run.
    *
    * @param {string} name The name of the route.
-   * @param {string} [runId] The run it named, where it named one.
+   * @param {string} [runId] The path's run ID, if it has one.
    * @returns {Promise<void>} Resolves after the screen displays.
    */
   async function showRuns(name, runId = '') {
@@ -389,7 +388,7 @@ async function start() {
     await showList(runs, true);
   }
 
-  /** Draw what the root resolves to.
+  /** Show the screen for the root path.
    *
    * Shows the newest run with an active job. If there is none, shows
    * the runs list.
@@ -411,7 +410,7 @@ async function start() {
     await openRun(runs, working.id, RUN);
   }
 
-  /** Show the settings, over whatever was being looked at.
+  /** Show the settings.
    *
    * Leaving Settings returns to the previous address, and reads the run
    * again.
@@ -425,9 +424,9 @@ async function start() {
     ));
   }
 
-  /** Draw what an address names.
+  /** Show the screen for a path.
    *
-   * @param {Object|null} route The screen and the run it is over.
+   * @param {Object|null} route The screen, and its run if it has one.
    * @returns {Promise<void>} Resolves after the screen displays.
    */
   async function draw(route) {

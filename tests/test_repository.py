@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-""" Tests for the repository layer. """
+""" Tests for storing runs, revisions, events, and the change log. """
 
 # pylint: disable=missing-function-docstring,missing-class-docstring
 # pylint: disable=too-many-arguments,too-many-positional-arguments
@@ -44,11 +44,11 @@ def _a_day_after(when: str) -> str:
 
         Args:
             when (str):
-                The timestamp to move on from.
+                The time to add a day to.
 
         Returns:
             later (str):
-                A day after it, in the format the repository writes.
+                The next day, in the repository's format.
     """
 
     moved = datetime.fromisoformat(when) + timedelta(days=1)
@@ -114,8 +114,8 @@ class TestRuns:
         run_id: str,
         runs: RunRepository
     ) -> None:
-        # Sealing does not add a change log entry.  Use an earlier
-        # collection time, so that the seal has a later time.
+        # Saving a revision does not add a change log entry. Use an
+        # earlier collection time, so that the save has a later time.
         collected = runs.get(run_id=run_id).collected_at
         sealed_at = _a_day_after(collected)
         monkeypatch.setattr(
@@ -153,8 +153,8 @@ class TestRuns:
         run_id: str,
         runs: RunRepository
     ) -> None:
-        # The edit is after the seal, so the change log has the latest
-        # time.  Another test checks the opposite case.
+        # The edit is after the save, so the change log has the latest
+        # time. Another test checks the opposite case.
         collected = runs.get(run_id=run_id).collected_at
         sealed_at = _a_day_after(collected)
         edited_at = _a_day_after(sealed_at)

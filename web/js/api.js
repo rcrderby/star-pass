@@ -80,7 +80,7 @@ export class ApiError extends Error {
 
   /** Whether the error has a reference and no reason.
    *
-   * @returns {boolean} Whether this is one of those.
+   * @returns {boolean} Whether it has no reason.
    */
   get isOpaque() {
     return this.status >= OPAQUE_FROM;
@@ -97,12 +97,12 @@ export class ApiError extends Error {
   }
 }
 
-/** Return the value of one cookie this page can read.
+/** Return a cookie's value.
  *
  * Scripts cannot read the session cookie, which is HttpOnly. They can
  * read the CSRF cookie.
  *
- * @param {string} name Cookie to read.
+ * @param {string} name The cookie's name.
  * @returns {string} The cookie's value, or an empty string.
  */
 function cookie(name) {
@@ -123,16 +123,16 @@ function cookie(name) {
  *
  * Use one key for each action, and reuse it only to retry that action.
  *
- * @returns {string} A fresh key.
+ * @returns {string} A new key.
  */
 export function idempotencyKey() {
   return crypto.randomUUID();
 }
 
-/** Return what a failed response meant.
+/** Convert a failed response to an error.
  *
- * @param {Response} response What came back.
- * @returns {Promise<ApiError>} The failure, shaped for a screen.
+ * @param {Response} response The response.
+ * @returns {Promise<ApiError>} The error.
  */
 async function failure(response) {
   const retryAfter = Number(response.headers.get('retry-after')) || 0;
@@ -169,14 +169,15 @@ async function failure(response) {
 
 /** Send a request to the API, and return the response.
  *
- * @param {string} path Below `/api/v1`, starting with a slash.
+ * @param {string} path The path after `/api/v1`, which starts with a
+ *     slash.
  * @param {Object} [options] The request's options.
- * @param {string} [options.method] Defaults to a read.
+ * @param {string} [options.method] The HTTP method. Defaults to GET.
  * @param {Object} [options.body] The request body, which is sent as
  *     JSON.
  * @param {string} [options.key] The `Idempotency-Key`, only for
  *     operations that require one.
- * @param {AbortSignal} [options.signal] For abandoning the request.
+ * @param {AbortSignal} [options.signal] Cancels the request.
  * @throws {ApiError} When the request fails or is refused.
  * @returns {Promise<Object|null>} The response, or null when it has no
  *     body.
@@ -236,19 +237,19 @@ export function listRuns(options = {}) {
   return ask('/runs', options);
 }
 
-/** Return one run, with its events, opportunities and change log.
+/** Return a run, with its events, opportunities, and change log.
  *
  * Returns all of the run's details in one response.
  *
  * @param {string} runId The run's ID.
  * @param {Object} [options] The request's options.
- * @returns {Promise<Object>} The run in full.
+ * @returns {Promise<Object>} The run and its details.
  */
 export function getRun(runId, options = {}) {
   return ask(`/runs/${encodeURIComponent(runId)}`, options);
 }
 
-/** Return the run's revisions, newest last.
+/** Return a run's revisions, oldest to newest.
  *
  * @param {string} runId The run's ID.
  * @param {Object} [options] The request's options.
@@ -258,16 +259,16 @@ export function listRevisions(runId, options = {}) {
   return ask(`/runs/${encodeURIComponent(runId)}/revisions`, options);
 }
 
-/** Seal a run's current revision.
+/** Save a run's current revision.
  *
  * Adds a copy of the revision to edit. Does not delete any revisions.
  *
- * Reuse the key only to retry the same seal.
+ * Reuse the key only to retry the same save.
  *
  * @param {string} runId The run's ID.
- * @param {string} key The `Idempotency-Key` naming this seal.
+ * @param {string} key The `Idempotency-Key` for this save.
  * @param {Object} [options] The request's options.
- * @returns {Promise<Object>} The revision now being worked in.
+ * @returns {Promise<Object>} The new current revision.
  */
 export function sealRevision(runId, key, options = {}) {
   return ask(`/runs/${encodeURIComponent(runId)}/revisions`, {
@@ -285,10 +286,10 @@ export function sealRevision(runId, key, options = {}) {
  * A key used for a different revision is refused.
  *
  * @param {string} runId The run's ID.
- * @param {number} number Revision to go back to the contents of.
- * @param {string} key The `Idempotency-Key` naming this revert.
+ * @param {number} number The number of the revision to copy.
+ * @param {string} key The `Idempotency-Key` for this revert.
  * @param {Object} [options] The request's options.
- * @returns {Promise<Object>} The run as it now is.
+ * @returns {Promise<Object>} The updated run.
  */
 export function revertRevision(runId, number, key, options = {}) {
   const run = encodeURIComponent(runId);
@@ -299,19 +300,19 @@ export function revertRevision(runId, number, key, options = {}) {
   );
 }
 
-/** Return what this deployment was configured with.
+/** Return the service's settings.
  *
  * Includes the categories for each calendar, which are not part of a
  * run.
  *
  * @param {Object} [options] The request's options.
- * @returns {Promise<Object>} The configuration.
+ * @returns {Promise<Object>} The settings.
  */
 export function getConfig(options = {}) {
   return ask('/config', options);
 }
 
-/** Return the release this service is running.
+/** Return the service's version.
  *
  * Requires authentication, so that unauthenticated callers cannot see
  * which version is running.
@@ -363,8 +364,8 @@ export function testCalendarCredential(options = {}) {
  * key is refused.
  *
  * @param {string} runId The run's ID.
- * @param {Array<Object>} operations What to do, in order.
- * @param {string} key The `Idempotency-Key` naming this action.
+ * @param {Array<Object>} operations The operations, in order.
+ * @param {string} key The `Idempotency-Key` for this edit.
  * @param {Object} [options] The request's options.
  * @returns {Promise<Object>} The revision and its new change log
  *     entries.
@@ -378,14 +379,14 @@ export function editEvents(runId, operations, key, options = {}) {
   });
 }
 
-/** Return the events in a run's window that the run did not collect.
+/** Return the events in a run's date range that the run did not collect.
  *
  * Grouped by reason. Includes only reasons with events. Uses the stored
  * results of the collection.
  *
  * @param {string} runId The run's ID.
  * @param {Object} [options] The request's options.
- * @returns {Promise<Array<Object>>} One group per reason.
+ * @returns {Promise<Array<Object>>} A group for each reason.
  */
 export function listUncollected(runId, options = {}) {
   return ask(`/runs/${encodeURIComponent(runId)}/uncollected`, options);
@@ -393,18 +394,18 @@ export function listUncollected(runId, options = {}) {
 
 /** Return the shifts a run created in Amplify.
  *
- * Grouped by opportunity, from the run's sent record. Empty for a run
- * that has sent nothing.
+ * The sent shifts are grouped by opportunity. The list is empty if the
+ * run has not created any shifts.
  *
  * @param {string} runId The run's ID.
  * @param {Object} [options] The request's options.
- * @returns {Promise<Array<Object>>} One group per opportunity.
+ * @returns {Promise<Array<Object>>} A group for each opportunity.
  */
 export function listSentShifts(runId, options = {}) {
   return ask(`/runs/${encodeURIComponent(runId)}/sent`, options);
 }
 
-/** Pull one event the search missed into a run's current revision.
+/** Add an uncollected event to a run's current revision.
  *
  * **Does not need an `Idempotency-Key`**, because an event that is
  * already in the revision is refused.
@@ -425,7 +426,7 @@ export function addEvent(runId, uncollectedId, options = {}) {
   });
 }
 
-/** Return every title the data model has not matched.
+/** Return the titles that the data model has not matched.
  *
  * These titles are not part of a run.
  *
@@ -437,16 +438,17 @@ export function listUnmatchedTitles(options = {}) {
   return ask('/unmatched-titles', options);
 }
 
-/** Record one sighting of a title the data model did not match.
+/** Record a sighting of an unmatched title.
  *
  * Requires the calendar, because each calendar has its own categories.
  * The run is optional.
  *
  * Does not need a key, because a run records each title once.
  *
- * @param {string} calendar Which configured calendar it was seen in.
- * @param {string} title The title, as the calendar gave it.
- * @param {string} runId The run it was noticed in.
+ * @param {string} calendar The calendar's key.
+ * @param {string} title The title, exactly as it is in the League
+ *     Calendar.
+ * @param {string} runId The ID of the run with the title.
  * @param {Object} [options] The request's options.
  * @returns {Promise<Object>} The updated entry.
  */
@@ -458,21 +460,22 @@ export function recordUnmatchedTitle(calendar, title, runId, options = {}) {
   });
 }
 
-/** Collect a window's events into a new run.
+/** Collect a date range's events into a new run.
  *
  * Returns a job before the collection finishes.
  *
  * **Does not use an `Idempotency-Key`.** A repeated request creates
  * another run, so do not send a second one while the first is active.
  *
- * The window's `end` is the day **after** its last day.
+ * The date range's `end` is the day **after** its last day.
  *
- * @param {string} calendar Which configured calendar to read.
- * @param {Object} window The days to cover.
- * @param {string} window.start First day, as an ISO date.
- * @param {string} window.end Day after the last, as an ISO date.
+ * @param {string} calendar The key of the calendar to collect.
+ * @param {Object} window The date range.
+ * @param {string} window.start The first day, as an ISO date.
+ * @param {string} window.end The day after the last day, as an ISO
+ *     date.
  * @param {Object} [options] The request's options.
- * @returns {Promise<Object>} The job doing the collection.
+ * @returns {Promise<Object>} The collection job.
  */
 export function collectRun(calendar, window, options = {}) {
   return ask('/runs', {
@@ -489,10 +492,11 @@ export function collectRun(calendar, window, options = {}) {
  *
  * Does not use an `Idempotency-Key`.
  *
- * @param {string} runId Which run to replace.
- * @param {number} expectedChangeCount What the operator was shown.
+ * @param {string} runId The ID of the run to collect again.
+ * @param {number} expectedChangeCount The number of changes the user
+ *     saw.
  * @param {Object} [options] The request's options.
- * @returns {Promise<Object>} The job doing the collection.
+ * @returns {Promise<Object>} The collection job.
  */
 export function recollectRun(runId, expectedChangeCount, options = {}) {
   return ask(`/runs/${encodeURIComponent(runId)}/recollect`, {
@@ -511,7 +515,7 @@ export function recollectRun(runId, expectedChangeCount, options = {}) {
  *
  * @param {string} runId The run's ID.
  * @param {Object} [options] The request's options.
- * @returns {Promise<null>} When it is gone.
+ * @returns {Promise<null>} Resolves after the run is deleted.
  */
 export function deleteRun(runId, options = {}) {
   return ask(`/runs/${encodeURIComponent(runId)}`, {
@@ -541,10 +545,10 @@ export function getPreview(runId, options = {}) {
  * user confirmed. The request is refused if the count is different.
  *
  * @param {string} runId The run's ID.
- * @param {number} expectedShiftCount What the operator was shown.
- * @param {string} key The `Idempotency-Key` naming this attempt.
+ * @param {number} expectedShiftCount The number of shifts the user saw.
+ * @param {string} key The `Idempotency-Key` for this send.
  * @param {Object} [options] The request's options.
- * @returns {Promise<Object>} The job doing it.
+ * @returns {Promise<Object>} The send job.
  */
 export function sendRun(runId, expectedShiftCount, key, options = {}) {
   return ask(`/runs/${encodeURIComponent(runId)}/send`, {
@@ -559,7 +563,7 @@ export function sendRun(runId, expectedShiftCount, key, options = {}) {
  *
  * Use this for a job that started before the page loaded.
  *
- * @param {string} jobId Which job.
+ * @param {string} jobId The job's ID.
  * @param {Object} [options] The request's options.
  * @returns {Promise<Object>} The job.
  */
@@ -577,9 +581,9 @@ export function getJob(jobId, options = {}) {
  * **Does not use an `Idempotency-Key`**, because only an interrupted
  * job can be resumed.
  *
- * @param {string} jobId Which job to run again.
+ * @param {string} jobId The ID of the job to resume.
  * @param {Object} [options] The request's options.
- * @returns {Promise<Object>} The job, queued again.
+ * @returns {Promise<Object>} The job, which is queued again.
  */
 export function resumeJob(jobId, options = {}) {
   return ask(`/jobs/${encodeURIComponent(jobId)}/resume`, {
@@ -588,7 +592,7 @@ export function resumeJob(jobId, options = {}) {
   });
 }
 
-/** Follow what a job reports, until it is over.
+/** Follow a job's events until it ends.
  *
  * Uses an `EventSource`.
  *
@@ -599,7 +603,7 @@ export function resumeJob(jobId, options = {}) {
  * Close the stream after its last event. Otherwise, the browser
  * reconnects to it.
  *
- * @param {string} jobId Which job.
+ * @param {string} jobId The job's ID.
  * @param {Object} handlers The event handlers.
  * @param {Function} handlers.onEvent Called with each event's name and
  *     data.

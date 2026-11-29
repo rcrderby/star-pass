@@ -1,6 +1,6 @@
 # star-pass Container
 #
-# The Slack and full targets use the same base image, Python version and
+# The Slack and full targets use the same base image, Python version, and
 # system packages:
 #
 #   docker build --target slack -t star-pass:slack .
@@ -24,13 +24,13 @@ COPY requirements/requirements_service.txt \
      requirements/requirements_service.txt
 COPY requirements/requirements.txt requirements/requirements.txt
 
-# Upgrade pip once, above both targets
+# Upgrade pip for both targets
 RUN python -m pip install --no-cache-dir --upgrade pip
 
 # Set the PYTHONPATH environment variable
 ENV PYTHONPATH=/app
 
-# Create the user for both targets.  Do not change the UID or the GID,
+# Create the user for both targets. Do not change the UID or the GID,
 # because existing volumes use them.
 #
 # Each target sets 'USER' after it installs its packages as root.
@@ -42,14 +42,14 @@ RUN groupadd --gid 1000 starpass && \
 # the summary by hand.
 #
 # It installs only the core requirements, which do not include
-# 'fastapi', 'uvicorn' or 'httpx2'. '__main__.py -s' must not import
+# 'fastapi', 'uvicorn', or 'httpx2'. '__main__.py -s' must not import
 # them.
 #
 # It does not need 'web/' or '/data', because the summary has no web UI
 # or database.
 FROM base AS slack
 
-# Install the requirements every way in needs
+# Install the core requirements
 RUN python -m pip install --no-cache-dir -r requirements/requirements_core.txt && \
     rm -rf requirements
 
@@ -75,7 +75,7 @@ USER starpass
 # workflow uses its own command.
 CMD ["python", "/app/__main__.py", "-s"]
 
-# The image for the API service, the frontend service and the command
+# The image for the API service, the frontend service, and the command
 # line.
 FROM base AS full
 
@@ -109,7 +109,7 @@ RUN chmod -R a+rX /app /models /web && \
     mkdir -p /data && \
     chown starpass:starpass /data
 
-# The code, the data models and the web UI are owned by root, so this
+# The code, the data models, and the web UI are owned by root, so this
 # user cannot change them.
 USER starpass
 

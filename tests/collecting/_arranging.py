@@ -8,7 +8,7 @@ from typing import Any, Callable, Dict
 # A calendar with one empty search term, so it is read once.
 CALENDAR = 'events'
 
-# A calendar with two search terms, so it is read three times.  An event
+# A calendar with two search terms, so it is read three times. An event
 # that matches both terms is returned twice.
 REPEATING_CALENDAR = 'practices'
 NEED_ID = '879609'

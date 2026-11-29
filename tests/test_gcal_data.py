@@ -1,4 +1,4 @@
-""" Characterization tests for star_pass.gcal_data.GCALData.
+""" Tests for star_pass.gcal_data.GCALData.
 
     Creating a 'GCALData' object does not send a request.
 """
@@ -37,7 +37,7 @@ def _mock_response(payload: dict) -> Mock:
 
 
 def _timed_item(summary: str, start: str, end: str) -> dict:
-    # A Google Calendar item for an event with a start and end time.
+    # Return a League Calendar event with a start and end time.
     return {
         'summary': summary,
         'start': {'dateTime': start},
@@ -256,7 +256,7 @@ class TestACalendarWithoutAnIdentifier:
     def test_no_search_terms_is_a_setting_rather_than_a_fault(
         self, monkeypatch
     ):
-        # An empty list is valid.  Reject only None.
+        # An empty list is valid. Reject only None.
         gcal = GCALData(gcal_name='events')
         monkeypatch.setitem(
             gcal_data.GCAL_CALENDARS['events'], 'gcal_id', 'a-calendar'
@@ -285,7 +285,7 @@ class TestACalendarWithoutAnIdentifier:
     def test_an_identifier_carrying_the_separator_is_refused(
         self, monkeypatch
     ):
-        # The URL already has this '/'.  Another one would cause a 404
+        # The URL already has this '/'. Another one would cause a 404
         # error.
         gcal = GCALData(gcal_name='events')
         monkeypatch.setitem(
@@ -342,7 +342,8 @@ class TestGetGcalShiftData:
         seen_params = []
 
         def fake_send(api_request_data, **_kwargs):
-            # Snapshot params per call; the method mutates one dict.
+            # Copy the parameters for each request, because the method
+            # changes them.
             seen_params.append(copy.deepcopy(api_request_data['params']))
             return pages[len(seen_params) - 1]
 
@@ -353,9 +354,9 @@ class TestGetGcalShiftData:
             timeMax='2099-01-31T00:00:00-00:00'
         )
 
-        # Items from both pages are accumulated in order.
+        # The events from both pages are in order.
         assert result == [{'id': 'a'}, {'id': 'b'}]
-        # Two requests: the initial page and the next-page follow-up.
+        # There are two requests, one for each page.
         assert len(seen_params) == 2
         assert 'pageToken' not in seen_params[0]
         assert seen_params[1]['pageToken'] == 'PAGE2'

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-""" Where rendered output goes.
+""" The stream to write to.
 
     Use this function for all command line output.
 """
@@ -12,14 +12,14 @@ def write(
         message: str,
         end: str = '\n'
 ) -> None:
-    """ Write one piece of rendered output.
+    """ Write text to the output.
 
         Args:
             message (str):
-                Text to write.
+                The text to write.
 
             end (str, optional):
-                The text after the message.  Defaults to a newline.  Use
+                The text after the message. Defaults to a newline. Use
                 an empty string to continue on the same line.
 
         Returns:

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-""" The front end refusing to start on what it cannot work with.
+""" Tests that the frontend does not start with invalid settings.
 
     The service must not start without its token, session secret, and
     web UI files.
@@ -20,7 +20,7 @@ from star_pass_bff._configuration import (
 )
 
 # Constants
-# This is not a real secret, and meets the minimum length.  Bandit
+# This is not a real secret, and meets the minimum length. Bandit
 # reports names that look like credentials.
 LONG_ENOUGH = 'test-star-pass-signing-value-not-a-real-one'
 

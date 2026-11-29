@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """ Authentication and scopes.
 
-    'get_principal' authenticates every caller.  Do not read the token
+    'get_principal' authenticates every caller. Do not read the token
     or the Authorization header anywhere else.
 
     Every route that requires authentication declares its scopes. The
     API token has every scope.
 
-    Returns 401 and a challenge when authentication fails.  Returns 403
+    Returns 401 and a challenge when authentication fails. Returns 403
     when the caller does not have a required scope.
 """
 
@@ -47,7 +47,7 @@ SCOPES = {
 AUTHENTICATE_HEADER = 'WWW-Authenticate'
 AUTHENTICATE_CHALLENGE = 'Bearer'
 
-# Adds bearer authentication to the API specification.  'get_principal'
+# Adds bearer authentication to the API specification. 'get_principal'
 # returns the error for a missing token, so that it is a problem
 # document.
 bearer_scheme = HTTPBearer(
@@ -69,7 +69,7 @@ class Principal:
                 The ID to record with the caller's changes.
 
             scopes (FrozenSet[str]):
-                What this caller is allowed to do.
+                The caller's scopes.
     """
 
     id: str
@@ -79,7 +79,7 @@ class Principal:
 def api_token() -> str:
     """ Return the configured API token.
 
-        Checks the token's length.  Tests can set the token by changing
+        Checks the token's length. Tests can set the token by changing
         one attribute.
 
         '_defaults' reads the token when it is imported, so a new token
@@ -94,7 +94,7 @@ def api_token() -> str:
 
         Returns:
             token (str):
-                The token a caller has to present.
+                The API token.
     """
 
     token = _defaults.API_TOKEN
@@ -120,7 +120,7 @@ def api_token() -> str:
 
 
 def check_configuration() -> None:
-    """ Fail now if the service cannot authenticate anyone.
+    """ Raise an error if the API token is missing or invalid.
 
         Stops the application from starting if the token is missing or
         too short.
@@ -144,7 +144,7 @@ def check_configuration() -> None:
 def _unauthenticated(
         reason: str
 ) -> HTTPException:
-    """ Return the failure for a caller the service cannot identify.
+    """ Return the error for a caller with no valid token.
 
         Args:
             reason (str):
@@ -174,7 +174,7 @@ async def get_principal(
 
         Args:
             security_scopes (SecurityScopes):
-                Scopes the route declared.
+                The scopes that the route requires.
 
             credentials (HTTPAuthorizationCredentials, optional):
                 The parsed Authorization header, or None when it is
@@ -190,7 +190,7 @@ async def get_principal(
 
         Returns:
             principal (Principal):
-                Who is calling.
+                The caller.
     """
 
     if credentials is None:
@@ -198,7 +198,7 @@ async def get_principal(
             reason='This endpoint requires a bearer token.'
         )
 
-    # Use a constant-time comparison to protect the token.  Compare
+    # Use a constant-time comparison to protect the token. Compare
     # bytes, because the string comparison does not accept non-ASCII
     # characters.
     presented = credentials.credentials.encode('utf-8')
@@ -232,7 +232,7 @@ async def get_principal(
 def requires(
         *scopes: str
 ) -> Security:
-    """ Declare the scopes a route needs.
+    """ Return a dependency that requires scopes for a route.
 
         Args:
             *scopes (str):

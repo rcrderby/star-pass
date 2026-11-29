@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """ Response models for a preview.
 
-    The preview of the shifts a send would create.  'star_pass._preview'
+    The preview of the shifts a send would create. 'star_pass._preview'
     calculates the values.
 """
 
@@ -18,7 +18,7 @@ from ._schemas import ApiModel
 
 # The API publishes this docstring.
 class PreviewTotalsView(ApiModel):
-    """ What a send would do, totaled over the entire revision. """
+    """ The totals for the entire revision. """
 
     will_create: int = Field(
         description=(
@@ -49,10 +49,10 @@ class PreviewTotalsView(ApiModel):
 
 
 class PreviewRowView(ApiModel):
-    """ What one Amplify opportunity would receive. """
+    """ The shifts a send would create for one opportunity. """
 
     need_id: str = Field(
-        description='The Amplify need ID for the shifts.'
+        description="The opportunity's Amplify need ID."
     )
     title: str | None = Field(
         default=None,
@@ -98,9 +98,7 @@ class PreviewRowView(ApiModel):
 
 
 class SkippedShiftView(ApiModel):
-    """ One shift in the revision that Amplify already has. Each skipped
-        shift is listed by date and time.
-    """
+    """ A shift that is already in Amplify. """
 
     need_id: str = Field(
         description=(
@@ -119,7 +117,7 @@ class SkippedShiftView(ApiModel):
 
 
 class BlockerView(ApiModel):
-    """ One reason an event cannot become a shift. """
+    """ A reason an event cannot become a shift. """
 
     event_id: str = Field(
         description='The title of the event that cannot be sent.'
@@ -133,13 +131,13 @@ class BlockerView(ApiModel):
 
 
 class PreviewView(ApiModel):
-    """ What sending the current revision would create, grouped by
-        Amplify opportunity. Several categories may share one
+    """ The shifts a send would create for the current revision, grouped
+        by opportunity. More than one category may have the same
         opportunity.
 
-        The service reads every opportunity from Amplify to answer. The
-        totals do not include shifts already in Amplify. A send checks
-        Amplify again before it writes.
+        The service reads every opportunity from Amplify. The totals do
+        not include shifts already in Amplify. A send checks Amplify
+        again before it creates any shifts.
     """
 
     totals: PreviewTotalsView = Field(

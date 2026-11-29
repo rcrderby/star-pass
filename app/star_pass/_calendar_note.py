@@ -19,7 +19,7 @@ _BREAKS_AFTER = frozenset({
     'h2', 'h3', 'h4', 'h5', 'h6'
 })
 
-# The maximum length of a note.  The API returns every event's note.
+# The maximum length of a note. The API returns every event's note.
 NOTE_LIMIT = 1000
 
 # The elements whose contents are not included in a note.
@@ -54,7 +54,7 @@ class _Text(HTMLParser):
             tag: str,
             attrs: list
     ) -> None:
-        """ Break on a tag that stands alone, such as '<br>'. """
+        """ Start a new line for a tag with no content, such as '<br>'. """
 
         del attrs
 
@@ -69,7 +69,7 @@ class _Text(HTMLParser):
             self,
             tag: str
     ) -> None:
-        """ Break where a block of text ends. """
+        """ Start a new line after a block of text. """
 
         if tag in _NOT_PROSE:
             self.skipping = max(self.skipping - 1, 0)
@@ -82,7 +82,7 @@ class _Text(HTMLParser):
 def as_text(
         description: Optional[str]
 ) -> Optional[str]:
-    """ Return a calendar description as the text to store.
+    """ Convert a League Calendar description to text.
 
         Args:
             description (str | None):

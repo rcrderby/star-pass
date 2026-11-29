@@ -19,7 +19,7 @@ IMPORT_ROOT = 'app'
 
 
 def packages_on_disk() -> Set[str]:
-    """ Return every importable package under the import root. """
+    """ Return every Python package in 'app'. """
     return {
         str(
             path.parent.relative_to(REPOSITORY_ROOT)
@@ -29,7 +29,7 @@ def packages_on_disk() -> Set[str]:
 
 
 def build_configuration() -> dict:
-    """ Return the setuptools table from the project configuration. """
+    """ Return the setuptools settings from 'pyproject.toml'. """
     configuration = tomllib.loads(
         (REPOSITORY_ROOT / 'pyproject.toml').read_text(encoding='utf-8')
     )
@@ -54,7 +54,7 @@ def is_packaged(name: str) -> bool:
 
 
 def test_the_import_root_holds_packages() -> None:
-    # Check that this is not empty.  Otherwise, the next test would
+    # Check that this is not empty. Otherwise, the next test would
     # always pass.
     found = packages_on_disk()
 
@@ -80,7 +80,7 @@ def test_the_data_directories_are_not_packaged() -> None:
 
 
 def declared_dependencies() -> Set[str]:
-    """ Return the requirement files the package declares from. """
+    """ Return the requirements files in 'pyproject.toml'. """
     configuration = tomllib.loads(
         (REPOSITORY_ROOT / 'pyproject.toml').read_text(encoding='utf-8')
     )
@@ -93,7 +93,7 @@ def declared_dependencies() -> Set[str]:
 
 
 def pinned_in(name: str) -> Set[str]:
-    """ Return the packages one requirements file pins. """
+    """ Return the packages in a requirements file. """
     return {
         line.split('==')[0].strip().lower()
         for line in (REPOSITORY_ROOT / name).read_text(

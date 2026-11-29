@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-""" Tests for reading a job, and for what a restart does to one. """
+""" Tests for reading a job, and for restarting the service. """
 
 # pylint: disable=missing-function-docstring,missing-class-docstring
 
@@ -26,7 +26,7 @@ JOBS_PATH = f'{_defaults.API_VERSION_PREFIX}/jobs'
 
 
 def job_path(job_id: str) -> str:
-    """ Return the address of one job. """
+    """ Return the URL for a job. """
     return f'{JOBS_PATH}/{job_id}'
 
 
@@ -60,7 +60,7 @@ class TestReadingAJob:
         running_client: TestClient,
         job_id: str
     ) -> None:
-        # The contract is read by a browser and by generated clients.
+        # Browsers and generated clients use these names.
         document = running_client.get(job_path(job_id=job_id)).json()
 
         assert 'runId' in document
@@ -121,7 +121,7 @@ class TestWhatARestartDoesToAJob:
         job_id: str,
         start_service: Callable[[], Any]
     ) -> None:
-        # It was waiting on the process that is gone.
+        # The process that would have run the job has stopped.
         del service_database, jobs
 
         assert status_after_a_restart(

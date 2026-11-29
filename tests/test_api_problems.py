@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-""" Tests for the problem documents every failure is returned as.
+""" Tests for the problem documents in error responses.
 
     Each test adds a route that raises one exception.
 """
@@ -33,7 +33,7 @@ from star_pass_api._problems import (
 )
 
 # Constants
-# A response must not include this text.  Bandit reports names that look
+# A response must not include this text. Bandit reports names that look
 # like credentials.
 WITHHELD_REASON = 'connection refused for token abcd1234secret'
 
@@ -43,7 +43,9 @@ def fixture_raising_client(api: FastAPI) -> Callable[..., TestClient]:
     """ Return a function that adds a route that raises an exception. """
 
     def build(error: Exception) -> TestClient:
-        """ Return a client for a service whose route raises 'error'. """
+        """ Return a client for a service with a route that raises
+            'error'.
+        """
 
         @api.get('/raise')
         async def _raise() -> None:
@@ -154,7 +156,7 @@ class TestWhatACallerIsTold:
         self,
         raising_client: Callable[..., TestClient]
     ) -> None:
-        # The caller is the one who can fix it.
+        # The caller can correct this error.
         error = ValidationError('Row 4 has no need ID')
 
         document = raising_client(error).get('/raise').json()

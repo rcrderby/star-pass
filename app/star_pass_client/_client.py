@@ -2,7 +2,7 @@
 """ The client that uses the API service.
 
     The operations in '_operations.py' are generated from the API
-    specification.  Do not edit that file.
+    specification. Do not edit that file.
 """
 
 # Imports - Python Standard Library
@@ -24,7 +24,7 @@ PROBLEM_MEDIA_TYPE = 'application/problem+json'
 # The status code for a response with no body.
 NO_CONTENT = 204
 
-# The timeout for a response.  Streams have a separate timeout, because
+# The timeout for a response. Streams have a separate timeout, because
 # a job can be idle for several minutes.
 REQUEST_TIMEOUT_SECONDS = 30
 STREAM_TIMEOUT_SECONDS = 300
@@ -34,24 +34,24 @@ STREAM_ENCODING = 'utf-8'
 
 
 class ApiProblem(Exception):
-    """ A failure the service described.
+    """ An error that the service returned.
 
         Includes the problem document, because its reference identifies
         the error in the service's log.
 
         Attributes:
             status (int):
-                The response status.
+                The response's status code.
 
             title (str):
-                What went wrong, in a few words.
+                The error's title.
 
             detail (str, optional):
-                The reason, if the response has one.  A server error
+                The reason, if the response has one. A server error
                 does not include its reason.
 
             reference (str, optional):
-                The identifier the same failure is logged against.
+                The error's reference ID, which is also in the log.
 
             document (Dict[str, Any]):
                 The problem document.
@@ -62,14 +62,15 @@ class ApiProblem(Exception):
             status: int,
             document: Dict[str, Any]
     ) -> None:
-        """ Build the failure from the document the service returned.
+        """ Create the error from a problem document.
 
             Args:
                 status (int):
-                    The response status.
+                    The response's status code.
 
                 document (Dict[str, Any]):
-                    The problem document, or what could be read of it.
+                    The problem document, or the parts that could be
+                    read.
 
             Returns:
                 None.
@@ -100,19 +101,19 @@ class Client(OperationCaller, Operations):
             token: str,
             session: Optional[Session] = None
     ) -> None:
-        """ Point the client at a service and give it a credential.
+        """ Set the API address and token.
 
             Args:
                 base_url (str):
-                    Where the service is, without a trailing path.
+                    The API address, without a path.
 
                 token (str):
-                    The bearer token.  Send it only in the Authorization
+                    The bearer token. Send it only in the Authorization
                     header, because access logs can include query
                     strings.
 
                 session (Session, optional):
-                    The HTTP session.  Defaults to None, which creates
+                    The HTTP session. Defaults to None, which creates
                     one.
 
             Returns:
@@ -128,21 +129,22 @@ class Client(OperationCaller, Operations):
             path: str,
             **parameters: Any
     ) -> str:
-        """ Return the address of one operation.
+        """ Return an operation's URL.
 
             Escapes the path values, so that they cannot change the
             request's path.
 
             Args:
                 path (str):
-                    The templated path from the specification.
+                    The path from the specification, with its
+                    placeholders.
 
                 **parameters (Any):
-                    Values for the template's placeholders.
+                    The values for the placeholders.
 
             Returns:
                 url (str):
-                    The full address.
+                    The full URL.
         """
 
         filled = path.format(
@@ -158,7 +160,7 @@ class Client(OperationCaller, Operations):
             self,
             response: Response
     ) -> None:
-        """ Turn a failed response into a failure a caller can catch.
+        """ Raise an error for a response that was not successful.
 
             Args:
                 response (Response):
@@ -199,7 +201,7 @@ class Client(OperationCaller, Operations):
 
             Args:
                 operation (Operation):
-                    The call a generated method made.
+                    The operation's request.
 
             Raises:
                 ApiProblem:
@@ -245,10 +247,11 @@ class Client(OperationCaller, Operations):
                     The HTTP method.
 
                 path (str):
-                    The templated path from the specification.
+                    The path from the specification, with its
+                    placeholders.
 
                 **parameters (Any):
-                    Values for the template's placeholders.
+                    The values for the placeholders.
 
             Raises:
                 ApiProblem:

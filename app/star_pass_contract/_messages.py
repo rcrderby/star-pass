@@ -4,7 +4,7 @@
     The API service and the command line client's local mode both use
     these messages.
 
-    Messages are safe to show to users.  They include only run and job
+    Messages are safe to show to users. They include only run and job
     IDs, and counts.
 
     This module also selects the message for each refusal.
@@ -102,7 +102,7 @@ def already_working(
 def already_sent(
         run_id: str
 ) -> str:
-    """ Return what to say when a run has put shifts into Amplify.
+    """ Return the message for a run that sent shifts to Amplify.
 
         Args:
             run_id (str):
@@ -144,7 +144,7 @@ def run_was_sent(
 ) -> str:
     """ Return the message for sending a sent run again.
 
-        The same message the send uses.
+        A send also uses this message.
 
         Args:
             run_id (str):
@@ -163,7 +163,7 @@ def has_moved(
         changed: int,
         expected: int
 ) -> str:
-    """ Return what to say when a run changed since the caller read it.
+    """ Return the message for a run that changed after it was read.
 
         Args:
             run_id (str):
@@ -212,7 +212,7 @@ def collection_failed(
 def still_collecting(
         run_id: str
 ) -> str:
-    """ Return what to say when a run has not finished being collected.
+    """ Return the message for a run that is collecting events.
 
         Args:
             run_id (str):
@@ -265,10 +265,10 @@ def shift_count_moved(
 def why_not_change(
         run: Run
 ) -> Optional[str]:
-    """ Return why a run's events cannot be changed, if they cannot.
+    """ Return the reason a run may not be changed, or None.
 
-        Refuses a run that sent shifts to Amplify, partly or fully.
-        Both set 'sent_at'.
+        A run may not be changed if it sent any shifts to Amplify. Both
+        sent and partly sent runs set 'sent_at'.
 
         Args:
             run (Run):
@@ -276,7 +276,7 @@ def why_not_change(
 
         Returns:
             reason (str | None):
-                What to tell them, or None when the run may change.
+                The message, or None when the run may be changed.
     """
 
     if run.sent_at is not None:
@@ -288,21 +288,21 @@ def why_not_change(
 def why_not_send_run(
         run: Run
 ) -> Optional[str]:
-    """ Return why a run cannot be sent, judged from the run alone.
+    """ Return the reason a run's status does not allow a send, or None.
 
-        Refuses a run with an active job, a run that is collecting, a
-        run whose collection failed, and a sent run.  A partly sent run
-        may be sent, which creates its missing shifts.
+        Refuses a run that has an active job, is collecting events, had
+        a failed collection, or was fully sent. A partly sent run may be
+        sent, which creates only its missing shifts.
 
         Does not read Amplify.
 
         Args:
             run (Run):
-                The run being sent.
+                The run to send.
 
         Returns:
             reason (str | None):
-                What to tell them, or None when the run may be sent.
+                The message, or None when the run may be sent.
     """
 
     if run.active_job_id is not None:
@@ -314,7 +314,7 @@ def why_not_send_run(
     if run.status == RUN_STATUS_COLLECTING:
         return still_collecting(run_id=run.id)
 
-    # A run whose first collection failed has no events to send.  A send
+    # A run whose first collection failed has no events to send. A send
     # would set 'sent_at', and the run could not be deleted.
     if run.status == RUN_STATUS_FAILED:
         return collection_failed(run_id=run.id)
@@ -332,18 +332,18 @@ def why_not_send(
         will_create: int,
         expected: int
 ) -> Optional[str]:
-    """ Return why a run cannot be sent, if it cannot.
+    """ Return the reason a run may not be sent, or None.
 
-        Makes the 'why_not_send_run' checks, then refuses a run with
-        events that cannot become shifts, and a run whose shift count
-        differs from the count the caller confirmed.
+        Uses 'why_not_send_run', and then checks the events and the
+        number of shifts. The number must match the one that the caller
+        confirmed.
 
         Args:
             run (Run):
-                The run being sent.
+                The run to send.
 
             blocking (int):
-                How many of its events cannot become shifts.
+                The number of events that cannot become shifts.
 
             will_create (int):
                 The number of shifts a send would create, without the
@@ -354,7 +354,7 @@ def why_not_send(
 
         Returns:
             reason (str | None):
-                What to tell them, or None when the run may be sent.
+                The message, or None when the run may be sent.
     """
 
     refusal = why_not_send_run(run=run)
@@ -379,14 +379,14 @@ def not_interrupted(
         job_id: str,
         status: str
 ) -> str:
-    """ Return what to say when a job is not one that may be resumed.
+    """ Return the message for a job that may not be resumed.
 
         Args:
             job_id (str):
-                Job the caller asked about.
+                The job's ID.
 
             status (str):
-                Where it is.
+                The job's status.
 
         Returns:
             message (str):
@@ -403,22 +403,21 @@ def why_not_resume(
         job: Job,
         run: Run
 ) -> Optional[str]:
-    """ Return why a job cannot be resumed, if it cannot.
+    """ Return the reason a job may not be resumed, or None.
 
         Refuses a job that is not interrupted, and then a run with an
         active job.
 
         Args:
             job (Job):
-                The job being resumed.
+                The job to resume.
 
             run (Run):
-                The run it works on.
+                The job's run.
 
         Returns:
             reason (str | None):
-                What to tell them, or None when the job may be
-                resumed.
+                The message, or None when the job may be resumed.
     """
 
     if job.status != JOB_STATUS_INTERRUPTED:
@@ -436,7 +435,7 @@ def why_not_resume(
 def key_used_differently(
         run_id: str
 ) -> str:
-    """ Return what to say when a key was reused for another request.
+    """ Return the message for a key that another request used.
 
         Args:
             run_id (str):
@@ -481,7 +480,7 @@ def replay(
     """ Check a request that reuses an idempotency key.
 
         Refuses a key used for a different request, and a key whose
-        first request has not finished.  Otherwise, returns the first
+        first request has not finished. Otherwise, returns the first
         response.
 
         Args:
@@ -489,7 +488,7 @@ def replay(
                 The key's record.
 
             run_id (str):
-                The request's run.  A key used for a different run is
+                The request's run. A key used for a different run is
                 refused.
 
             fingerprint (str):
@@ -513,7 +512,7 @@ def replay(
 def sent_and_kept(
         run_id: str
 ) -> str:
-    """ Return what to say when a run that sent may not be deleted.
+    """ Return the message for a sent run that may not be deleted.
 
         Args:
             run_id (str):
@@ -532,7 +531,7 @@ def sent_and_kept(
 def why_not_delete(
         run: Run
 ) -> Optional[str]:
-    """ Return why a run cannot be deleted, if it cannot.
+    """ Return the reason a run may not be deleted, or None.
 
         Refuses a run with an active job, and a run that sent shifts to
         Amplify.
@@ -569,7 +568,7 @@ def why_not_recollect(
         changed: int,
         expected: int
 ) -> Optional[str]:
-    """ Return why a run cannot be collected again, if it cannot.
+    """ Return the reason a run may not be collected again, or None.
 
         Refuses a run with an active job, a run that sent shifts to
         Amplify, and a run whose change count differs from the count the
@@ -580,7 +579,7 @@ def why_not_recollect(
 
         Args:
             run (Run):
-                The run being collected again.
+                The run to collect again.
 
             changed (int):
                 The number of changes in its current revision.
@@ -590,8 +589,8 @@ def why_not_recollect(
 
         Returns:
             reason (str | None):
-                What to tell them, or None when the run may be
-                collected again.
+                The message, or None when the run may be collected
+                again.
     """
 
     if run.active_job_id is not None:

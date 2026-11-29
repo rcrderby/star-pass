@@ -15,7 +15,7 @@ from typing import Any, Dict, Iterable, Iterator, List, Optional
 # The fields to read, and the separator after a field's name.
 #
 # A comment starts with the separator, so its field name is empty and
-# the parser ignores it.  Keep-alive messages are comments.
+# the parser ignores it. Keep-alive messages are comments.
 EVENT_FIELD = 'event'
 DATA_FIELD = 'data'
 ID_FIELD = 'id'
@@ -42,7 +42,7 @@ class StreamEvent:
 
         Attributes:
             kind (str):
-                The event's name.  This is the kind of a job event, or
+                The event's name. This is the kind of a job event, or
                 the name of the last event in the stream.
 
             payload (Dict[str, Any]):
@@ -60,14 +60,14 @@ class StreamEvent:
 
 @dataclass
 class _Frame:
-    """ The fields of one frame, while it is still being read.
+    """ The fields of an incomplete frame.
 
         Attributes:
             kind (str, optional):
                 The 'event' field's value, or None.
 
             data (List[str]):
-                The 'data' lines, in order.  Several lines make one
+                The 'data' lines, in order. Several lines make one
                 value.
 
             identifier (str, optional):
@@ -82,7 +82,7 @@ class _Frame:
 def _parsed_identifier(
         identifier: Optional[str]
 ) -> Optional[int]:
-    """ Return a frame's identifier as the number it resumes from.
+    """ Return a frame's ID as a number.
 
         Args:
             identifier (str, optional):
@@ -94,7 +94,7 @@ def _parsed_identifier(
 
         Returns:
             identifier (int | None):
-                The identifier, or None when the frame had none.
+                The frame's ID, or None when it has none.
     """
 
     if identifier is None:
@@ -149,11 +149,11 @@ def _parsed_payload(
 def _dispatched(
         frame: _Frame
 ) -> Optional[StreamEvent]:
-    """ Return the event a completed frame describes, if it is one.
+    """ Return a frame's event, or None.
 
         Args:
             frame (_Frame):
-                The fields read since the last blank line.
+                The fields since the last blank line.
 
         Raises:
             StreamProtocolError:
@@ -161,7 +161,7 @@ def _dispatched(
 
         Returns:
             event (StreamEvent | None):
-                The event, or None for a frame with no data.  The
+                The event, or None for a frame with no data. The
                 specification ignores a frame with no data.
     """
 
@@ -179,14 +179,14 @@ def _read_field(
         frame: _Frame,
         line: str
 ) -> None:
-    """ Add one line of a frame to what has been read of it.
+    """ Add a line to an incomplete frame.
 
         Args:
             frame (_Frame):
-                The frame being read.
+                The incomplete frame.
 
             line (str):
-                A line that is not blank.  Comments are ignored.
+                A line that is not blank. Comments are ignored.
 
         Returns:
             None.
@@ -216,7 +216,7 @@ def _read_field(
 def events(
         lines: Iterable[str]
 ) -> Iterator[StreamEvent]:
-    """ Return what a stream reported, as it reports it.
+    """ Return a stream's events as they arrive.
 
         Ignores an incomplete frame at the end of the stream. A blank
         line marks the end of a frame.
@@ -231,7 +231,7 @@ def events(
 
         Yields:
             event (StreamEvent):
-                The events, in order.  Comments are ignored.
+                The events, in order. Comments are ignored.
     """
 
     frame = _Frame()

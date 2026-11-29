@@ -1,4 +1,4 @@
-/* Choosing a shift time.
+/* The field for a shift time.
  *
  * Lists every time in the day, in 15-minute steps.
  *
@@ -12,16 +12,16 @@ import { closeAnyPopover, Popover } from '../popover.js';
 const STEP = 15;
 const IN_A_DAY = 24 * 60;
 
-/* The design's width for the list. */
+/* The width of the list. */
 const WIDTH = 132;
 
 /* The last time in the day. A shift must end on the same day. */
 const LAST_MINUTE = IN_A_DAY - 1;
 
-/** Return a count of minutes as a clock reads it.
+/** Convert minutes since midnight to a time.
  *
- * @param {number} minutes Minutes since midnight.
- * @returns {string} `HH:MM`.
+ * @param {number} minutes The number of minutes since midnight.
+ * @returns {string} The time, as `HH:MM`.
  */
 function asClock(minutes) {
   const whole = ((minutes % IN_A_DAY) + IN_A_DAY) % IN_A_DAY;
@@ -31,10 +31,10 @@ function asClock(minutes) {
   return `${hours}:${rest}`;
 }
 
-/** Return a clock time as minutes since midnight.
+/** Convert a time to minutes since midnight.
  *
- * @param {string} clock `HH:MM`.
- * @returns {number|null} The minutes, or null when it is not a time.
+ * @param {string} clock The time, as `HH:MM`.
+ * @returns {number|null} The minutes, or null if the time is not valid.
  */
 function asMinutes(clock) {
   const parts = /^(\d{1,2}):(\d{2})$/.exec(clock.trim());
@@ -53,9 +53,9 @@ function asMinutes(clock) {
   return (hours * 60) + rest;
 }
 
-/** Return every time the list offers.
+/** Return the times in the list.
  *
- * @returns {Array<string>} The whole day, a step apart.
+ * @returns {Array<string>} The times in a day, at regular steps.
  */
 function everyStep() {
   const times = [];
@@ -67,13 +67,13 @@ function everyStep() {
   return times;
 }
 
-/** Put the list where the time it is showing is, as it opens.
+/** Scroll the list to the current time when it opens.
  *
  * Scrolls the list to the current time.
  *
  * Centers it, to show the times before and after it.
  *
- * @param {HTMLElement} panel The list, once it is on the page.
+ * @param {HTMLElement} panel The list, after it is added to the page.
  * @param {string} clock The field's value.
  * @returns {void}
  */
@@ -95,7 +95,7 @@ function showTime(panel, clock) {
     - ((panel.clientHeight - option.offsetHeight) / 2);
 }
 
-/** Return where a shift's end goes when its start is moved onto it.
+/** Return a shift's new end time after its start time changes.
  *
  * If the new start time is not before the end time, moves the end time
  * to keep the shift's length.
@@ -104,9 +104,9 @@ function showTime(panel, clock) {
  * time would be after 23:59, so that the service refuses the new start
  * time. Do not change the shift's length here.
  *
- * @param {string} shiftStart The start as it stands, `HH:MM`.
- * @param {string} shiftEnd The end as it stands.
- * @param {string} chosen The start that was chosen.
+ * @param {string} shiftStart The current start time, as `HH:MM`.
+ * @param {string} shiftEnd The current end time.
+ * @param {string} chosen The new start time.
  * @returns {string|null} The new end time, or null when it does not
  *     change.
  */
@@ -128,12 +128,12 @@ export function endFollowing(shiftStart, shiftEnd, chosen) {
   return landing > LAST_MINUTE ? null : asClock(landing);
 }
 
-/** Return a shift time field, and the list that opens beside it.
+/** Return a shift time field and its list of times.
  *
- * @param {Object} options What it edits.
- * @param {string} options.value The time now, as `HH:MM`.
- * @param {string} options.label What the field is called.
- * @param {boolean} options.busy Whether an edit is in flight.
+ * @param {Object} options The field's options.
+ * @param {string} options.value The current time, as `HH:MM`.
+ * @param {string} options.label The field's label.
+ * @param {boolean} options.busy Whether an edit is in progress.
  * @param {Function} options.onChoose Called once, with the new time.
  * @returns {HTMLElement} The field and its list.
  */
@@ -153,7 +153,7 @@ export function timeField({ value, label, busy, onChoose }) {
 
   /** Send one edit from this field.
    *
-   * @param {string} time What was chosen.
+   * @param {string} time The chosen time.
    * @returns {void}
    */
   function fire(time) {
@@ -188,9 +188,9 @@ export function timeField({ value, label, busy, onChoose }) {
     }
   }
 
-  /** Move the time by one step and show it, without committing.
+  /** Change the time that is shown, without saving it.
    *
-   * @param {number} steps How many steps, signed.
+   * @param {number} steps The number of steps, which may be negative.
    * @returns {void}
    */
   function nudge(steps) {

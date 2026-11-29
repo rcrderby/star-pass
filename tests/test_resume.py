@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-""" What running an interrupted job again actually runs.
+""" Tests for the functions that run resumed jobs.
 
-    Other tests cover the API.  These tests check that each kind of job
+    Other tests cover the API. These tests check that each kind of job
     runs the correct work.
 """
 
@@ -37,11 +37,11 @@ def fixture_recorded(
     seen: List[Tuple[str, dict]] = []
 
     def collecting(**parameters: Any) -> None:
-        """ Stand in for a collection. """
+        """ Replace the collection. """
         seen.append((JOB_KIND_COLLECT, parameters))
 
     def sending(**parameters: Any) -> None:
-        """ Stand in for a send. """
+        """ Replace the send. """
         seen.append((JOB_KIND_SEND, parameters))
 
     monkeypatch.setattr('star_pass._resume.collect', collecting)
@@ -56,10 +56,10 @@ def fixture_resuming(
     connection: sqlite3.Connection,
     run_id: str
 ) -> Callable[..., Any]:
-    """ Return a way to run what resuming a job of one kind runs. """
+    """ Return a function that resumes a kind of job. """
 
     def run(kind: str) -> Any:
-        """ Build a job of that kind and run what resuming it runs. """
+        """ Create a job of this kind, and resume it. """
         job = jobs.create(
             run_id=run_id,
             kind=kind,

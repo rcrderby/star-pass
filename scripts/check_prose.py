@@ -4,11 +4,11 @@
         python scripts/check_prose.py <path> [<path> ...]
         python scripts/check_prose.py --changed origin/main
 
-    A comment is short and describes the code as it is now.  It does not
-    include history, rejected alternatives or long explanations.
+    A comment is short and describes the code as it is now. It does not
+    include history, rejected alternatives, or long explanations.
 
     This checks the length of comments and docstrings, and looks for
-    phrases that describe history.  It cannot find every problem, so
+    phrases that describe history. It cannot find every problem, so
     reviewers must also check the style.
 
     Use '--changed <ref>' to check only the files that a branch changes.
@@ -29,18 +29,18 @@ MODULE_LIMIT = 20
 # and the other sections are not included.
 DOCSTRING_LIMIT = 12
 
-# Longest a run of consecutive comment lines may be.
+# The maximum number of lines in a comment.
 COMMENT_LIMIT = 10
 
-# Field blocks that end the prose of a docstring.
+# The sections that end a docstring's description.
 FIELDS = ('Args:', 'Returns:', 'Raises:', 'Attributes:', 'Yields:')
 
-# The start of a JSDoc tag, such as '@param'.  Like 'Args:', tags are
+# The start of a JSDoc tag, such as '@param'. Like 'Args:', tags are
 # not included.
 TAG = '@'
 
-# Phrases that describe history.  They are specific, so that other text
-# is not reported.  For example, 'the previous revision' and 'the
+# Phrases that describe history. They are specific, so that other text
+# is not reported. For example, 'the previous revision' and 'the
 # calendar no longer has' can describe a run, so 'the previous' is
 # reported only before one of these nouns.
 HISTORY = r'(?:approach|version|implementation|behaviou?r|code|' \
@@ -64,22 +64,22 @@ DECISION = re.compile(r'\(D\d+[^)]*\)|\bD\d+\b')
 # The characters that can start a line of a comment.
 MARKS = ('#', '*', '//', '/*', '"""')
 
-# What silences one line, for the exception that is genuinely one.
+# The text that skips the check for a line.
 ESCAPE = 'prose-ok'
 
-# The nodes a docstring can open.
+# The types of nodes that can have a docstring.
 DOCUMENTED = (
     ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef
 )
 
-# The file types to check.  Skip the generated client, because its
+# The file types to check. Skip the generated client, because its
 # generator contains the text.
 SUFFIXES = ('.py', '.js')
 SKIP = ('app/star_pass_client/_operations.py',)
 
 
 def _module_docstring_lines(text: str) -> int:
-    """ Return how many lines a module's docstring runs to.
+    """ Return the number of lines in a module's docstring.
 
         Args:
             text (str):
@@ -96,7 +96,7 @@ def _module_docstring_lines(text: str) -> int:
 
 
 def _prose_of(docstring: str) -> int:
-    """ Return how many lines of prose a docstring opens with.
+    """ Return the number of lines before a docstring's sections.
 
         Args:
             docstring (str):
@@ -104,7 +104,7 @@ def _prose_of(docstring: str) -> int:
 
         Returns:
             lines (int):
-                Lines before the first field block.
+                The number of lines before the first section.
     """
 
     head = docstring
@@ -117,7 +117,7 @@ def _prose_of(docstring: str) -> int:
 
 
 def _docstrings_too_long(path: Path, text: str) -> List[str]:
-    """ Return the Python docstrings that go on too long.
+    """ Return the Python docstrings that are too long.
 
         Args:
             path (Path):
@@ -128,7 +128,7 @@ def _docstrings_too_long(path: Path, text: str) -> List[str]:
 
         Returns:
             problems (List[str]):
-                One line per problem.
+                A line for each problem.
     """
 
     if path.suffix != '.py':
@@ -162,18 +162,18 @@ def _docstrings_too_long(path: Path, text: str) -> List[str]:
 
 
 def _limit_for(path: Path, start: int, first: bool, documents: bool) -> int:
-    """ Return how long this run of comment lines may be.
+    """ Return the maximum number of lines for a comment.
 
         The first comment in a JavaScript module has the same limit as a
-        module docstring.  A '/**' comment has the same limit as a
+        module docstring. A '/**' comment has the same limit as a
         function docstring.
 
         Args:
             path (Path):
-                The file the run is in.
+                The comment's file.
 
             start (int):
-                Line the run began on.
+                The comment's first line.
 
             first (bool):
                 True until the first comment ends.
@@ -193,7 +193,7 @@ def _limit_for(path: Path, start: int, first: bool, documents: bool) -> int:
 
 
 def _comments_too_long(path: Path, text: str) -> List[str]:
-    """ Return the runs of comment lines that go on too long.
+    """ Return the comments that are too long.
 
         Args:
             path (Path):
@@ -204,7 +204,7 @@ def _comments_too_long(path: Path, text: str) -> List[str]:
 
         Returns:
             problems (List[str]):
-                One line per problem.
+                A line for each problem.
     """
 
     problems = []
@@ -247,7 +247,7 @@ def _comments_too_long(path: Path, text: str) -> List[str]:
 
 
 def _docstring_lines(text: str) -> Set[int]:
-    """ Return the numbers of the lines inside a Python docstring.
+    """ Return the line numbers of a file's docstrings.
 
         Docstring lines do not start with a comment character, so find
         them with the 'ast' module.
@@ -258,7 +258,7 @@ def _docstring_lines(text: str) -> Set[int]:
 
         Returns:
             numbers (Set[int]):
-                Every line a docstring occupies.
+                The line numbers.
     """
 
     numbers: Set[int] = set()
@@ -293,7 +293,7 @@ def _narrates(path: Path, text: str) -> List[str]:
 
         Returns:
             problems (List[str]):
-                One line per problem.
+                A line for each problem.
     """
 
     problems = []
@@ -323,11 +323,11 @@ def _narrates(path: Path, text: str) -> List[str]:
 
 
 def check(path: Path) -> List[str]:
-    """ Return what is wrong with one file's prose.
+    """ Return the problems in a file's comments and docstrings.
 
         Args:
             path (Path):
-                The file to read.
+                The file to check.
 
         Returns:
             problems (List[str]):
@@ -344,15 +344,15 @@ def check(path: Path) -> List[str]:
 
 
 def changed(ref: str) -> List[Path]:
-    """ Return the files a branch has touched.
+    """ Return the files that a branch changes.
 
         Args:
             ref (str):
-                What to compare against, such as 'origin/main'.
+                The ref to compare with, such as 'origin/main'.
 
         Returns:
             paths (List[Path]):
-                The files worth checking.
+                The files to check.
     """
 
     # Find 'git' on the PATH, like the rest of this repository.
@@ -370,7 +370,7 @@ def changed(ref: str) -> List[Path]:
 
 
 def main(argv: List[str]) -> int:
-    """ Check what was named and say what is wrong with it.
+    """ Check the files, and print any problems.
 
         Args:
             argv (List[str]):

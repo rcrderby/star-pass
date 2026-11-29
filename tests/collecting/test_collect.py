@@ -426,7 +426,8 @@ class TestOneListingTimedTwoWays:
         self,
         collect_run: Callable[..., Any]
     ) -> None:
-        """ Collect a window two categories time one need in.
+        """ Collect events from two categories with the same need ID and
+            different times.
 
             These categories use the same opportunity with different
             offsets.

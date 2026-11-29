@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-""" The event, the role and the model the editing tests are written against.
+""" The event, role, and data model for the editing tests.
 
     Events and data models for 'test_editing' and 'test_event_edited'.
 """
@@ -46,7 +46,7 @@ def a_role(
 
 
 def an_event(**overrides: Any) -> Event:
-    """ Return the event these tests are written against.
+    """ Return the default event for these tests.
 
         The title, category, and role match the data model in these
         tests.
@@ -71,10 +71,10 @@ def two_categories(
     offset_end: int = 30,
     max_length: Optional[int] = 165
 ) -> Dict[str, Any]:
-    """ Return a model with the collected category and one more.
+    """ Return a data model with the collected category and another one.
 
         Has the event's category, and a second category with a different
-        opportunity.  Tests can change the second category's offsets.
+        opportunity. Tests can change the second category's offsets.
     """
     return {
         'adult_game': a_category(need_ids=[a_need()]),
@@ -126,7 +126,7 @@ def install_model(
 
 @pytest.fixture(name='edit')
 def fixture_edit(shift_model: Callable[..., None]) -> Callable[..., Any]:
-    """ Return a way to apply operations to a set of events. """
+    """ Return a function that applies operations to events. """
 
     def run(
         operations: List[Operation],

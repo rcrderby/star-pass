@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-""" Marking where a run has got to, and going back to a mark.
+""" Save revisions, and revert to them.
 
-    An edit changes a run's current revision.  Sealing saves the current
-    revision and adds a copy to edit.  Reverting adds a copy of an
+    An edit changes a run's current revision. Saving keeps the current
+    revision and adds a copy to edit. Reverting adds a copy of an
     earlier revision to edit.
 
-    Sealing and reverting do not change or delete earlier revisions.
+    Saving and reverting do not change or delete earlier revisions.
 
-    Reverting to revision 1 removes the events a user added.  Revision 1
-    includes edits made before it was sealed.  To read the calendar
-    again, collect the run again.
+    Reverting to revision 1 removes the events a user added. Revision 1
+    includes edits made before it was saved. To read the calendar again,
+    collect the run again.
 """
 
 # Imports - Python Standard Library
@@ -24,10 +24,10 @@ from ._records import Revision
 from ._repository import EventRepository, RevisionRepository, RunRepository
 
 # Constants
-# The revision from the run's first collection.  Reverting to it also
+# The revision from the run's first collection. Reverting to it also
 # removes the events a user added.
 #
-# Includes the edits made before the first seal.
+# Includes the edits made before the first save.
 COLLECTED_REVISION = 1
 
 # Module logger
@@ -41,15 +41,15 @@ def seal(
     """ Save a run's current revision, and add a copy to edit.
 
         Does not add a change log entry, because that would count as a
-        change in the new revision.  The idempotency key's record
-        includes who sealed the revision.
+        change in the new revision. The idempotency key's record
+        includes who saved the revision.
 
         Args:
             connection (sqlite3.Connection):
-                Connection to write on.
+                The database connection to write to.
 
             run_id (str):
-                Run to seal the current revision of.
+                The ID of the run to save a revision of.
 
         Raises:
             ValidationError:
@@ -97,24 +97,24 @@ def revert(
 ) -> Optional[Revision]:
     """ Add a copy of an earlier revision, and make it current.
 
-        Adds one revision, and does not delete any revisions.  It does
-        not need to seal the current revision first.
+        Adds one revision, and does not delete any revisions. It does
+        not need to save the current revision first.
 
-        Reverting to revision 1 removes the events a user added.  They
+        Reverting to revision 1 removes the events a user added. They
         can be added again, because they are still in the list of
         uncollected events.
 
-        Revision 1 includes the edits made before it was sealed.
+        Revision 1 includes the edits made before it was saved.
 
         Args:
             connection (sqlite3.Connection):
-                Connection to write on.
+                The database connection to write to.
 
             run_id (str):
                 The run to revert.
 
             number (int):
-                Revision to go back to the contents of.
+                The number of the revision to copy.
 
         Raises:
             ValidationError:
@@ -163,13 +163,13 @@ def _drop_hand_added(
 
         Args:
             connection (sqlite3.Connection):
-                Connection to write on.
+                The database connection to write to.
 
             run_id (str):
-                Run the revision belongs to.
+                The run's ID.
 
             revision (int):
-                Revision to remove them from.
+                The number of the revision to remove them from.
 
         Raises:
             UpstreamError:

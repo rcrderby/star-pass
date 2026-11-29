@@ -19,7 +19,7 @@ classifiers = [
   "Private :: Do Not Upload",
   "Programming Language :: Python :: 3.14"
 ]
-description = "Tool to automate manual volunteer management in Galaxy Digital Amplify."
+description = "Automates Amplify volunteer shift management using events in the League Calendar."
 dynamic = ["dependencies", "version"]
 name = "star-pass"
 readme = "README.md"

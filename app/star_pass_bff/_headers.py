@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """ The security headers for the service's responses.
 
-    The Caddyfile sets the same three headers.  This module also sets
+    The Caddyfile sets the same three headers. This module also sets
     them so that they apply when the service runs without Caddy.
 
     The Content-Security-Policy protects the 'href' values in
@@ -30,7 +30,7 @@ CONTENT_SECURITY_POLICY = (
     "frame-ancestors 'none'"
 )
 
-# The security headers.  The Caddyfile must set the same values.
+# The security headers. The Caddyfile must set the same values.
 SECURITY_HEADERS: Dict[str, str] = {
     'Content-Security-Policy': CONTENT_SECURITY_POLICY,
     # Stops a browser from guessing a response's content type.
@@ -43,7 +43,7 @@ SECURITY_HEADERS: Dict[str, str] = {
 def add_security_headers(
         api: FastAPI
 ) -> None:
-    """ Set the policy on every response the service makes.
+    """ Set the security headers on every response.
 
         Args:
             api (FastAPI):

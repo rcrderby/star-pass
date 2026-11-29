@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """ The repository for titles the data model did not match.
 
-    Each row is **one sighting** of a title.  A run records each title
-    once, and a sighting without a run always adds a row.  A title's
+    Each row is **one sighting** of a title. A run records each title
+    once, and a sighting without a run always adds a row. A title's
     entry includes its number of sightings.
 
-    Do not update rows.  Delete all of a title's rows together, so that
+    Do not update rows. Delete all of a title's rows together, so that
     its count is correct.
 """
 
@@ -20,7 +20,7 @@ from .._records import UnmatchedTitle
 from ._common import insert_statement, Repository, utc_now
 
 # Constants
-# Columns a sighting is written with.
+# The columns for a sighting.
 UNMATCHED_COLUMNS = (
     'calendar',
     'title',
@@ -52,15 +52,15 @@ logger = get_logger(__name__)
 def _to_unmatched(
         row: sqlite3.Row
 ) -> UnmatchedTitle:
-    """ Build an unmatched title from a row.
+    """ Create an unmatched title from a row.
 
         Args:
             row (sqlite3.Row):
-                A grouped row of sightings.
+                A row with a title's grouped sightings.
 
         Returns:
             unmatched (UnmatchedTitle):
-                The title the row describes.
+                The unmatched title.
     """
 
     return UnmatchedTitle(
@@ -73,7 +73,7 @@ def _to_unmatched(
 
 
 class UnmatchedTitleRepository(Repository):
-    """ Titles the data model did not match, and how often.
+    """ Store titles the data model did not match, and their sightings.
 
         Adds sightings, and returns one entry for each title.
     """
@@ -85,7 +85,7 @@ class UnmatchedTitleRepository(Repository):
             principal_id: str,
             run_id: Optional[str] = None
     ) -> UnmatchedTitle:
-        """ Record one sighting of a title the model did not match.
+        """ Record a sighting of an unmatched title.
 
             A run records each title only once, so that collecting the
             run again does not increase the title's count.
@@ -95,13 +95,13 @@ class UnmatchedTitleRepository(Repository):
                     The title's calendar.
 
                 title (str):
-                    The title, as the calendar gave it.
+                    The title, exactly as it is in the League Calendar.
 
                 principal_id (str):
-                    Who recorded it.
+                    The ID of the user who recorded the sighting.
 
                 run_id (str, optional):
-                    The sighting's run.  Defaults to None.
+                    The sighting's run. Defaults to None.
 
             Raises:
                 UpstreamError:
@@ -152,7 +152,7 @@ class UnmatchedTitleRepository(Repository):
 
             Args:
                 run_id (str | None):
-                    The run's ID.  None always returns False.
+                    The run's ID. None always returns False.
 
                 calendar (str):
                     The title's calendar.
@@ -187,18 +187,18 @@ class UnmatchedTitleRepository(Repository):
             calendar: str,
             title: str
     ) -> Optional[UnmatchedTitle]:
-        """ Return one title's sightings, counted.
+        """ Return a title and its number of sightings.
 
             Args:
                 calendar (str):
                     The title's calendar.
 
                 title (str):
-                    The title to read.
+                    The title.
 
             Raises:
                 UpstreamError:
-                    If it cannot be read.
+                    If the event cannot be read.
 
             Returns:
                 unmatched (UnmatchedTitle | None):
@@ -222,17 +222,17 @@ class UnmatchedTitleRepository(Repository):
             calendar: str,
             title: str
     ) -> int:
-        """ Delete every sighting of one title in one calendar.
+        """ Delete all of a title's sightings in one calendar.
 
-            Deletes all of the title's sightings.  The caller decides
+            Deletes all of the title's sightings. The caller decides
             which titles to delete.
 
             Args:
                 calendar (str):
-                    Calendar the title was seen in.
+                    The calendar's key.
 
                 title (str):
-                    The title to forget.
+                    The title.
 
             Raises:
                 UpstreamError:
@@ -240,7 +240,7 @@ class UnmatchedTitleRepository(Repository):
 
             Returns:
                 removed (int):
-                    How many sightings were deleted.
+                    The number of deleted sightings.
         """
 
         cursor = execute(
@@ -255,18 +255,18 @@ class UnmatchedTitleRepository(Repository):
         return cursor.rowcount
 
     def list_all(self) -> List[UnmatchedTitle]:
-        """ Return every title the model has not matched, newest first.
+        """ Return the unmatched titles, newest to oldest.
 
             Args:
                 None.
 
             Raises:
                 UpstreamError:
-                    If they cannot be read.
+                    If the jobs cannot be read.
 
             Returns:
                 unmatched (List[UnmatchedTitle]):
-                    One entry per title in a calendar.
+                    An entry for each title in each calendar.
         """
 
         rows = query(

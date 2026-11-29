@@ -50,7 +50,7 @@ const TIMES_OFFSET = (
   + 'automatically.'
 );
 
-/* Shown instead of the editing hint when the run has sent shifts. */
+/* The message when the run has sent shifts. */
 const LOCKED = (
   'This run sent shifts to Amplify, and its events may not be changed. '
   + 'The Sent tab lists the shifts this run created. The change log '
@@ -78,7 +78,7 @@ const HOLDS_NOTHING = (
  * that are shown. */
 const SELECT_ALL = 'Select all shown';
 
-/* On the control that puts the table back to the whole run. */
+/* The label of the button that clears the search and filters. */
 const CLEAR_FILTERS = 'Clear filters';
 
 /* The names of the tabs. 'main.js' uses them to find each tab's
@@ -116,11 +116,11 @@ function narrowed(state) {
   );
 }
 
-/** Return the events a filter and a search leave showing.
+/** Return the events that match the search and filters.
  *
- * @param {Array<Object>} events Every event in the revision.
+ * @param {Array<Object>} events The revision's events.
  * @param {Object} state The screen's state.
- * @returns {Array<Object>} What to draw.
+ * @returns {Array<Object>} The events to show.
  */
 function showing(events, state) {
   const wanted = state.search.trim().toLowerCase();
@@ -178,7 +178,7 @@ function insteadOfTable(state) {
 /** Return the toolbar above the table.
  *
  * @param {Object} state The screen's state.
- * @param {number} shown How many events survive the filters.
+ * @param {number} shown The number of matching events.
  * @param {Object} handlers The event handlers.
  * @returns {HTMLElement} The toolbar.
  */
@@ -198,7 +198,7 @@ function toolbar(state, shown, handlers) {
     'div',
     { class: 'toolbar card elev-sm' },
 
-    /* Select-all is only for a run that may be changed. */
+    /* Show 'Select all' only if the run may be changed. */
     state.run.mayChange === false ? null : el(
       'button',
       {
@@ -283,7 +283,7 @@ export class ReviewScreen {
    *     calendar's categories.
    * @param {string} [answers.view] The tab to show. Defaults to the
    *     run's events.
-   * @param {Object} handlers What the screen's exits do.
+   * @param {Object} handlers The screen's handlers.
    * @param {Function} handlers.onView Changes the address to a tab's
    *     address. Do not change tabs in another way.
    * @param {Function} handlers.onCollectNew Opens the drawer to collect
@@ -318,7 +318,7 @@ export class ReviewScreen {
       notedKeys: new Set(),
       reading: false,
 
-      /* The Sent tab's shifts, read when the tab first opens. */
+      /* The sent shifts, which are read when the Sent tab first opens. */
       sent: null,
       readingSent: false
     };
@@ -399,7 +399,7 @@ export class ReviewScreen {
     };
   }
 
-  /** Redraw whichever tab is showing, leaving the header alone.
+  /** Update the current tab, but not the header.
    *
    * @returns {void}
    */
@@ -419,7 +419,7 @@ export class ReviewScreen {
     this.drawShifts();
   }
 
-  /** Redraw the run's own rows.
+  /** Update the run's events.
    *
    * @returns {void}
    */
@@ -580,7 +580,7 @@ export class ReviewScreen {
     this.measureHeaderTravel();
   }
 
-  /** Say how far the header may scroll before its actions stay put.
+  /** Set how far the header scrolls before its buttons stay in place.
    *
    * Everything above the header's last row scrolls off the screen. Two
    * CSS properties have the position of that row and the space for the
@@ -640,7 +640,7 @@ export class ReviewScreen {
     );
   }
 
-  /** Draw the Not collected tab, and read it if it has not been read.
+  /** Show the Not Collected tab, and read its events if needed.
    *
    * Never show the loading message and an error together.
    *
@@ -670,17 +670,17 @@ export class ReviewScreen {
     this.panel.replaceChildren();
   }
 
-  /** Return a tab's refusal, loading message, and retry button.
+  /** Return a tab's error, loading message, and retry button.
    *
-   * The loading message and the retry button never show together.
+   * Do not show the loading message and the retry button together.
    *
-   * @param {Object} read The state of the request.
+   * @param {Object} read The request's state.
    * @param {boolean} read.reading Whether the request is in progress.
    * @param {boolean} read.readable Whether the data has loaded.
    * @param {string} read.words The loading message.
-   * @param {Function} read.onRetry What the retry button does.
-   * @returns {Array<HTMLElement|null>} The three parts, each null when
-   *     it does not apply.
+   * @param {Function} read.onRetry Sends the request again.
+   * @returns {Array<HTMLElement|null>} The three elements. Each one may
+   *     be null.
    */
   readingParts({ reading, readable, words, onRetry }) {
     const { refusal } = this.state;
@@ -710,7 +710,7 @@ export class ReviewScreen {
     ];
   }
 
-  /** Draw the Sent tab.
+  /** Show the Sent tab.
    *
    * @returns {void}
    */
@@ -728,11 +728,11 @@ export class ReviewScreen {
       sent === null ? null : sentView(this.state)
     );
 
-    /* The change log does not show on this tab. */
+    /* Do not show the change log on this tab. */
     this.panel.replaceChildren();
   }
 
-  /** Read the Sent tab's shifts.
+  /** Read the sent shifts.
    *
    * @returns {Promise<void>} Resolves after the tab displays.
    */
@@ -755,7 +755,7 @@ export class ReviewScreen {
     }
   }
 
-  /** Return the header, built against what the screen now shows.
+  /** Return the header for the screen's current state.
    *
    * @returns {HTMLElement} The header.
    */
@@ -793,7 +793,7 @@ export class ReviewScreen {
     });
   }
 
-  /** Put the header back, built against what the screen now shows.
+  /** Update the header for the screen's current state.
    *
    * Call this only when the tab or the revisions change. Redrawing the
    * header closes any open panel in it.
@@ -808,7 +808,7 @@ export class ReviewScreen {
     this.measureHeaderTravel();
   }
 
-  /** Put the line under the run label back in step with the rows.
+  /** Update the text below the run's name.
    *
    * Update this text after an edit changes the number of events or
    * shifts. Do not redraw the header, because that would close any open
@@ -824,11 +824,11 @@ export class ReviewScreen {
     }
   }
 
-  /** Show one of the two tabs.
+  /** Open a tab.
    *
    * Redraws the header to show the selected tab.
    *
-   * @param {string} view Which tab.
+   * @param {string} view The tab's name.
    * @returns {void}
    */
   setView(view) {
@@ -838,7 +838,7 @@ export class ReviewScreen {
 
     this.state.view = view;
 
-    /* A refusal is about the tab it happened on. */
+    /* Show an error only on its own tab. */
     this.state.refusal = null;
 
     this.renderHeader();
@@ -853,7 +853,7 @@ export class ReviewScreen {
     }
   }
 
-  /** Draw the whole screen.
+  /** Show the screen's content.
    *
    * @returns {void}
    */
@@ -883,8 +883,8 @@ export class ReviewScreen {
    * Create a new key for each edit, and never reuse it for another
    * edit. Reuse a key only to retry the same request.
    *
-   * @param {Array<Object>} operations What to do, in order.
-   * @returns {Promise<void>} When the screen has redrawn.
+   * @param {Array<Object>} operations The operations, in order.
+   * @returns {Promise<void>} Resolves after the screen is updated.
    */
   async edit(operations) {
     if (this.state.busy) {
@@ -907,7 +907,7 @@ export class ReviewScreen {
       this.state.events = answer.events;
       this.state.run.log = [...this.state.run.log, ...answer.log];
 
-      /* An event the edit removed cannot stay selected. */
+      /* Remove any deleted events from the selection. */
       const alive = new Set(answer.events.map((each) => each.id));
 
       this.state.selection = new Set(
@@ -922,12 +922,12 @@ export class ReviewScreen {
     }
   }
 
-  /** Seal the current revision.
+  /** Save the current revision.
    *
-   * Reads the list of revisions again, because the sealed revision is
-   * no longer the current one.
+   * Reads the list of revisions again, because the saved revision is no
+   * longer the current one.
    *
-   * @returns {Promise<void>} When the header has redrawn.
+   * @returns {Promise<void>} Resolves after the header is updated.
    */
   async seal() {
     if (this.state.busy) {
@@ -962,8 +962,8 @@ export class ReviewScreen {
    *
    * Adds one revision, and does not change the others.
    *
-   * @param {number} number Which revision to go back to.
-   * @returns {Promise<void>} When the screen has redrawn.
+   * @param {number} number The number of the revision to copy.
+   * @returns {Promise<void>} Resolves after the screen is updated.
    */
   async revertTo(number) {
     if (this.state.busy) {
@@ -1021,12 +1021,12 @@ export class ReviewScreen {
     this.state.notedKeys = new Set();
   }
 
-  /** Remember why a call was refused, in the shape the notice reads.
+  /** Save an error to show it.
    *
    * Uses the service's reason, if there is one. Logs any other error,
    * and shows a message for it.
    *
-   * @param {Error} error What came back.
+   * @param {Error} error The error.
    * @param {string} said The action that failed, as a sentence.
    * @returns {void}
    */
@@ -1051,7 +1051,7 @@ export class ReviewScreen {
    * Each key has the calendar and the title, because each calendar has
    * its own categories.
    *
-   * @param {Array<Object>} noted The entries, newest sighting first.
+   * @param {Array<Object>} noted The entries, newest to oldest.
    * @returns {void}
    */
   rememberNoted(noted) {
@@ -1093,12 +1093,12 @@ export class ReviewScreen {
     }
   }
 
-  /** Pull one event the search missed into the run.
+  /** Add an uncollected event to the run.
    *
    * Does not need a key, because an event that is already in the
    * revision is refused.
    *
-   * @param {string} eventId Which uncollected entry to pull in.
+   * @param {string} eventId The uncollected event's ID.
    * @returns {Promise<void>} Resolves after the tab displays.
    */
   async addFromWindow(eventId) {
@@ -1130,11 +1130,12 @@ export class ReviewScreen {
     }
   }
 
-  /** Record one title the data model did not match.
+  /** Record a sighting of an unmatched title.
    *
    * Does not need a key, because a run records each title once.
    *
-   * @param {string} title The title, as the calendar gave it.
+   * @param {string} title The title, exactly as it is in the League
+   *     Calendar.
    * @returns {Promise<void>} Resolves after the tab displays.
    */
   async noteTitle(title) {
@@ -1173,7 +1174,7 @@ export class ReviewScreen {
 
   /** Add an event to the selection, or remove it.
    *
-   * @param {string} eventId Which event.
+   * @param {string} eventId The event's ID.
    * @returns {void}
    */
   toggleSelected(eventId) {
@@ -1186,7 +1187,7 @@ export class ReviewScreen {
     this.redraw();
   }
 
-  /** Empty the selection.
+  /** Clear the selection.
    *
    * @returns {void}
    */
@@ -1197,9 +1198,9 @@ export class ReviewScreen {
     }
   }
 
-  /** Collapse a day's group, or open it again.
+  /** Open or close a day's group.
    *
-   * @param {string} day Which day.
+   * @param {string} day The day, as an ISO date.
    * @returns {void}
    */
   toggleDay(day) {

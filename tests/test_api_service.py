@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-""" Tests for the service skeleton: health, and the shape of the API. """
+""" Tests for the API service's health check and application. """
 
 # pylint: disable=missing-function-docstring,missing-class-docstring
 
@@ -58,7 +58,7 @@ class TestTheGeneratedSpecification:
         self,
         client: TestClient
     ) -> None:
-        # 3.1 is the version that reads JSON Schema as JSON Schema.
+        # OpenAPI 3.1 supports the full JSON Schema format.
         specification = client.get(_defaults.API_OPENAPI_PATH).json()
 
         assert specification['openapi'].startswith('3.1')
@@ -135,7 +135,7 @@ class TestWhatStartingUpDoes:
     ) -> None:
         # A failure must not stop the service.
         def refuse(*_args: Any, **_kwargs: Any) -> None:
-            """ Fail the way a locked database does. """
+            """ Raise the error for a locked database. """
             raise RuntimeError('the database is locked')
 
         monkeypatch.setattr('star_pass_api._app.sweep', refuse)
@@ -148,13 +148,13 @@ class TestWhatStartingUpDoes:
         monkeypatch: pytest.MonkeyPatch,
         start_service: Callable[[], Any]
     ) -> None:
-        # The first call is at startup.  Wait for the second, which
+        # The first call is at startup. Wait for the second, which
         # shows that the task repeats.
         swept = Event()
         calls = []
 
         async def record() -> None:
-            """ Count a sweep, and say when a second one happened. """
+            """ Count each retention check, and report the second one. """
             calls.append(1)
 
             if len(calls) > 1:

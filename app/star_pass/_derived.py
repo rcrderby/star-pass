@@ -31,14 +31,14 @@ def shift_identity(
 
         Args:
             event (Event):
-                The event the shift comes from.
+                The shift's event.
 
             role (EventRole):
-                The opportunity the shift is created under.
+                The shift's opportunity.
 
         Returns:
             identity (ShiftIdentity):
-                Need ID, date, start and end.
+                The need ID, date, start time, and end time.
     """
 
     return (
@@ -52,11 +52,11 @@ def shift_identity(
 def _minutes_of_day(
         time_of_day: str
 ) -> int:
-    """ Return a time of day as minutes since midnight.
+    """ Convert a time to minutes since midnight.
 
         Args:
             time_of_day (str):
-                A 24-hour time, as the records store one.
+                A 24-hour time.
 
         Raises:
             ValueError:
@@ -64,7 +64,7 @@ def _minutes_of_day(
 
         Returns:
             minutes (int):
-                Minutes from midnight to that time.
+                The number of minutes since midnight.
     """
 
     parsed = datetime.strptime(time_of_day, SIMPLE_TIME_FORMAT)
@@ -76,7 +76,7 @@ def minutes_between(
         start: str,
         end: str
 ) -> int:
-    """ Return how many minutes separate two times of day.
+    """ Return the number of minutes between two times.
 
         Use this function for both the length shown to users and the
         duration sent to Amplify.
@@ -85,18 +85,18 @@ def minutes_between(
 
         Args:
             start (str):
-                A 24-hour time, as the records store one.
+                A 24-hour time.
 
             end (str):
                 The later time.
 
         Raises:
             ValueError:
-                If either value is not a time.
+                If either time is not valid.
 
         Returns:
             minutes (int):
-                Minutes from the first to the second.
+                The number of minutes.
     """
 
     return (
@@ -108,7 +108,7 @@ def minutes_between(
 def shift_length(
         event: Event
 ) -> int:
-    """ Return how long the shift an event creates lasts, in minutes.
+    """ Return the length of an event's shift, in minutes.
 
         Amplify uses a start time and a duration.
 
@@ -116,7 +116,7 @@ def shift_length(
 
         Args:
             event (Event):
-                The event to measure.
+                The event to check.
 
         Raises:
             ValueError:
@@ -124,7 +124,7 @@ def shift_length(
 
         Returns:
             minutes (int):
-                The shift's length.  The shift cannot be sent unless
+                The shift's length. The shift cannot be sent unless
                 this is more than 0.
     """
 
@@ -137,7 +137,8 @@ def shift_length(
 def capping_maximum(
         event: Event
 ) -> Optional[int]:
-    """ Return the maximum that shortened an event's shift, if one did.
+    """ Return the maximum length that shortened an event's shift, or
+        None.
 
         Compares the shift with the length from the calendar times and
         the offsets.
@@ -149,7 +150,7 @@ def capping_maximum(
 
         Args:
             event (Event):
-                The event to examine.
+                The event to check.
 
         Raises:
             ValueError:
@@ -222,7 +223,7 @@ def repeated(
 def may_unassign(
         event: Event
 ) -> bool:
-    """ Return whether an event can be put back to unassigned.
+    """ Return whether an event's opportunity can be removed.
 
         Returns True only if the collection did not match the event to a
         category.
@@ -232,11 +233,11 @@ def may_unassign(
 
         Args:
             event (Event):
-                The event to examine.
+                The event to check.
 
         Returns:
             allowed (bool):
-                Whether the row may be unassigned.
+                Whether the opportunity can be removed.
     """
 
     return event.collected_category is None
@@ -245,18 +246,18 @@ def may_unassign(
 def blocks_the_run(
         event: Event
 ) -> bool:
-    """ Return whether an event stops the run being sent.
+    """ Return whether an event blocks the send.
 
-        Returns True if the event has no roles.  An event with an
+        Returns True if the event has no roles. An event with an
         unmatched title, or a category with no need IDs, has no roles.
 
         Args:
             event (Event):
-                The event to examine.
+                The event to check.
 
         Returns:
             blocking (bool):
-                Whether the event blocks the run.
+                Whether the event blocks the send.
     """
 
     return not event.roles

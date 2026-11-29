@@ -200,12 +200,12 @@ class TestWhatTheWindowHeldAndTheRunLeftOut:
 
 
 class TestAnEventNobodyLookedFor:
-    # These events are returned only when there is no search term.  Only
+    # These events are returned only when there is no search term. Only
     # these can be added to a run.
 
     @pytest.fixture(name='searched_run')
     def fixture_searched_run(self, runs: RunRepository) -> str:
-        """ Return a run on a calendar searched for terms.
+        """ Return a run for a calendar with search terms.
 
             'practices' has two search terms, so it is also read without
             one.
@@ -271,7 +271,7 @@ class TestAnEventNobodyLookedFor:
         searched_run: str,
         uncollected: UncollectedRepository
     ) -> None:
-        # This event has two reasons.  The stored reason must prevent it
+        # This event has two reasons. The stored reason must prevent it
         # from being added.
         collect_run(
             items=[an_item()],

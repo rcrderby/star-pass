@@ -25,7 +25,7 @@ CALENDAR_HEADERS = (
 # The text for a calendar with an empty search term.
 EVERYTHING = 'all events'
 
-# How the terms a calendar is searched for are joined.
+# The text between search terms.
 TERM_GAP = ', '
 
 # The heading for the calendars.
@@ -34,7 +34,7 @@ CALENDARS_HEADING = 'CALENDARS'
 # The heading for the retention policy.
 RETENTION_HEADING = 'RETENTION'
 
-# The text for each retention period.  Each period starts at a different
+# The text for each retention period. Each period starts at a different
 # event.
 JOB_LOG_RETENTION = '{days} after a job finishes'
 REVISION_RETENTION = '{days} after a run is last changed'
@@ -50,7 +50,7 @@ SENT_RETENTION = 'retained to prevent duplicate shifts'
 WORKING = 'working'
 NOT_WORKING = 'not working'
 
-# How each calendar is named in a League Calendar credential test.
+# The text for each calendar in a League Calendar key test.
 CALENDAR_LABEL = '{calendar} calendar'
 
 # The text for a credential's last four characters.
@@ -73,7 +73,7 @@ NOTHING_UNMATCHED = (
 def searched_for(
         calendar: Dict[str, Any]
 ) -> str:
-    """ Return what a calendar's window is searched for.
+    """ Return the text for a calendar's search terms.
 
         Args:
             calendar (Dict[str, Any]):
@@ -81,7 +81,7 @@ def searched_for(
 
         Returns:
             text (str):
-                The terms, or what an empty one means.
+                The search terms, or the text for a calendar with none.
     """
 
     terms = [term for term in calendar['searchTerms'] if term]
@@ -95,7 +95,7 @@ def searched_for(
 def calendar_row(
         calendar: Dict[str, Any]
 ) -> List[str]:
-    """ Return one calendar as a row.
+    """ Return a calendar as a row.
 
         Args:
             calendar (Dict[str, Any]):
@@ -103,7 +103,7 @@ def calendar_row(
 
         Returns:
             row (List[str]):
-                One value per column in 'CALENDAR_HEADERS'.
+                A value for each column in 'CALENDAR_HEADERS'.
     """
 
     return [
@@ -119,7 +119,7 @@ def excluded_text(
 
         Args:
             terms (Sequence[str]):
-                The terms, as the contract publishes them.
+                The search terms from the API response.
 
         Returns:
             text (str):
@@ -132,7 +132,7 @@ def excluded_text(
 def config_text(
         answer: Dict[str, Any]
 ) -> str:
-    """ Return the settings the service is running on.
+    """ Return the service's settings.
 
         Args:
             answer (Dict[str, Any]):
@@ -180,7 +180,8 @@ def retention_text(
 
         Returns:
             text (str):
-                One line each, including the store that has no window.
+                A line for each type of data, including data that does
+                not expire.
     """
 
     return labelled(
@@ -214,7 +215,7 @@ def retention_text(
 def credential_text(
         answer: Dict[str, Any]
 ) -> str:
-    """ Return whether the Amplify credential works.
+    """ Return the result of an Amplify token test.
 
         Args:
             answer (Dict[str, Any]):
@@ -248,7 +249,7 @@ def credential_text(
 def calendar_credential_text(
         answer: Dict[str, Any]
 ) -> str:
-    """ Return whether the League Calendar key works for each calendar.
+    """ Return the results of a League Calendar key test.
 
         Args:
             answer (Dict[str, Any]):
@@ -304,7 +305,7 @@ def calendar_credential_text(
 def unmatched_row(
         unmatched: Dict[str, Any]
 ) -> List[str]:
-    """ Return one unmatched title as a row.
+    """ Return an unmatched title as a row.
 
         Args:
             unmatched (Dict[str, Any]):
@@ -312,7 +313,7 @@ def unmatched_row(
 
         Returns:
             row (List[str]):
-                One value per column in 'UNMATCHED_HEADERS'.
+                A value for each column in 'UNMATCHED_HEADERS'.
     """
 
     return [

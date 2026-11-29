@@ -12,7 +12,7 @@ from pathlib import Path
 from re import findall
 
 # Imports - Third-Party
-# The real function, which 'conftest' replaces.  These tests use it with
+# The real function, which 'conftest' replaces. These tests use it with
 # a temporary file.
 from dotenv.main import load_dotenv as real_load_dotenv
 import dotenv
@@ -22,7 +22,7 @@ import pytest
 from star_pass import _defaults
 from star_pass._exceptions import ConfigurationError
 
-# The modules with numeric settings.  The frontend service is not
+# The modules with numeric settings. The frontend service is not
 # included, because it cannot import the core.
 REPOSITORY_ROOT = Path(__file__).parent.parent
 DEFAULTS_MODULES = (

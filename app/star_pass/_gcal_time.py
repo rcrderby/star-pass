@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-""" Google Calendar search window.
+""" The date range for reading the League Calendar.
 
-    Validates the start and end of a calendar search.  Do not add
-    default values, because an old window has no new events.
+    Validates the start and end of a calendar search. Do not add default
+    values, because an old date range has no new events.
 
     A time with no UTC offset is in 'GCAL_TIMEZONE', and adjusts for
     Daylight Saving Time.
@@ -26,11 +26,11 @@ logger = get_logger(__name__)
 
 
 def gcal_timezone() -> ZoneInfo:
-    """ Read the time zone applied to offset-less window values.
+    """ Return the time zone for dates with no UTC offset.
 
         Raises:
             ValueError:
-                If 'GCAL_TIMEZONE' does not name a known time zone.
+                If 'GCAL_TIMEZONE' is not a known time zone.
 
         Returns:
             timezone (ZoneInfo):
@@ -57,29 +57,29 @@ def _parse_gcal_time(
         value: str,
         timezone: ZoneInfo
 ) -> datetime:
-    """ Parse a calendar search window value.
+    """ Convert the start or end of a date range.
 
         A value with no UTC offset uses 'timezone', which adjusts for
-        Daylight Saving Time.  A value with an offset does not change.
+        Daylight Saving Time. A value with an offset does not change.
 
         Args:
             name (str):
-                Environment variable name, for the error message.
+                The value's name, for the error message.
 
             value (str):
                 An ISO 8601 date or datetime, such as '2099-01-01',
                 '2099-01-01T00:00', or '2099-01-01T00:00:00-08:00'.
 
             timezone (ZoneInfo):
-                Time zone applied when 'value' has no UTC offset.
+                The time zone to use when 'value' has no UTC offset.
 
         Raises:
             ValueError:
-                If 'value' is not a valid ISO 8601 date or datetime.
+                If 'value' is not a valid ISO 8601 date and time.
 
         Returns:
             parsed (datetime):
-                The parsed, time zone aware datetime.
+                The date and time, with its time zone.
     """
 
     try:
@@ -93,7 +93,7 @@ def _parse_gcal_time(
         logger.error(message)
         raise ValueError(message) from error
 
-    # Accept times during a Daylight Saving Time change.  Windows
+    # Accept times during a Daylight Saving Time change. Date ranges
     # usually start and end at midnight, and the change is at 02:00.
     if parsed.tzinfo is None:
         parsed = parsed.replace(tzinfo=timezone)
@@ -107,25 +107,25 @@ def _order_message(
         start_name: str,
         end_name: str
 ) -> str:
-    """ Return what to say about a window that does not move forward.
+    """ Return the error message for a date range that ends too early.
 
         Args:
             start (str):
-                First moment the window covers.
+                The start of the date range.
 
             end (str):
-                Moment the window stops covering, exclusive.
+                The end of the date range, which is not included.
 
             start_name (str):
-                What to call the first value.
+                The start's name, for the message.
 
             end_name (str):
-                What to call the second value.
+                The end's name, for the message.
 
         Returns:
             message (str):
-                The message.  If the end is a date, the message shows
-                the last day of the window.
+                The message. If the end is a date, the message shows the
+                last day of the date range.
     """
 
     try:
@@ -148,27 +148,27 @@ def resolve_window(
         start_name: str,
         end_name: str
 ) -> Tuple[str, str]:
-    """ Return a window's start and end for a calendar request.
+    """ Return a date range's start and end for a calendar request.
 
         Args:
             start (str):
-                The start of the window, as an ISO 8601 date or
+                The start of the date range, as an ISO 8601 date or
                 datetime.
 
             end (str):
-                The exclusive end of the window.  If it is a date, error
-                messages show the day before it.
+                The exclusive end of the date range. If it is a date,
+                error messages show the day before it.
 
             start_name (str):
                 The start's name for the error message.
 
             end_name (str):
-                What to call the second value in a message.
+                The end's name, for the message.
 
         Raises:
             ValueError:
-                If a value or 'GCAL_TIMEZONE' is invalid, or the window
-                does not end after it starts.
+                If a value or 'GCAL_TIMEZONE' is invalid, or the date
+                range does not end after it starts.
 
         Returns:
             window (Tuple[str, str]):
@@ -200,7 +200,7 @@ def resolve_window(
         logger.error(message)
         raise ValueError(message)
 
-    # The API requires a UTC offset.  The log also includes it.
+    # The API requires a UTC offset. The log also includes it.
     resolved_start = parsed_start.isoformat()
     resolved_end = parsed_end.isoformat()
     message = (

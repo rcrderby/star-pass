@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """ Tests for rate limits.
 
-    The limit uses a sliding window.  Refused attempts do not count, and
+    The limit uses a sliding window. Refused attempts do not count, and
     each caller has its own limit.
 """
 
@@ -30,7 +30,7 @@ ANOTHER = 'somebody-else'
 def fixture_clock(
     monkeypatch: pytest.MonkeyPatch
 ) -> Callable[[float], None]:
-    """ Return a way to move the clock the window is measured on.
+    """ Return a function that moves the rate limit's clock.
 
         Changes the time without waiting.
     """
@@ -41,7 +41,7 @@ def fixture_clock(
     )
 
     def advance(seconds: float) -> None:
-        """ Move it forward. """
+        """ Move the clock forward. """
         reading[0] += seconds
 
     return advance
@@ -58,7 +58,7 @@ def fixture_limit(
 
 
 def claim_all(limit: RateLimit, caller: str = CALLER) -> None:
-    """ Use up one caller's whole allowance. """
+    """ Use all of a caller's allowed attempts. """
     for _attempt in range(ALLOWED):
         assert limit.claim(caller=caller) is None
 
@@ -106,7 +106,7 @@ class TestHowTheWindowMoves:
         clock: Callable[[float], None],
         limit: RateLimit
     ) -> None:
-        # Each attempt leaves the window separately.  A fixed window
+        # Each attempt leaves the window separately. A fixed window
         # would allow twice the limit across its boundary.
         limit.claim(caller=CALLER)
         clock(WINDOW / 2)

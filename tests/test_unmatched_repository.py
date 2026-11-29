@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-""" Titles the data model did not match, and how often.
+""" Store titles the data model did not match, and their sightings.
 
     Each sighting is stored, and an entry counts a title's sightings.
-    Each calendar has its own titles.  Deleting a run keeps its
+    Each calendar has its own titles. Deleting a run keeps its
     sightings.
 """
 
@@ -18,17 +18,17 @@ import pytest
 from star_pass._repository import RunRepository, UnmatchedTitleRepository
 
 # Constants
-# A title with no alias, and two calendars.  Each calendar has its own
+# A title with no alias, and two calendars. Each calendar has its own
 # categories.
 TITLE = 'Jet City vs Cherry City'
 OTHER_TITLE = 'Rat City Invitational'
 CALENDAR = 'events'
 OTHER_CALENDAR = 'practices'
 
-# Who recorded it.
+# The ID of the user who recorded the sighting.
 RECORDED_BY = 'static-token'
 
-# Two times that are a month apart.  Stored times are in whole seconds,
+# Two times that are a month apart. Stored times are in whole seconds,
 # so new sightings could have the same time.
 EARLIER = '2026-01-01T00:00:00+00:00'
 LATER = '2026-02-01T00:00:00+00:00'
@@ -38,7 +38,7 @@ LATER = '2026-02-01T00:00:00+00:00'
 def fixture_record(
     unmatched: UnmatchedTitleRepository
 ) -> Callable[..., Any]:
-    """ Return a way to record one sighting of a title. """
+    """ Return a function that records a sighting of a title. """
 
     def sighting(
         title: str = TITLE,
@@ -60,10 +60,10 @@ def fixture_record(
 def fixture_at(
     monkeypatch: pytest.MonkeyPatch
 ) -> Callable[[str], None]:
-    """ Return a way to say when the next sighting is recorded. """
+    """ Return a function that sets the time of the next sighting. """
 
     def moment(recorded_at: str) -> None:
-        """ Have the layer record that time. """
+        """ Use this time for the next sighting. """
         monkeypatch.setattr(
             'star_pass._repository._unmatched.utc_now',
             lambda: recorded_at

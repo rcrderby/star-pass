@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-""" Putting a revision's shifts into Amplify.
+""" Send a revision's shifts to Amplify.
 
     A send cannot be undone, so these tests also check what is not sent.
     'amplify_holds' replaces 'Helpers.send_api_request', so there are no
-    live requests.  It returns a list of the requests.
+    live requests. It returns a list of the requests.
 """
 
 # pylint: disable=missing-function-docstring,missing-class-docstring
@@ -42,7 +42,7 @@ NEED_ID = '905196'
 OTHER_NEED_ID = '905197'
 IDENTITY = (NEED_ID, '2026-09-03', '19:15', '21:30')
 
-# The user who sends, and the idempotency key.  Gitleaks flags names
+# The user who sends, and the idempotency key. Gitleaks flags names
 # that look like credentials.
 PRINCIPAL_ID = 'test-principal'
 SEND_ATTEMPT = 'send-attempt-one'
@@ -77,9 +77,9 @@ def fixture_half_sent(
     collected: str,
     add_second_event: Callable[..., None]
 ) -> str:
-    """ Return a run whose second batch Amplify refused.
+    """ Return a run with a second batch that Amplify refused.
 
-        There are two opportunities.  The first is created, and the
+        There are two opportunities. The first is created, and the
         second fails.
     """
     add_second_event(
@@ -98,7 +98,7 @@ def fixture_half_sent(
 def fixture_sending(
     connection: sqlite3.Connection
 ) -> Callable[..., Any]:
-    """ Return a way to send one run against the test's database. """
+    """ Return a function that sends a run with the test database. """
 
     def run(
         run_id: str,
@@ -456,7 +456,8 @@ class TestWhatIsWrittenDown:
         run_id: str,
         revision: int
     ) -> None:
-        # A run that did not send any shifts can still be recollected.
+        # A run that did not send any shifts can still be collected
+        # again.
         del revision
         amplify_holds()
         runs.set_status(run_id=run_id, status=RUN_STATUS_UNSENT)
@@ -486,7 +487,7 @@ class TestWhatIsWrittenDown:
         half_sent: str,
         sent: SentShiftRepository
     ) -> None:
-        # What that request did is exactly what is unknown.
+        # It is not known whether this request created any shifts.
         assert not [
             shift for shift in sent.list_for_run(run_id=half_sent)
             if shift.need_id == OTHER_NEED_ID
@@ -494,7 +495,7 @@ class TestWhatIsWrittenDown:
 
 
 def _refusing_the_second_create() -> Callable[[dict], dict]:
-    """ Return a script whose second create request fails. """
+    """ Return responses that fail the second create request. """
     created: List[str] = []
 
     def body_for(request: Dict[str, Any]) -> dict:
@@ -563,7 +564,7 @@ class TestWhatStopsASend:
         sending: Callable[..., Any],
         collected: str
     ) -> None:
-        # Refused before reading Amplify.
+        # The run is refused before the service reads Amplify.
         sent = amplify_holds()
         runs.mark_sent(run_id=collected, status=RUN_STATUS_SENT)
 

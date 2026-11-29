@@ -3,7 +3,7 @@
 #
 # Each run uses a new runner and does not save any data.
 #
-# There are two posts each week, with different windows. If a window has
+# There are two posts each week, with different dates. If the dates have
 # no shifts, nothing is posted and the run succeeds.
 
 # Name of the action
@@ -19,9 +19,9 @@ name: Slack Sign-Up Summary
 # minute.
 on:
   schedule:
-    # Wednesday, covering Wednesday's own shifts.
+    # Wednesday's post includes only Wednesday's shifts.
     - cron: '12 18 * * 3'
-    # Friday, covering Saturday and Sunday but not Friday.
+    # Friday's post includes Saturday's and Sunday's shifts.
     - cron: '12 18 * * 5'
   workflow_dispatch:
     inputs:

@@ -35,7 +35,7 @@ logger = get_logger(__name__)
 def _to_log_entry(
         row: sqlite3.Row
 ) -> LogEntry:
-    """ Build a change log record from a row.
+    """ Create a change log entry from a row.
 
         Args:
             row (sqlite3.Row):
@@ -43,7 +43,7 @@ def _to_log_entry(
 
         Returns:
             entry (LogEntry):
-                The entry the row describes.
+                The change log entry.
     """
 
     return LogEntry(
@@ -76,20 +76,20 @@ class ChangeLogRepository(Repository):
             principal_id: str,
             recorded: LogEntry
     ) -> LogEntry:
-        """ Append one entry to a run's change log.
+        """ Add an entry to a run's change log.
 
             Args:
                 run_id (str):
-                    Run the entry belongs to.
+                    The run's ID.
 
                 revision (int):
-                    Revision that was current when the change was made.
+                    The current revision when the change was made.
 
                 principal_id (str):
-                    Who made the change.
+                    The ID of the user who made the change.
 
                 recorded (LogEntry):
-                    The action and its values.  This method sets the ID,
+                    The action and its values. This method sets the ID,
                     run, revision, time, and principal.
 
             Raises:
@@ -141,13 +141,13 @@ class ChangeLogRepository(Repository):
             self,
             run_id: str
     ) -> List[LogEntry]:
-        """ Return a run's change log, oldest entry first.
+        """ Return a run's change log, oldest to newest.
 
             Ordered by ID, because entries can have the same time.
 
             Args:
                 run_id (str):
-                    Run to read the log of.
+                    The run's ID.
 
             Raises:
                 UpstreamError:
@@ -155,7 +155,7 @@ class ChangeLogRepository(Repository):
 
             Returns:
                 entries (List[LogEntry]):
-                    Every entry for the run, in order.
+                    The run's change log entries, in order.
         """
 
         rows = query(

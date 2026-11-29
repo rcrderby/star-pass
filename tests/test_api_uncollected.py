@@ -17,7 +17,7 @@ from star_pass_api._problems import PROBLEM_MEDIA_TYPE
 
 
 def uncollected_path(run_id: str) -> str:
-    """ Return the address of what one run's window left out. """
+    """ Return the URL for a run's uncollected events. """
     return f'{_defaults.API_VERSION_PREFIX}/runs/{run_id}/uncollected'
 
 

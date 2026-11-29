@@ -1,6 +1,6 @@
-""" Unit tests for star_pass._progress.
+""" Tests for star_pass._progress.
 
-    Uses a stream in memory.  The animation is off, or has a short
+    Uses a stream in memory. The animation is off, or has a short
     interval.
 """
 # pylint: disable=missing-function-docstring,missing-class-docstring
@@ -16,12 +16,12 @@ import pytest
 # Imports - Local
 from star_pass._progress import Spinner, SPINNER_FRAMES
 
-# Fast enough to animate several frames inside a test.
+# Short enough to show several frames during a test.
 TEST_INTERVAL = 0.01
 
 
 def _spun(stream: io.StringIO) -> int:
-    # Number of animation frames written to the stream.
+    # Return the number of animation frames in the stream.
     return sum(stream.getvalue().count(frame) for frame in SPINNER_FRAMES)
 
 
@@ -82,7 +82,7 @@ class TestSpinnerEnabled:
             spinner.update('Done')
             time.sleep(TEST_INTERVAL * 3)
 
-        # Every 'Done' frame is padded out to the longest line written.
+        # Each 'Done' frame must be as long as the longest line.
         for line in stream.getvalue().split('\r'):
             if line.startswith(('- Done', '\\ Done', '| Done', '/ Done')):
                 assert len(line) >= len('- Reading recent sign-ups (page 1)')

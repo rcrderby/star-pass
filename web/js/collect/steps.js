@@ -43,7 +43,7 @@ const STATES = {
 
 /** Return every step as pending.
  *
- * @returns {Array<Object>} One per step, in the order they happen.
+ * @returns {Array<Object>} The steps, in order.
  */
 export function freshSteps() {
   return COLLECT_STEPS.map((step) => ({ step, state: PENDING }));
@@ -51,7 +51,7 @@ export function freshSteps() {
 
 /** Return the list of steps.
  *
- * @param {Array<Object>} steps Each step and where it is.
+ * @param {Array<Object>} steps The steps and their states.
  * @returns {HTMLElement} The list.
  */
 export function stepList(steps) {

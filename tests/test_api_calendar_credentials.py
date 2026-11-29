@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """ Tests for the API's League Calendar key test.
 
-    'test_calendar_credentials.py' tests the check.  These tests check
+    'test_calendar_credentials.py' tests the check. These tests check
     the response, its scope, and its separate rate limit.
 """
 

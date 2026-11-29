@@ -10,22 +10,22 @@ import { el } from '../dom.js';
 import { moment, windowText } from '../format.js';
 import { phrase } from '../phrases.js';
 
-/** Return what a run is called: its calendar and its window.
+/** Return a run's name, which is its calendar and date range.
  *
  * @param {Object} run A run from the API.
- * @returns {string} The label.
+ * @returns {string} The name.
  */
 export function runLabel(run) {
   return `${run.calendar} · ${windowText(run.window)}`;
 }
 
-/** Return the tag saying where a run is.
+/** Return a run's status label.
  *
  * A run that sent shifts has a filled tag. Other runs have an outlined
  * tag.
  *
  * @param {Object} run A run from the API.
- * @returns {HTMLElement} The tag.
+ * @returns {HTMLElement} The label.
  */
 export function runStatusTag(run) {
   return el('span', {
@@ -34,9 +34,9 @@ export function runStatusTag(run) {
   });
 }
 
-/** Return when a run was collected, in its own window's zone.
+/** Return when a run was collected, in its time zone.
  *
- * Uses the window's time zone, and not the browser's.
+ * Uses the date range's time zone, and not the browser's.
  *
  * @param {Object} run A run from the API.
  * @returns {string} The time.

@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-""" Applying the retention policy by hand, to the local database.
+""" Apply the retention policy to the local database.
 
-    Applies the retention policy to the local database.  The API does
+    Applies the retention policy to the local database. The API does
     not provide this operation, so the command is not in 'COMMANDS' and
     does not have '--api-url'.
 
-    The API service applies the policy automatically.  Use this command
+    The API service applies the policy automatically. Use this command
     when the service is not running, because the database can include
     volunteers' names.
 """
@@ -50,14 +50,14 @@ SENT_UNTOUCHED = (
 def add_maintenance(
         commands: Any
 ) -> None:
-    """ Add the maintenance group to the parser's commands.
+    """ Add the maintenance commands to the parser.
 
         Adds the command to the existing subparsers, because argparse
         allows only one set.
 
         Args:
             commands (Any):
-                The subparsers action 'add_commands' returned.
+                The subparsers from 'add_commands'.
 
         Returns:
             None.
@@ -87,11 +87,11 @@ def maintenance_selected(
 
         Args:
             args (argparse.Namespace):
-                The parsed command line.
+                The parsed command line arguments.
 
         Returns:
             selected (bool):
-                Whether to sweep.
+                Whether to apply the retention policy.
     """
 
     return (
@@ -101,7 +101,7 @@ def maintenance_selected(
 
 
 def run_maintenance() -> None:
-    """ Apply the retention policy and say what it removed.
+    """ Apply the retention policy, and show what it deleted.
 
         Opens and closes its own database connection.
 

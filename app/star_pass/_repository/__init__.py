@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """ Repositories for the database.
 
-    All SQL for stored records is in this package.  Callers use records,
+    All SQL for stored records is in this package. Callers use records,
     and not SQL.
 
     Each type of record has its own repository.
@@ -9,7 +9,7 @@
     Read and write a run's opportunities, a revision's events, and an
     event's roles as complete sets.
 
-    Stored times are in ISO-8601 UTC format.
+    Stored times are in ISO 8601 UTC format.
 """
 
 # Imports - Local

@@ -189,9 +189,9 @@ The tests make no network calls and do not require a `.env` file.
 | `app/star_pass/` | The core: collecting, reviewing, previewing, and sending runs, and the SQLite database |
 | `app/star_pass_api/` | The API service (FastAPI) |
 | `app/star_pass_bff/` | The frontend service. Serves the web UI and forwards its requests to the API |
-| `app/star_pass_cli/` | The command line commands |
+| `app/star_pass_cli/` | The command line interface's commands |
 | `app/star_pass_client/` | The API client the CLI uses. Its operations are generated from the API specification |
-| `app/star_pass_contract/` | The data shapes the API and the command line both return |
+| `app/star_pass_contract/` | The request and response models the API and the command line interface share |
 | `web/` | The web UI |
 | `models/` | The data model and Slack role labels |
 | `deploy/caddy/` | The Caddy configuration |
@@ -208,7 +208,7 @@ Automated tests will fail if a committed file does not match what its command ge
 | File | Contents | Generated From | Command |
 | --- | --- | --- | --- |
 | `docs/api/openapi.json` | The API specification | Routes, models, scopes, and version in the API | `python scripts/generate_contract.py` |
-| `app/star_pass_client/_operations.py` | The command line's API client | `docs/api/openapi.json` | `python scripts/generate_contract.py` |
+| `app/star_pass_client/_operations.py` | The command line interface's API client | `docs/api/openapi.json` | `python scripts/generate_contract.py` |
 | `docs/architecture/*.svg` | The diagrams in `docs/architecture.md` | `scripts/generate_architecture.py` and `scripts/_drawing.py` | `python scripts/generate_architecture.py` |
 
 ### Dependencies

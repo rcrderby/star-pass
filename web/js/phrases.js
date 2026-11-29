@@ -1,10 +1,10 @@
-/* The words this page puts on the identifiers the contract publishes.
+/* The text for the API's values.
  *
- * Converts identifiers from the API, such as `partly_sent`, to text.
- * The command line has its own text.
+ * Converts values from the API, such as `partly_sent`, to text. The
+ * command line has its own text.
  *
  * The text is in `phrases.json`. `tests/test_web_phrases.py` checks
- * that every identifier has text.
+ * that every value has text.
  *
  * The text is loaded once, before any screen is shown.
  */
@@ -13,7 +13,7 @@ const PHRASES_URL = '/phrases.json';
 
 let loaded = null;
 
-/** Read the wordings, once.
+/** Read the text once.
  *
  * @throws {Error} When the file cannot be read. Do not show screens
  *     without their text.
@@ -29,24 +29,24 @@ export async function loadPhrases() {
   loaded = await response.json();
 }
 
-/** Return what to call one identifier.
+/** Return the text for an ID.
  *
- * @param {string} group Which map to read, such as `runStatus`.
- * @param {string} key The identifier the contract published.
- * @returns {string} The text, or the identifier if it has no text.
+ * @param {string} group The group to read, such as `runStatus`.
+ * @param {string} key The ID from the API.
+ * @returns {string} The text, or the value if it has no text.
  */
 export function phrase(group, key) {
   return loaded?.[group]?.[key] ?? key;
 }
 
-/** Return a wording with its placeholders filled in.
+/** Return text with values in its placeholders.
  *
  * Replaces each `{name}` in the text with its value.
  *
- * @param {string} group Which map to read.
- * @param {string} key The identifier the contract published.
- * @param {Object} values What to put in the gaps.
- * @returns {string} The sentence.
+ * @param {string} group The group to read.
+ * @param {string} key The ID from the API.
+ * @param {Object} values The values for the placeholders.
+ * @returns {string} The text.
  */
 export function filled(group, key, values) {
   return phrase(group, key).replace(

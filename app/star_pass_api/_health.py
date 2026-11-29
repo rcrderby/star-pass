@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-""" Whether the service is up.
+""" Check whether the service is running.
 
     This endpoint does not require authentication, so that container
     health checks and proxies can use it.
 
-    Reports only that the service is running.  Do not check the database
-    or Amplify here.  That would show their status to unauthenticated
+    Reports only that the service is running. Do not check the database
+    or Amplify here. That would show their status to unauthenticated
     callers.
 """
 

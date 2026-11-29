@@ -2,7 +2,7 @@
 """ Tests the Amplify credential and the League Calendar key.
 
     Returns each test's result and the credential's last four
-    characters.  Never return any other part of a credential.
+    characters. Never return any other part of a credential.
 
     Reads one row from Amplify, and one event from each calendar. Does
     not read the responses' bodies.
@@ -39,7 +39,7 @@ CHECK_PARAMETERS = {
     'show_inactive': 'No'
 }
 
-# The parameters to read one event from a calendar.  Do not add the key
+# The parameters to read one event from a calendar. Do not add the key
 # here.
 CALENDAR_CHECK_PARAMETERS = {
     'maxResults': 1
@@ -93,7 +93,7 @@ def check_credential(
 
         Args:
             timeout (int, optional):
-                The request's timeout.  Defaults to the configured
+                The request's timeout. Defaults to the configured
                 value.
 
         Returns:
@@ -151,7 +151,7 @@ class CalendarAccess:
 
         Attributes:
             calendar (str):
-                The configured calendar's name, such as 'events'.
+                The calendar's key, such as 'events'.
 
             working (bool):
                 Whether the read succeeded.
@@ -171,7 +171,7 @@ class CalendarCredentialCheck:
 
         Attributes:
             working (bool):
-                Whether every configured calendar accepted it.
+                Whether the service read every configured calendar.
 
             last_four (str | None):
                 The key's last four characters, or None.
@@ -198,21 +198,21 @@ def check_calendar(
 ) -> CalendarAccess:
     """ Test the key with one calendar.
 
-        Returns a failed request as a result.  The reason is redacted,
+        Returns a failed request as a result. The reason is redacted,
         because the request's URL includes the key.
 
         Args:
             calendar (str):
-                The configured calendar's name.
+                The calendar's key.
 
             gcal_id (str | None):
-                Its identifier, or None when none is configured.
+                The calendar's ID, or None if it is not configured.
 
             key (str):
-                The key to read it with.
+                The key to read the calendar with.
 
             timeout (int):
-                How long to wait for the calendar.
+                The timeout for the League Calendar.
 
         Returns:
             access (CalendarAccess):
@@ -255,7 +255,7 @@ def check_calendar_credential(
 
         Args:
             timeout (int, optional):
-                Each request's timeout.  Defaults to the configured
+                Each request's timeout. Defaults to the configured
                 value.
 
         Returns:
