@@ -106,7 +106,7 @@ class PlannedShift:
                 The row, as '_derived.shift_identity' builds one.
 
             slots (int):
-                Volunteers wanted.
+                The volunteer count.
     """
 
     need_id: str
@@ -564,7 +564,7 @@ def preview(
 
         Returns:
             preview (Preview):
-                What a send would do.
+                The preview.
     """
 
     asked = asked_for(events=events)

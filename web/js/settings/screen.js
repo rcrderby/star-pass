@@ -160,7 +160,7 @@ function untested() {
  * and a counter that lost ticks would still be counting down when the
  * service had long since stopped refusing.
  *
- * @param {Object} test One credential's test, as its card shows it.
+ * @param {Object} test A credential test's state.
  * @returns {number} Seconds left, and never below zero.
  */
 function secondsLeft(test) {
@@ -208,7 +208,7 @@ function answeredStatus(working) {
 
 /** Return what the card says the credential is.
  *
- * @param {Object} test One credential's test, as its card shows it.
+ * @param {Object} test A credential test's state.
  * @returns {Object} The words and the icon beside them.
  */
 function credentialStatus(test) {
@@ -264,7 +264,7 @@ function statusLine(status, checking = false) {
  * Absent until a test has answered, because the four characters are
  * part of that answer and nothing else publishes them.
  *
- * @param {Object} test One credential's test, as its card shows it.
+ * @param {Object} test A credential test's state.
  * @returns {HTMLElement|null} The line, or nothing to show yet.
  */
 function maskedValue(test) {
@@ -317,7 +317,7 @@ function refusalLine(refusal, waiting) {
  * still refusing, because a control that can be pressed to be told
  * "not yet" is one that teaches a reader to press it and wait.
  *
- * @param {Object} test One credential's test, as its card shows it.
+ * @param {Object} test A credential test's state.
  * @param {Function} onTest What pressing it does.
  * @returns {HTMLElement} The button.
  */
@@ -375,7 +375,7 @@ function testButton(test, onTest) {
  * Absent until a test has answered, and for a credential whose answer
  * has no calendars in it.
  *
- * @param {Object} test One credential's test, as its card shows it.
+ * @param {Object} test A credential test's state.
  * @returns {HTMLElement|null} The list, or nothing to show.
  */
 function calendarList(test) {
@@ -522,7 +522,7 @@ export class SettingsScreen {
    *
    * @param {Object} what What it is drawn from.
    * @param {Appearance} what.appearance The page's theme and motion.
-   * @param {Object} handlers Where the screen's exits go.
+   * @param {Object} handlers The screen's navigation handlers.
    * @param {Function} handlers.onBack Return to what was showing.
    */
   constructor({ appearance }, handlers) {
@@ -554,7 +554,7 @@ export class SettingsScreen {
    * worth a screen of its own, and two sequential reads would draw a
    * screen assembled from two moments.
    *
-   * @returns {Promise<void>} When it is on screen.
+   * @returns {Promise<void>} Resolves after the screen displays.
    */
   async read() {
     try {

@@ -395,7 +395,7 @@ class TestWhatMakesAReadOurs:
 
         assert answer.status_code == 403
         assert 'no star-pass session' in answer.json()['detail']
-        # Refused here, so nothing was spent on it upstream.
+        # The refusal makes no upstream request.
         assert len(asked) == before
 
     def test_a_read_with_a_session_goes_through(
@@ -465,7 +465,7 @@ class TestHowMuchAWriteMayCarry:
         answer = _writing_body(client, b'x' * (MAX_BODY_BYTES + 1))
 
         assert answer.status_code == 413
-        # Refused here, so nothing was spent on it upstream.
+        # The refusal makes no upstream request.
         assert len(asked) == before
 
     def test_a_body_with_no_declared_length_is_measured(
@@ -508,7 +508,7 @@ class TestWhatMakesAWriteOurs:
         answer = client.post(RUNS_PATH)
 
         assert answer.status_code == 403
-        # Refused here, so nothing was spent on it upstream.
+        # The refusal makes no upstream request.
         assert len(asked) == before
 
     def test_a_write_carrying_the_wrong_token_is_refused(

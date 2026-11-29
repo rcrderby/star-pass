@@ -59,7 +59,7 @@ def _to_uncollected(
 
         Returns:
             uncollected (UncollectedEvent):
-                The event the row describes.
+                The row's event.
     """
 
     return UncollectedEvent(
@@ -189,7 +189,8 @@ class UncollectedRepository(Repository):
             self,
             run_id: str
     ) -> List[UncollectedEvent]:
-        """ Return what a run's window held and the run left out.
+        """ Return the events in a run's window that the run did not
+            collect.
 
             In the order the window ran, so a reader goes down the list
             the way they read a calendar.  An event whose date could

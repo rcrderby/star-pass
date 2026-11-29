@@ -57,7 +57,7 @@ const ABOUT_SENT_REVISIONS = (
  * they have -- the runs list carries no events.
  *
  * @param {Object} run The run being reviewed, with its events.
- * @returns {string} What it says.
+ * @returns {string} The text.
  */
 export function metaText(run) {
   const when = moment(run.collectedAt, run.window.timezone);
@@ -85,7 +85,7 @@ function calendarName(calendar) {
 
 /** Return one run's line in the run picker.
  *
- * @param {Object} run A run, as the contract lists it.
+ * @param {Object} run A run from the API.
  * @param {boolean} current Whether it is the one being reviewed.
  * @param {Function} onOpen What choosing it does.
  * @param {number} events How many it holds. Passed rather than read
@@ -235,7 +235,7 @@ function newRunLine(onCollectNew) {
 
 /** Return the run picker.
  *
- * @param {Object} state What the screen is showing.
+ * @param {Object} state The screen's state.
  * @param {Function} onOpenRun What choosing a run does.
  * @param {Function} onCollectNew What asking for a fresh one does.
  * @returns {HTMLElement} The picker.
@@ -277,7 +277,7 @@ function runPicker(state, onOpenRun, onCollectNew) {
 
 /** Return the revision picker.
  *
- * @param {Object} state What the screen is showing.
+ * @param {Object} state The screen's state.
  * @param {Object} handlers What its two actions do.
  * @param {Function} handlers.onSeal Fix what the run holds now.
  * @param {Function} handlers.onRevert Go back to one revision.
@@ -334,7 +334,7 @@ function revisionPicker(state, handlers) {
  *
  * The Sent tab is only for a run that has sent shifts.
  *
- * @param {Object} state What the screen is showing.
+ * @param {Object} state The screen's state.
  * @param {Function} onView What changing tab does.
  * @returns {HTMLElement} The control.
  */
@@ -394,8 +394,8 @@ function tabs(state, onView) {
 
 /** Return the review screen's header.
  *
- * @param {Object} state What the screen is showing.
- * @param {Object} handlers What its controls do.
+ * @param {Object} state The screen's state.
+ * @param {Object} handlers The event handlers.
  * @returns {HTMLElement} The header.
  */
 export function reviewHeader(state, handlers) {

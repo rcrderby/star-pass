@@ -68,7 +68,7 @@ def missing_job(
 
         Args:
             job_id (str):
-                What the caller asked for.
+                The ID in the request.
 
         Returns:
             error (HTTPException):
@@ -122,8 +122,7 @@ async def get_job(
                 Identifier of the job to read.
 
             principal (Principal):
-                The authenticated caller, which the dependency supplies
-                after checking the scope.
+                The authenticated caller.
 
         Raises:
             HTTPException:
@@ -329,8 +328,7 @@ async def stream_job_events(
                 Identifier of the job to follow.
 
             principal (Principal):
-                The authenticated caller, which the dependency supplies
-                after checking the scope.
+                The authenticated caller.
 
         Raises:
             HTTPException:
@@ -398,15 +396,13 @@ async def resume_job(
 
         Args:
             request (Request):
-                The request, which carries the runner that jobs are
-                given to.
+                The request, which has the job runner.
 
             job_id (str):
                 Identifier of the job to resume.
 
             principal (Principal):
-                The authenticated caller, which the dependency supplies
-                after checking the scope.
+                The authenticated caller.
 
         Raises:
             HTTPException:

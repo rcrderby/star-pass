@@ -72,7 +72,7 @@ function subjectOf(entry) {
  * no name for it.
  *
  * @param {Object} entry A change log entry.
- * @param {Object} context What the rows are drawn against.
+ * @param {Object} context The table's data and event handlers.
  * @returns {string} The sentence.
  */
 function wordsOf(entry, context) {
@@ -96,7 +96,7 @@ function wordsOf(entry, context) {
 /** Return one entry.
  *
  * @param {Object} entry A change log entry.
- * @param {Object} context What the rows are drawn against.
+ * @param {Object} context The table's data and event handlers.
  * @param {string} timeZone The run's zone.
  * @returns {HTMLElement} The entry.
  */
@@ -117,7 +117,7 @@ function logEntry(entry, context, timeZone) {
 
 /** Return the change log panel.
  *
- * @param {Object} state What the screen is showing.
+ * @param {Object} state The screen's state.
  * @param {Object} context What the rows are drawn against, read for
  *     the names an entry's values are shown under.
  * @param {Function} onClose What closing it does.

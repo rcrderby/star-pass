@@ -114,7 +114,7 @@ function previewRow(row) {
  * has, in one place, because the table below it is grouped by opportunity
  * and a reader counting rows would not arrive at the same figure.
  *
- * @param {Object} preview What the service answered.
+ * @param {Object} preview A preview from the API.
  * @returns {string} The line.
  */
 export function summaryLine(preview) {
@@ -150,7 +150,7 @@ export function summaryLine(preview) {
  * Reasons are the ones the preview published, worded here and grouped
  * into one sentence for each reason.
  *
- * @param {Object} preview What the service answered.
+ * @param {Object} preview A preview from the API.
  * @returns {string} The line, or an empty string when nothing blocks.
  */
 export function blockedReason(preview) {
@@ -207,7 +207,7 @@ function check(kind, words, glyph = null) {
  * problems would be a card a reader could not tell from one that had
  * not finished.
  *
- * @param {Object} preview What the service answered.
+ * @param {Object} preview A preview from the API.
  * @param {Object} run The run, for the two figures the preview does
  *     not carry: shortened shifts and the changes made in review.
  * @returns {Array<HTMLElement>} The lines.
@@ -274,7 +274,7 @@ export function checks(preview, run) {
 
 /** Return the card beside the table.
  *
- * @param {Object} preview What the service answered.
+ * @param {Object} preview A preview from the API.
  * @param {Object} run The run being previewed.
  * @returns {HTMLElement} The card.
  */
@@ -289,7 +289,7 @@ export function checksCard(preview, run) {
 
 /** Return the table of what each opportunity would receive.
  *
- * @param {Object} preview What the service answered.
+ * @param {Object} preview A preview from the API.
  * @returns {HTMLElement} The table, or what stands in for an empty one.
  */
 export function previewTable(preview) {
@@ -323,8 +323,8 @@ export function previewTable(preview) {
  * said three times, so that what somebody clicks is what the service
  * checks.
  *
- * @param {Object} state What the screen is showing.
- * @param {Object} handlers What its controls do.
+ * @param {Object} state The screen's state.
+ * @param {Object} handlers The event handlers.
  * @returns {HTMLElement} The controls.
  */
 export function previewActions(state, handlers) {

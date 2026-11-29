@@ -107,11 +107,10 @@ async def edit_events(
                 Identifier of the run to edit.
 
             idempotency_key (str):
-                What this action is claimed under.
+                The idempotency key.
 
             principal (Principal):
-                The authenticated caller, which the dependency supplies
-                after checking the scope.
+                The authenticated caller.
 
         Raises:
             HTTPException:
@@ -121,7 +120,7 @@ async def edit_events(
 
         Returns:
             edited (EditView):
-                The revision as it now is, and what was logged.
+                The revision and its new change log entries.
     """
 
     return EditView.model_validate(
@@ -162,7 +161,7 @@ def _pulled_in(
                 The event to pull in.
 
             principal_id (str):
-                Who pulled it in.
+                Who added the event.
 
         Raises:
             HTTPException:
@@ -177,7 +176,7 @@ def _pulled_in(
 
         Returns:
             added (EditView):
-                The revision as it now is, and what was logged.
+                The revision and its new change log entries.
     """
 
     # Refuse a sent run before reading the event or Amplify.
@@ -259,8 +258,7 @@ async def add_event(
                 Identifier of the run to add to.
 
             principal (Principal):
-                The authenticated caller, which the dependency supplies
-                after checking the scope.
+                The authenticated caller.
 
         Raises:
             HTTPException:
@@ -275,7 +273,7 @@ async def add_event(
 
         Returns:
             added (EditView):
-                The revision as it now is, and what was logged.
+                The revision and its new change log entries.
     """
 
     return await in_the_database(

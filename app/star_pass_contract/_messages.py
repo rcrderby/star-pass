@@ -52,7 +52,7 @@ def no_such_run(
 
         Returns:
             message (str):
-                What to tell them.
+                The message.
     """
 
     return f'There is no run with the ID "{run_id}".'
@@ -69,7 +69,7 @@ def no_such_job(
 
         Returns:
             message (str):
-                What to tell them.
+                The message.
     """
 
     return f'There is no job with the ID "{job_id}".'
@@ -83,14 +83,14 @@ def already_working(
 
         Args:
             run_id (str):
-                Run the caller asked about.
+                The run's ID.
 
             job_id (str):
                 The active job's ID.
 
         Returns:
             message (str):
-                What to tell them.
+                The message.
     """
 
     return (
@@ -107,11 +107,11 @@ def already_sent(
 
         Args:
             run_id (str):
-                Run the caller asked about.
+                The run's ID.
 
         Returns:
             message (str):
-                What to tell them.
+                The message.
     """
 
     return (
@@ -127,11 +127,11 @@ def run_is_sent(
 
         Args:
             run_id (str):
-                Run the caller asked about.
+                The run's ID.
 
         Returns:
             message (str):
-                What to tell them.
+                The message.
     """
 
     return (
@@ -149,11 +149,11 @@ def run_was_sent(
 
         Args:
             run_id (str):
-                Run the caller asked about.
+                The run's ID.
 
         Returns:
             message (str):
-                What to tell them.
+                The message.
     """
 
     return finished_message(run_id=run_id)
@@ -168,17 +168,17 @@ def has_moved(
 
         Args:
             run_id (str):
-                Run the caller asked about.
+                The run's ID.
 
             changed (int):
                 The run's current number of changes.
 
             expected (int):
-                How many the caller was shown.
+                The number the caller confirmed.
 
         Returns:
             message (str):
-                What to tell them.
+                The message.
     """
 
     changes = 'change' if changed == 1 else 'changes'
@@ -198,11 +198,11 @@ def collection_failed(
 
         Args:
             run_id (str):
-                Run the caller asked about.
+                The run's ID.
 
         Returns:
             message (str):
-                What to tell them.
+                The message.
     """
 
     return (
@@ -218,11 +218,11 @@ def still_collecting(
 
         Args:
             run_id (str):
-                Run the caller asked about.
+                The run's ID.
 
         Returns:
             message (str):
-                What to tell them.
+                The message.
     """
 
     return (
@@ -241,17 +241,17 @@ def shift_count_moved(
 
         Args:
             run_id (str):
-                Run the caller asked about.
+                The run's ID.
 
             will_create (int):
                 The number of shifts a send would create.
 
             expected (int):
-                How many the caller was shown.
+                The number the caller confirmed.
 
         Returns:
             message (str):
-                What to tell them.
+                The message.
     """
 
     shifts = 'shift' if will_create == 1 else 'shifts'
@@ -352,7 +352,7 @@ def why_not_send(
                 shifts already in Amplify.
 
             expected (int):
-                How many the caller was shown.
+                The number the caller confirmed.
 
         Returns:
             reason (str | None):
@@ -392,7 +392,7 @@ def not_interrupted(
 
         Returns:
             message (str):
-                What to tell them.
+                The message.
     """
 
     return (
@@ -442,11 +442,11 @@ def key_used_differently(
 
         Args:
             run_id (str):
-                Run the caller asked about.
+                The run's ID.
 
         Returns:
             message (str):
-                What to tell them.
+                The message.
     """
 
     return (
@@ -462,11 +462,11 @@ def send_in_flight(
 
         Args:
             run_id (str):
-                Run the caller asked about.
+                The run's ID.
 
         Returns:
             message (str):
-                What to tell them.
+                The message.
     """
 
     return (
@@ -519,11 +519,11 @@ def sent_and_kept(
 
         Args:
             run_id (str):
-                Run the caller asked about.
+                The run's ID.
 
         Returns:
             message (str):
-                What to tell them.
+                The message.
     """
 
     return (
@@ -589,7 +589,7 @@ def why_not_recollect(
                 The number of changes in its current revision.
 
             expected (int):
-                How many the caller was shown.
+                The number the caller confirmed.
 
         Returns:
             reason (str | None):

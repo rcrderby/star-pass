@@ -28,7 +28,7 @@ import { Modal } from './modal.js';
 export class ConfirmDialog {
   /** Build the dialog over whatever opened it.
    *
-   * @param {Object} what What is being confirmed.
+   * @param {Object} what The action to confirm.
    * @param {string} what.title The question, as a heading.
    * @param {string} what.about The line under it naming what this is
    *     about: the run and its window, in both cases so far.
@@ -40,9 +40,9 @@ export class ConfirmDialog {
    * @param {string} what.confirmIcon The glyph beside it.
    * @param {boolean} [what.destructive] Whether going ahead destroys
    *     something here rather than creating something elsewhere.
-   * @param {Object} handlers What its two buttons do.
-   * @param {Function} handlers.onConfirm Go ahead.
-   * @param {Function} handlers.onCancel Close and change nothing.
+   * @param {Object} handlers The button handlers.
+   * @param {Function} handlers.onConfirm Confirms the action.
+   * @param {Function} handlers.onCancel Cancels the action.
    */
   constructor(
     {
@@ -121,7 +121,7 @@ export class ConfirmDialog {
 
   /** Put the dialog on screen and take focus into it.
    *
-   * @param {Node} parent Where it goes.
+   * @param {Node} parent The parent element.
    * @returns {void}
    */
   open(parent) {

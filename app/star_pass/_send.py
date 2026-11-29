@@ -245,7 +245,7 @@ def _record(
                 Who sent them.
 
             idempotency_key (str):
-                The key the send was made under.
+                The send's idempotency key.
 
         Raises:
             ValidationError:
@@ -286,7 +286,7 @@ def blocked_message(
 
         Returns:
             message (str):
-                What to tell the caller.
+                The message.
     """
 
     if blocking == 1:
@@ -314,7 +314,7 @@ def finished_message(
 
         Returns:
             message (str):
-                What to tell the caller.
+                The message.
     """
 
     return (
@@ -360,7 +360,7 @@ def claim(
                 it, for comparing against a replay.
 
             principal_id (str):
-                Who asked.
+                Who made the request.
 
             held_by (str, optional):
                 Which of 'JOB_HOLDERS' will run the job.  Defaults to
@@ -445,10 +445,10 @@ class _Sending:
                 What each opportunity is called, by need ID.
 
             principal_id (str):
-                Who asked.
+                Who made the request.
 
             idempotency_key (str):
-                The key the send was made under.
+                The send's idempotency key.
     """
 
     connection: sqlite3.Connection
@@ -489,7 +489,7 @@ def _send_to(
                 the report.
 
             reporter (Reporter):
-                Where progress is described.
+                Reports the progress.
 
         Raises:
             UpstreamError:
@@ -570,13 +570,13 @@ def send(
                 Run to send.
 
             reporter (Reporter):
-                Where progress is described.
+                Reports the progress.
 
             principal_id (str):
-                Who asked.
+                Who made the request.
 
             idempotency_key (str):
-                The key the send was made under.
+                The send's idempotency key.
 
         Raises:
             ValidationError:
@@ -591,7 +591,7 @@ def send(
 
         Returns:
             run (Run):
-                The run as it now stands.
+                The run.
     """
 
     run = RunRepository(connection=connection).get(run_id=run_id)
@@ -688,7 +688,7 @@ def _finished(
 
         Returns:
             run (Run):
-                The run as it now stands.
+                The run.
     """
 
     runs = RunRepository(connection=connection)

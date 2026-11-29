@@ -170,11 +170,11 @@ class LocalWrites:
                     does not name days a search can cover.
 
                 StarPassError:
-                    If the collection cannot be carried out.
+                    If the collection fails.
 
             Returns:
                 answer (Dict[str, Any]):
-                    The job, as it ended.
+                    The finished job.
         """
 
         asked = CollectRequest.model_validate(body)
@@ -222,11 +222,11 @@ class LocalWrites:
                     Run to collect into.
 
                 reporter (Reporter):
-                    Where the job records what it reported.
+                    Records the job's progress.
 
             Raises:
                 StarPassError:
-                    If the collection cannot be carried out.
+                    If the collection fails.
 
             Returns:
                 None.
@@ -254,7 +254,7 @@ class LocalWrites:
 
             Args:
                 asked (CollectRequest):
-                    What the caller asked for.
+                    The ID in the request.
 
             Raises:
                 ApiProblem:
@@ -351,11 +351,11 @@ class LocalWrites:
                     recollection may replace.
 
                 StarPassError:
-                    If the collection cannot be carried out.
+                    If the collection fails.
 
             Returns:
                 answer (Dict[str, Any]):
-                    The job, as it ended.
+                    The finished job.
         """
 
         asked = RecollectRequest.model_validate(body)
@@ -441,7 +441,7 @@ class LocalWrites:
 
             Returns:
                 answer (Dict[str, Any]):
-                    The job, as it ended.
+                    The finished job.
         """
 
         asked = SendRequest.model_validate(body)
@@ -556,7 +556,7 @@ class LocalWrites:
                     Run to send.
 
                 reporter (Reporter):
-                    Where the job records what it reported.
+                    Records the job's progress.
 
                 key (str):
                     The key the send is made under.
@@ -606,7 +606,7 @@ class LocalWrites:
 
             Returns:
                 answer (Dict[str, Any]):
-                    The job, as it ended.
+                    The finished job.
         """
 
         with self._writing() as connection:
@@ -652,7 +652,7 @@ class LocalWrites:
                     What resuming the job runs.
 
                 reporter (Reporter):
-                    Where the job records what it reported.
+                    Records the job's progress.
 
             Raises:
                 StarPassError:

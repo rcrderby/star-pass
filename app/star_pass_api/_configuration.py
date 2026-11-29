@@ -49,8 +49,7 @@ async def get_config(
 
         Args:
             principal (Principal):
-                The authenticated caller, which the dependency supplies
-                after checking the scope.
+                The authenticated caller.
 
         Returns:
             config (ConfigView):

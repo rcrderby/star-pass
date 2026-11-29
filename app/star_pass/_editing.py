@@ -555,7 +555,7 @@ def apply(
                 The revision's events, in the order they are read.
 
             calendar (str):
-                Calendar the run was collected from.
+                The run's calendar.
 
             helpers (Helpers, optional):
                 Where the data model is read through.  Defaults to

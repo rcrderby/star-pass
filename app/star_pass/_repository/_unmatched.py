@@ -109,7 +109,7 @@ class UnmatchedTitleRepository(Repository):
 
             Args:
                 calendar (str):
-                    Which configured calendar it was seen in.
+                    The title's calendar.
 
                 title (str):
                     The title, as the calendar gave it.
@@ -177,7 +177,7 @@ class UnmatchedTitleRepository(Repository):
                     against no run, which nothing can be the same as.
 
                 calendar (str):
-                    Which configured calendar it was seen in.
+                    The title's calendar.
 
                 title (str):
                     The title.
@@ -213,7 +213,7 @@ class UnmatchedTitleRepository(Repository):
 
             Args:
                 calendar (str):
-                    Which configured calendar it was seen in.
+                    The title's calendar.
 
                 title (str):
                     The title to read.

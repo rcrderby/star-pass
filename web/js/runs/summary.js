@@ -18,7 +18,7 @@ import { phrase } from '../phrases.js';
 
 /** Return what a run is called: its calendar and its window.
  *
- * @param {Object} run A run, as the contract lists it.
+ * @param {Object} run A run from the API.
  * @returns {string} The label.
  */
 export function runLabel(run) {
@@ -31,7 +31,7 @@ export function runLabel(run) {
  * as an outline, which is the same distinction the two screens made
  * separately before this.
  *
- * @param {Object} run A run, as the contract lists it.
+ * @param {Object} run A run from the API.
  * @returns {HTMLElement} The tag.
  */
 export function runStatusTag(run) {
@@ -47,7 +47,7 @@ export function runStatusTag(run) {
  * what the service read them as, which is the whole reason the window
  * carries one.
  *
- * @param {Object} run A run, as the contract lists it.
+ * @param {Object} run A run from the API.
  * @returns {string} The time.
  */
 export function collectedAt(run) {

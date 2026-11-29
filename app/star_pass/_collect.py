@@ -397,7 +397,7 @@ def _window_contents(
                 The zone the calendar's times are read in.
 
             reporter (Reporter):
-                Where progress is described.
+                Reports the progress.
 
         Raises:
             ConfigurationError:
@@ -472,7 +472,7 @@ def _collected(
                 What the opportunity reads are sent through.
 
             reporter (Reporter):
-                Where progress is described.
+                Reports the progress.
 
         Raises:
             ValidationError:
@@ -559,7 +559,7 @@ def collect(
                 Run to collect into.
 
             reporter (Reporter):
-                Where progress is described.
+                Reports the progress.
 
             principal_id (str):
                 Who asked for the collection.  Recorded against
@@ -658,7 +658,7 @@ def _into(
                 The run being collected.
 
             reporter (Reporter):
-                Where progress is described.
+                Reports the progress.
 
             principal_id (str):
                 Who asked for the collection.
@@ -676,7 +676,7 @@ def _into(
 
         Returns:
             run (Run):
-                The run as it now stands.
+                The run.
     """
 
     runs = RunRepository(connection=connection)

@@ -66,7 +66,7 @@ def fixture_seal(
     del service_database
 
     def send(run_id: str, key: str = SEAL_ATTEMPT) -> Any:
-        """ Ask, and return what the service answered. """
+        """ Send a request, and return the response. """
         return authenticated_client.post(
             revisions_path(run_id=run_id),
             headers={IDEMPOTENCY_KEY_HEADER: key}
@@ -322,7 +322,7 @@ def fixture_revert(
         number: int = 1,
         key: str = REVERT_ATTEMPT
     ) -> Any:
-        """ Ask, and return what the service answered. """
+        """ Send a request, and return the response. """
         return authenticated_client.post(
             revert_path(run_id=run_id, number=number),
             headers={IDEMPOTENCY_KEY_HEADER: key}

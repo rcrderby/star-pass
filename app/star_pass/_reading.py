@@ -54,7 +54,7 @@ class RunDetail:
                 The current revision's events.
 
             opportunities (List[Opportunity]):
-                Every opportunity the run resolved.
+                The run's opportunities.
 
             log (List[LogEntry]):
                 The run's change log.

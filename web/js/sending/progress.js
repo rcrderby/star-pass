@@ -114,7 +114,7 @@ const RESUME = 'Resume the send';
 
 /** Return what the heading says.
  *
- * @param {Object} state What the screen is showing.
+ * @param {Object} state The screen's state.
  * @returns {string} The heading.
  */
 export function heading(state) {
@@ -133,7 +133,7 @@ export function heading(state) {
 
 /** Return what the pill beside the heading says.
  *
- * @param {Object} state What the screen is showing.
+ * @param {Object} state The screen's state.
  * @returns {string} The pill.
  */
 export function statusText(state) {
@@ -154,7 +154,7 @@ export function statusText(state) {
 
 /** Return the sentence under the heading once it is over.
  *
- * @param {Object} state What the screen is showing.
+ * @param {Object} state The screen's state.
  * @returns {string} What happened.
  */
 export function outcomeText(state) {
@@ -185,7 +185,7 @@ export function outcomeText(state) {
  * `unsafe-inline`, so setting a `style` attribute is refused by the
  * browser. Setting one property on `element.style` is not.
  *
- * @param {Object} state What the screen is showing.
+ * @param {Object} state The screen's state.
  * @returns {HTMLElement} The bar.
  */
 export function progressBar(state) {
@@ -282,7 +282,7 @@ function sendRow(row, jobId, onCopy, copied) {
  * Without them the button reads as broken -- nothing moves for
  * several seconds, and a read that failed moves nothing at all.
  *
- * @param {Object} state What the screen is showing.
+ * @param {Object} state The screen's state.
  * @returns {Array<HTMLElement|null>} What to show, if anything.
  */
 function retryStatus(state) {
@@ -330,8 +330,8 @@ function retryStatus(state) {
 
 /** Return the whole sending screen.
  *
- * @param {Object} state What the screen is showing.
- * @param {Object} handlers What its controls do.
+ * @param {Object} state The screen's state.
+ * @param {Object} handlers The event handlers.
  * @returns {HTMLElement} The screen.
  */
 export function sendingScreen(state, handlers) {

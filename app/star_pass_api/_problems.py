@@ -177,7 +177,7 @@ def not_found(
 
         Args:
             detail (str):
-                What to tell the caller.
+                The message.
 
         Returns:
             error (HTTPException):
@@ -197,7 +197,7 @@ def conflict(
 
         Args:
             detail (str):
-                What to tell the caller.
+                The message.
 
         Returns:
             error (HTTPException):
@@ -217,7 +217,7 @@ def unprocessable(
 
         Args:
             detail (str):
-                What to tell the caller.
+                The message.
 
         Returns:
             error (HTTPException):
@@ -238,7 +238,7 @@ def too_many(
 
         Args:
             detail (str):
-                What to tell the caller.
+                The message.
 
             retry_after (int):
                 Whole seconds until asking again would be allowed.

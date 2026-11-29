@@ -72,7 +72,7 @@ const ROUTE_OF = {
 
 /** Draw the page.
  *
- * @returns {Promise<void>} When it is on screen.
+ * @returns {Promise<void>} Resolves after the screen displays.
  */
 async function start() {
   const appearance = new Appearance();
@@ -180,7 +180,7 @@ async function start() {
    * from the banner it was reached by.
    *
    * @param {Object} run The run, which names the job.
-   * @returns {Promise<void>} When it is on screen.
+   * @returns {Promise<void>} Resolves after the screen displays.
    */
   async function seeInterrupted(run) {
     try {
@@ -278,10 +278,10 @@ async function start() {
 
   /** Draw one run, reading everything the screen needs.
    *
-   * @param {Array<Object>} runs Every run the service holds.
+   * @param {Array<Object>} runs All runs.
    * @param {string} runId Which one to open.
    * @param {string} name Which of the run's addresses was asked for.
-   * @returns {Promise<void>} When it is on screen.
+   * @returns {Promise<void>} Resolves after the screen displays.
    */
   async function openRun(runs, runId, name) {
     /* Asked for together rather than one after another: three
@@ -362,10 +362,10 @@ async function start() {
    * place of it: a page with no runs is still on the runs list, and
    * the address should say so.
    *
-   * @param {Array<Object>} runs Every run the service holds.
+   * @param {Array<Object>} runs All runs.
    * @param {boolean} [missing] Whether an address named a run the
    *     service does not hold.
-   * @returns {Promise<void>} When it is on screen.
+   * @returns {Promise<void>} Resolves after the screen displays.
    */
   async function showList(runs, missing = false) {
     /* Read here rather than inside the drawer: the drawer is opened
@@ -396,7 +396,7 @@ async function start() {
    *
    * @param {string} name Which address was asked for.
    * @param {string} [runId] The run it named, where it named one.
-   * @returns {Promise<void>} When it is on screen.
+   * @returns {Promise<void>} Resolves after the screen displays.
    */
   async function showRuns(name, runId = '') {
     const runs = await listRuns();
@@ -441,8 +441,8 @@ async function start() {
    * The newest such run, so that the answer does not depend on the
    * order two of them started in.
    *
-   * @param {Array<Object>} runs Every run the service holds.
-   * @returns {Promise<void>} When it is on screen.
+   * @param {Array<Object>} runs All runs.
+   * @returns {Promise<void>} Resolves after the screen displays.
    */
   async function openHome(runs) {
     const working = runs.find((run) => run.activeJobId !== null);
@@ -478,7 +478,7 @@ async function start() {
   /** Draw what an address names.
    *
    * @param {Object|null} route The screen and the run it is over.
-   * @returns {Promise<void>} When it is on screen.
+   * @returns {Promise<void>} Resolves after the screen displays.
    */
   async function draw(route) {
     if (route === null) {

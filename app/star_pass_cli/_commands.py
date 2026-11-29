@@ -625,7 +625,7 @@ def _send(
 
         Args:
             command (Command):
-                The command the words selected.
+                The selected command.
 
             args (argparse.Namespace):
                 The parsed command line.
@@ -745,7 +745,7 @@ def _answer(
 
         Args:
             command (Command):
-                The command the words selected.
+                The selected command.
 
             args (argparse.Namespace):
                 The parsed command line.
@@ -794,7 +794,7 @@ def _asked(
 
         Args:
             command (Command):
-                The command the words selected.
+                The selected command.
 
             args (argparse.Namespace):
                 The parsed command line.

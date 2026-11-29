@@ -130,7 +130,7 @@ const TRY_AGAIN = 'Try again';
  * in exactly the state it is most wanted in: a search matching
  * nothing, an empty table, and nothing else on screen to press.
  *
- * @param {Object} state What the screen is showing.
+ * @param {Object} state The screen's state.
  * @returns {boolean} Whether anything is.
  */
 function narrowed(state) {
@@ -143,7 +143,7 @@ function narrowed(state) {
 /** Return the events a filter and a search leave showing.
  *
  * @param {Array<Object>} events Every event in the revision.
- * @param {Object} state What the screen is showing.
+ * @param {Object} state The screen's state.
  * @returns {Array<Object>} What to draw.
  */
 function showing(events, state) {
@@ -174,7 +174,7 @@ function showing(events, state) {
  * that counts nothing, so nobody reaches an empty table by filtering
  * alone and only a search can empty it.
  *
- * @param {Object} state What the screen is showing.
+ * @param {Object} state The screen's state.
  * @returns {void}
  */
 function releaseEmptyFilters(state) {
@@ -196,7 +196,7 @@ function releaseEmptyFilters(state) {
  * accounts for the same absence, in words that contradict a search
  * miss rather than repeat it.
  *
- * @param {Object} state What the screen is showing.
+ * @param {Object} state The screen's state.
  * @returns {HTMLElement|string} The line, or nothing to draw.
  */
 function insteadOfTable(state) {
@@ -213,9 +213,9 @@ function insteadOfTable(state) {
 
 /** Return the toolbar above the table.
  *
- * @param {Object} state What the screen is showing.
+ * @param {Object} state The screen's state.
  * @param {number} shown How many events survive the filters.
- * @param {Object} handlers What its controls do.
+ * @param {Object} handlers The event handlers.
  * @returns {HTMLElement} The toolbar.
  */
 function toolbar(state, shown, handlers) {
@@ -826,7 +826,7 @@ export class ReviewScreen {
 
   /** Read the Sent tab's shifts.
    *
-   * @returns {Promise<void>} When the tab has redrawn.
+   * @returns {Promise<void>} Resolves after the tab displays.
    */
   async loadSent() {
     if (this.state.readingSent) {
@@ -1196,7 +1196,7 @@ export class ReviewScreen {
    * assembled from two moments is a tab whose rows and whose noted
    * list can disagree about the same title.
    *
-   * @returns {Promise<void>} When the tab has redrawn.
+   * @returns {Promise<void>} Resolves after the tab displays.
    */
   async loadUncollected() {
     if (this.state.reading) {
@@ -1230,7 +1230,7 @@ export class ReviewScreen {
    * second row.
    *
    * @param {string} eventId Which uncollected entry to pull in.
-   * @returns {Promise<void>} When the tab has redrawn.
+   * @returns {Promise<void>} Resolves after the tab displays.
    */
   async addFromWindow(eventId) {
     if (this.state.busy) {
@@ -1270,7 +1270,7 @@ export class ReviewScreen {
    * repository, so asking twice from the same run adds nothing.
    *
    * @param {string} title The title, as the calendar gave it.
-   * @returns {Promise<void>} When the tab has redrawn.
+   * @returns {Promise<void>} Resolves after the tab displays.
    */
   async noteTitle(title) {
     if (this.state.busy) {

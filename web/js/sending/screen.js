@@ -101,7 +101,7 @@ export class SendingScreen {
    * @param {Object} what.run The run, in full.
    * @param {Object} [what.job] A send already under way, when this
    *     screen is picking one up rather than starting it.
-   * @param {Object} handlers Where the screen's exits go.
+   * @param {Object} handlers The screen's navigation handlers.
    * @param {Function} handlers.onBack Return to the run.
    */
   constructor({ run, job = null }, handlers) {
@@ -147,7 +147,7 @@ export class SendingScreen {
 
   /** Read the preview, and draw whatever that answers.
    *
-   * @returns {Promise<void>} When it is on screen.
+   * @returns {Promise<void>} Resolves after the screen displays.
    */
   async read() {
     this.state.reading = true;
@@ -214,7 +214,8 @@ export class SendingScreen {
    * and takes a new one.
    *
    * @param {number} expected What the operator was shown.
-   * @returns {Promise<void>} When the job is being followed.
+   * @returns {Promise<void>} Resolves when the screen is following the
+   *     job.
    */
   async send(expected) {
     return this.write(() => sendRun(
@@ -231,7 +232,8 @@ export class SendingScreen {
    * way a write to Amplify starts. It carries no count, because the
    * request takes none -- what it carries is that a person asked.
    *
-   * @returns {Promise<void>} When the job is being followed.
+   * @returns {Promise<void>} Resolves when the screen is following the
+   *     job.
    */
   async resumeSend() {
     return this.write(() => resumeJob(this.state.jobId));
@@ -250,7 +252,8 @@ export class SendingScreen {
    * and takes a new one.
    *
    * @param {Function} ask What to call for the job.
-   * @returns {Promise<void>} When the job is being followed.
+   * @returns {Promise<void>} Resolves when the screen is following the
+   *     job.
    */
   async write(ask) {
     /* What is on screen now, because a refused request leaves it the

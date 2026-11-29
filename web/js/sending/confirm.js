@@ -39,7 +39,7 @@ const CHECKED_AGAIN = (
 
 /** Return the sentence restating what is about to happen.
  *
- * @param {Object} preview What the service answered.
+ * @param {Object} preview A preview from the API.
  * @returns {string} The line.
  */
 export function restatement(preview) {
@@ -64,12 +64,12 @@ export function restatement(preview) {
 
 /** Return the confirmation in front of a send.
  *
- * @param {Object} what What is being confirmed.
+ * @param {Object} what The action to confirm.
  * @param {Object} what.run The run, which names the window.
  * @param {Object} what.preview What a send would create.
- * @param {Object} handlers What its two buttons do.
- * @param {Function} handlers.onConfirm Go ahead.
- * @param {Function} handlers.onCancel Close and change nothing.
+ * @param {Object} handlers The button handlers.
+ * @param {Function} handlers.onConfirm Confirms the action.
+ * @param {Function} handlers.onCancel Cancels the action.
  * @returns {ConfirmDialog} The dialog, ready to open.
  */
 export function sendDialog({ run, preview }, handlers) {

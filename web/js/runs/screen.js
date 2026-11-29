@@ -59,8 +59,8 @@ const DELETE_LABEL = 'Delete';
  * a run holding a reviewed month and a run holding nothing read the
  * same way in a calendar and a date range alone.
  *
- * @param {Object} run A run, as the contract lists it.
- * @returns {string} What it says.
+ * @param {Object} run A run from the API.
+ * @returns {string} The text.
  */
 function metaText(run) {
   const { counts } = run;
@@ -170,7 +170,7 @@ export class RunsScreen {
 
   /** Return one run's row.
    *
-   * @param {Object} run A run, as the contract lists it.
+   * @param {Object} run A run from the API.
    * @returns {HTMLElement} The row.
    */
   row(run) {

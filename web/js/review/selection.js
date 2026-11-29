@@ -32,7 +32,7 @@ const NO_SHARED_ROLE = (
 
 /** Return the events the selection names.
  *
- * @param {Object} state What the screen is showing.
+ * @param {Object} state The screen's state.
  * @returns {Array<Object>} Them, in the run's own order.
  */
 function selected(state) {
@@ -47,7 +47,7 @@ function selected(state) {
  * an undo listing rows that had nothing to undo is an entry that
  * overstates what happened.
  *
- * @param {Object} state What the screen is showing.
+ * @param {Object} state The screen's state.
  * @returns {Array<string>} Their identifiers.
  */
 export function undoable(state) {
@@ -154,7 +154,7 @@ function slotsControls(shared, opportunities, busy, onSetSlots) {
 
 /** Return the toolbar shown while rows are selected.
  *
- * @param {Object} state What the screen is showing.
+ * @param {Object} state The screen's state.
  * @param {Object} context What the rows are drawn against, read for
  *     the categories a row may be put under and the opportunities its
  *     roles name.

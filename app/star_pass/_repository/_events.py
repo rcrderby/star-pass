@@ -63,7 +63,7 @@ def _to_event(
 
         Returns:
             event (Event):
-                The event the row describes.
+                The row's event.
     """
 
     match = None
@@ -298,7 +298,7 @@ class EventRepository(Repository):
                     Run the revision belongs to.
 
                 revision (int):
-                    Revision holding the event.
+                    The event's revision.
 
                 event (Event):
                     The event as it should now be, under the same ID.
@@ -341,7 +341,7 @@ class EventRepository(Repository):
                     Run the revision belongs to.
 
                 revision (int):
-                    Revision holding the event.
+                    The event's revision.
 
                 event_id (str):
                     Identifier of the event to remove.
@@ -389,7 +389,7 @@ class EventRepository(Repository):
                     Run the revision belongs to.
 
                 revision (int):
-                    Revision holding the event.
+                    The event's revision.
 
                 event_id (str):
                     Identifier of the event to read.

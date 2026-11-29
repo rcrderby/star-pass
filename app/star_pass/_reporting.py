@@ -246,8 +246,8 @@ class Reporter:
 
             Args:
                 batch (ShiftBatch):
-                    The opportunity, what was created under it, and
-                    what it already held.
+                    The opportunity, its created shifts, and the shifts
+                    it already had.
 
             Returns:
                 None.

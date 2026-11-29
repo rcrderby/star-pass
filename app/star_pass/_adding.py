@@ -305,7 +305,7 @@ def add_event(
                 record of what it left out carries it.
 
             principal_id (str):
-                Who pulled it in.
+                Who added the event.
 
         Raises:
             ValidationError:

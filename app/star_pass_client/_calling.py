@@ -29,10 +29,10 @@ class Operation:
 
         Attributes:
             method (str):
-                The HTTP method the contract publishes it under.
+                The operation's HTTP method.
 
             path (str):
-                The templated path it is published at.
+                The operation's path template.
 
             body (Dict[str, Any], optional):
                 What the operation is sent, or None for one that is
@@ -80,10 +80,10 @@ class OperationCaller:
 
             Args:
                 method (str):
-                    The HTTP method the contract publishes it under.
+                    The operation's HTTP method.
 
                 path (str):
-                    The templated path it is published at.
+                    The operation's path template.
 
                 body (Dict[str, Any], optional):
                     What the operation is sent.  Defaults to None, for

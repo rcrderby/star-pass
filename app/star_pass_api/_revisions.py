@@ -73,8 +73,7 @@ async def list_revisions(
                 Identifier of the run to read the history of.
 
             principal (Principal):
-                The authenticated caller, which the dependency supplies
-                after checking the scope.
+                The authenticated caller.
 
         Raises:
             HTTPException:
@@ -238,7 +237,7 @@ async def revert_revision(
 
         Returns:
             run (RunDetailView):
-                The run as it now stands.
+                The run.
     """
 
     return RunDetailView.model_validate(

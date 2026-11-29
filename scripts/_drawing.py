@@ -328,7 +328,7 @@ def _draw_frame(
 
         Args:
             frame (Frame):
-                What to draw.
+                The item to draw.
 
         Returns:
             elements (Tuple[str, ...]):
@@ -448,7 +448,7 @@ def _draw_edge(
                 Every box in the diagram, by name.
 
             edge (Edge):
-                What to draw.
+                The item to draw.
 
         Returns:
             elements (Tuple[str, ...]):
@@ -517,7 +517,7 @@ def render(
 
         Args:
             diagram (Diagram):
-                What to draw.
+                The item to draw.
 
         Returns:
             document (str):

@@ -102,7 +102,7 @@ class SentShiftRepository(Repository):
                     Who sent them.
 
                 idempotency_key (str):
-                    The key the send was made under.
+                    The send's idempotency key.
 
                 slots (Sequence[int], optional):
                     Volunteer count for each shift, in the order of

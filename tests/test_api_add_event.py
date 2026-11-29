@@ -98,7 +98,7 @@ def fixture_add(
     amplify_holds()
 
     def send(run_id: str, uncollected_id: str = MISSED_ID) -> Any:
-        """ Ask, and return what the service answered. """
+        """ Send a request, and return the response. """
         return authenticated_client.post(
             events_path(run_id=run_id),
             json={'uncollectedId': uncollected_id}

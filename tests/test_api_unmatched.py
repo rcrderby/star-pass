@@ -40,7 +40,7 @@ def fixture_record(
     del service_database
 
     def send(**overrides: Any) -> Any:
-        """ Ask, and return what the service answered. """
+        """ Send a request, and return the response. """
         body: dict = {'calendar': CALENDAR, 'title': TITLE}
         body.update(overrides)
 

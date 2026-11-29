@@ -85,7 +85,7 @@ def _to_job_event(
 
         Returns:
             event (JobEvent):
-                The event the row describes.
+                The row's event.
     """
 
     return JobEvent(
@@ -123,7 +123,7 @@ class JobRepository(Repository):
                     One of 'JOB_KINDS'.
 
                 principal_id (str):
-                    Who asked for it.
+                    Who made the request.
 
                 held_by (str, optional):
                     Which of 'JOB_HOLDERS' will run it.  Defaults to

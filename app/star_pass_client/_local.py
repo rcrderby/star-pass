@@ -275,10 +275,10 @@ class LocalClient(OperationCaller, LocalWrites, Operations):
 
             Args:
                 method (str):
-                    The HTTP method the contract publishes it under.
+                    The operation's HTTP method.
 
                 path (str):
-                    The templated path it is published at.
+                    The operation's path template.
 
                 **parameters (Any):
                     Values the path names.
@@ -312,7 +312,7 @@ class LocalClient(OperationCaller, LocalWrites, Operations):
 
             Args:
                 detail (str):
-                    What to tell the caller.
+                    The message.
 
             Returns:
                 error (ApiProblem):
@@ -672,7 +672,7 @@ class LocalClient(OperationCaller, LocalWrites, Operations):
 
             Returns:
                 answer (Dict[str, Any]):
-                    What a send would do.
+                    The preview.
         """
 
         with self._opened() as connection:
@@ -696,7 +696,7 @@ class LocalClient(OperationCaller, LocalWrites, Operations):
             self,
             job_id: str
     ) -> Dict[str, Any]:
-        """ Return where a job has got to.
+        """ Return a job's progress.
 
             Args:
                 job_id (str):
@@ -730,7 +730,7 @@ class LocalClient(OperationCaller, LocalWrites, Operations):
 
             Args:
                 detail (str):
-                    What to tell the caller.
+                    The message.
 
             Returns:
                 error (ApiProblem):
@@ -757,7 +757,7 @@ class LocalClient(OperationCaller, LocalWrites, Operations):
 
             Args:
                 detail (str):
-                    What to tell the caller.
+                    The message.
 
             Returns:
                 error (ApiProblem):

@@ -52,7 +52,7 @@ class EditContext:
 
         Attributes:
             calendar (str):
-                Calendar the run was collected from.
+                The run's calendar.
 
             helpers (Helpers):
                 Where the shift data model is read through.
@@ -133,7 +133,7 @@ def timed(
 
         Args:
             event (Event):
-                The event as it stands.
+                The event.
 
             shift_start (str):
                 The shift start it should now have, as 'HH:MM'.
@@ -188,10 +188,10 @@ def timings_for(
                 The event whose category to read.
 
             calendar (str):
-                Calendar the run was collected from.
+                The run's calendar.
 
             helpers (Helpers):
-                Where the data model is read through.
+                Reads the data model.
 
         Raises:
             ValidationError:
@@ -234,7 +234,7 @@ def under_category(
 
         Args:
             event (Event):
-                The event as it stands.
+                The event.
 
             category (str, optional):
                 The category to place it under.  None leaves it
@@ -242,10 +242,10 @@ def under_category(
                 matched nothing for holds.
 
             calendar (str):
-                Calendar the run was collected from.
+                The run's calendar.
 
             helpers (Helpers):
-                Where the data model is read through.
+                Reads the data model.
 
         Raises:
             ValidationError:
@@ -313,13 +313,13 @@ def as_collected(
 
         Args:
             event (Event):
-                The event as it stands.
+                The event.
 
             calendar (str):
-                Calendar the run was collected from.
+                The run's calendar.
 
             helpers (Helpers):
-                Where the data model is read through.
+                Reads the data model.
 
         Raises:
             ValidationError:
@@ -380,7 +380,7 @@ def nudged(
 
         Args:
             event (Event):
-                The event as it stands.
+                The event.
 
             minutes (int):
                 How far to move them.  Negative moves them earlier.
@@ -423,13 +423,13 @@ def with_slots(
 
         Args:
             event (Event):
-                The event as it stands.
+                The event.
 
             need_id (str):
                 Which of its roles to set.
 
             slots (int):
-                Volunteers wanted.
+                The volunteer count.
 
         Raises:
             ValidationError:
@@ -479,7 +479,7 @@ def slots_reset(
 
         Args:
             event (Event):
-                The event as it stands.
+                The event.
 
         Returns:
             event (Event):
@@ -537,13 +537,13 @@ def was_edited(
 
         Args:
             event (Event):
-                The event as it stands.
+                The event.
 
             calendar (str):
-                Calendar the run was collected from.
+                The run's calendar.
 
             helpers (Helpers):
-                Where the data model is read through.
+                Reads the data model.
 
         Returns:
             edited (bool):

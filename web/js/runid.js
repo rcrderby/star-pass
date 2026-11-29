@@ -39,7 +39,7 @@ const CLOSE = 'Close';
  * row, where it has the width to hold an identifier without wrapping
  * it.
  *
- * @param {Object} run A run, as the contract lists it.
+ * @param {Object} run A run from the API.
  * @param {string} named What to call the run in the label a screen
  *     reader reads, so that a page of these says which is which.
  * @returns {Object} The 'info' control and the 'callout' it opens.

@@ -62,7 +62,7 @@ def fixture_test_credential(
     """ Return a way to ask for the credential to be tested. """
 
     def ask() -> Any:
-        """ Ask, and return what the service answered. """
+        """ Send a request, and return the response. """
         return authenticated_client.post(CREDENTIALS_PATH)
 
     return ask

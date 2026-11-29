@@ -101,7 +101,7 @@ def claim_or_refuse(
 
         Raises:
             HTTPException:
-                429 when this caller has asked too often.
+                429 when the caller exceeds the rate limit.
     """
 
     wait = limit.claim(caller=principal.id)
@@ -145,7 +145,7 @@ async def test_credential(
 
         Raises:
             HTTPException:
-                429 when this caller has asked too often.
+                429 when the caller exceeds the rate limit.
 
         Returns:
             checked (CredentialView):
@@ -193,7 +193,7 @@ async def test_calendar_credential(
 
         Raises:
             HTTPException:
-                429 when this caller has asked too often.
+                429 when the caller exceeds the rate limit.
 
         Returns:
             checked (CalendarCredentialView):

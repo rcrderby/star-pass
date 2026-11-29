@@ -279,7 +279,7 @@ def keyed_write(
                 Run the write acts on.
 
             key (str):
-                What this action is claimed under.
+                The idempotency key.
 
             principal_id (str):
                 Who made the request.
@@ -376,7 +376,7 @@ def edited(
                 The edit request.
 
             key (str):
-                What this action is claimed under.
+                The idempotency key.
 
             principal_id (str):
                 Who did it.

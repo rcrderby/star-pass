@@ -283,7 +283,7 @@ class EventRole:
                 Amplify need ID the shift is created under.
 
             slots (int):
-                Volunteers wanted.
+                The volunteer count.
 
             edited (bool):
                 Whether a person changed 'slots' from
@@ -746,7 +746,7 @@ class Job:
                 One of 'JOB_STATUSES'.
 
             principal_id (str):
-                Who asked for it.
+                Who made the request.
 
             held_by (str):
                 Which of 'JOB_HOLDERS' is running it.  Separate from
@@ -901,7 +901,7 @@ class IdempotencyRecord:
                 earned the first answer.
 
             principal_id (str):
-                Who asked.
+                Who made the request.
 
             created_at (str):
                 When they asked, as an ISO-8601 UTC timestamp.

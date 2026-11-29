@@ -300,7 +300,7 @@ def preview_text(
 def job_text(
         answer: Dict[str, Any]
 ) -> str:
-    """ Return where a job has got to.
+    """ Return a job's progress.
 
         Args:
             answer (Dict[str, Any]):
@@ -489,7 +489,7 @@ def sent_row(
 def sent_text(
         answer: Sequence[Dict[str, Any]]
 ) -> str:
-    """ Return what a run created in Amplify.
+    """ Return the shifts a run created in Amplify.
 
         One table per opportunity, under its title and need ID.
 

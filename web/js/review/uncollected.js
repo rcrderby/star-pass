@@ -105,7 +105,7 @@ function whenText(event) {
  * nothing can be a search miss on -- so this line is under a group
  * that could not have been drawn, and is left out.
  *
- * @param {Object} state What the screen is showing.
+ * @param {Object} state The screen's state.
  * @returns {HTMLElement|null} The line, or nothing to say.
  */
 function searchTermsLine(state) {
@@ -134,8 +134,8 @@ function searchTermsLine(state) {
 /** Return one row of one group.
  *
  * @param {Object} event The event, as the contract lists it.
- * @param {Object} state What the screen is showing.
- * @param {Object} handlers What its controls do.
+ * @param {Object} state The screen's state.
+ * @param {Object} handlers The event handlers.
  * @returns {HTMLElement} The row.
  */
 function uncollectedRow(event, state, handlers) {
@@ -195,8 +195,8 @@ function uncollectedRow(event, state, handlers) {
 /** Return one reason's section.
  *
  * @param {Object} group A group, as the contract lists it.
- * @param {Object} state What the screen is showing.
- * @param {Object} handlers What its controls do.
+ * @param {Object} state The screen's state.
+ * @param {Object} handlers The event handlers.
  * @returns {HTMLElement} The section.
  */
 function uncollectedGroup(group, state, handlers) {
@@ -258,7 +258,7 @@ function notedRow(entry, timeZone) {
 
 /** Return the section listing what has been noted.
  *
- * @param {Object} state What the screen is showing.
+ * @param {Object} state The screen's state.
  * @returns {HTMLElement} The section.
  */
 function notedSection(state) {
@@ -289,8 +289,8 @@ function notedSection(state) {
 
 /** Return the Not collected tab.
  *
- * @param {Object} state What the screen is showing.
- * @param {Object} handlers What its controls do.
+ * @param {Object} state The screen's state.
+ * @param {Object} handlers The event handlers.
  * @param {Function} handlers.onAdd Pull one event into the run.
  * @param {Function} handlers.onNote Record one title for the model.
  * @returns {Array<Node>} What the body holds.

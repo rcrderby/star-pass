@@ -130,10 +130,10 @@ def _docstrings_too_long(path: Path, text: str) -> List[str]:
 
         Args:
             path (Path):
-                The file, for naming a problem.
+                The file's path.
 
             text (str):
-                Its contents.
+                The file's contents.
 
         Returns:
             problems (List[str]):
@@ -207,10 +207,10 @@ def _comments_too_long(path: Path, text: str) -> List[str]:
 
         Args:
             path (Path):
-                The file, for naming a problem.
+                The file's path.
 
             text (str):
-                Its contents.
+                The file's contents.
 
         Returns:
             problems (List[str]):
@@ -296,10 +296,10 @@ def _narrates(path: Path, text: str) -> List[str]:
 
         Args:
             path (Path):
-                The file, for naming a problem.
+                The file's path.
 
             text (str):
-                Its contents.
+                The file's contents.
 
         Returns:
             problems (List[str]):

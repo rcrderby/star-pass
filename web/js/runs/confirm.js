@@ -56,11 +56,11 @@ export function restatement(run) {
 
 /** Return the confirmation in front of deleting a run.
  *
- * @param {Object} what What is being confirmed.
+ * @param {Object} what The action to confirm.
  * @param {Object} what.run The run about to go.
- * @param {Object} handlers What its two buttons do.
- * @param {Function} handlers.onConfirm Go ahead.
- * @param {Function} handlers.onCancel Close and change nothing.
+ * @param {Object} handlers The button handlers.
+ * @param {Function} handlers.onConfirm Confirms the action.
+ * @param {Function} handlers.onCancel Cancels the action.
  * @returns {ConfirmDialog} The dialog, ready to open.
  */
 export function deleteDialog({ run }, handlers) {

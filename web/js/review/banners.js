@@ -118,7 +118,7 @@ function seeWhatWasSent(onSee) {
 
 /** Return the banners this run wants, in order.
  *
- * @param {Object} state What the screen is showing.
+ * @param {Object} state The screen's state.
  * @param {Object} handlers What the filters do.
  * @param {Function} handlers.onSeeInterrupted Open the job the
  *     service stopped in the middle of.

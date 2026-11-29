@@ -49,7 +49,7 @@ class TestTheTwoModesAgree:
         local, remote = both('get_run', run_id=populated)
 
         assert local == remote
-        # Guard against both answering an empty document identically.
+        # The response is not empty.
         assert len(local['events']) == 4
         assert local['opportunities']
 
@@ -74,7 +74,7 @@ class TestTheTwoModesAgree:
         local, remote = both('list_uncollected', run_id=populated)
 
         assert local == remote
-        # Guard against both answering an empty document identically.
+        # The response is not empty.
         assert [group['reason'] for group in local] == [
             'search',
             'excluded',
@@ -129,7 +129,7 @@ class TestTheTwoModesAgree:
         local, remote = both('list_sent', run_id=populated)
 
         assert local == remote
-        # Guard against both answering an empty document identically.
+        # The response is not empty.
         assert [len(group['shifts']) for group in local] == [1, 1]
 
     def test_a_sent_run_offers_nothing_to_pull_in_in_both(
@@ -197,7 +197,7 @@ class TestTheTwoModesAgree:
         assert local.pop('credentialTestLimit') is None
         assert remote.pop('credentialTestLimit') is not None
         assert local == remote
-        # Guard against both answering an empty document identically.
+        # The response is not empty.
         assert local['timezone']
         assert local['calendars']
 
@@ -214,7 +214,7 @@ class TestTheTwoModesAgree:
         local, remote = both('test_credential')
 
         assert local == remote
-        # Guard against both answering an empty document identically.
+        # The response is not empty.
         assert local['working'] is True
         assert local['lastFour']
 
@@ -247,7 +247,7 @@ class TestTheTwoModesAgree:
         local, remote = both('list_unmatched_titles')
 
         assert local == remote
-        # Guard against both answering an empty document identically.
+        # The response is not empty.
         assert local[0]['timesSeen'] == 1
 
     def test_an_empty_database_reads_the_same(

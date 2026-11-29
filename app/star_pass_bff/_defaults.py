@@ -27,7 +27,7 @@ def _number(
         kind: Callable[[str], Number],
         description: str
 ) -> Number:
-    """ Return a numeric setting, or say which one is unusable.
+    """ Return a numeric setting, or raise an error that names it.
 
         An invalid value produces an error that names the variable.
 
@@ -36,7 +36,7 @@ def _number(
                 Name of the environment variable to read.
 
             default (str):
-                What to read when it is unset.
+                The default value.
 
             kind (Callable[[str], Number]):
                 What to read it as.

@@ -77,7 +77,7 @@ export class Modal {
 
   /** Put it on screen and take focus into it.
    *
-   * @param {Node} parent Where it goes.
+   * @param {Node} parent The parent element.
    * @returns {void}
    */
   open(parent) {

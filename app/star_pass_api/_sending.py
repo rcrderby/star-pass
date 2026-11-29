@@ -68,7 +68,7 @@ async def _handed_over(
                 Run to send.
 
             principal_id (str):
-                Who asked.
+                Who made the request.
 
             key (str):
                 The key the send is made under.
@@ -161,8 +161,7 @@ async def send_run(
 
         Args:
             request (Request):
-                The request, which carries the runner that jobs are
-                given to.
+                The request, which has the job runner.
 
             sending (SendRequest):
                 How many shifts the operator was told would be created.
@@ -174,8 +173,7 @@ async def send_run(
                 What this attempt is claimed under.
 
             principal (Principal):
-                The authenticated caller, which the dependency supplies
-                after checking the scope.
+                The authenticated caller.
 
         Raises:
             HTTPException:

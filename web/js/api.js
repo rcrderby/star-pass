@@ -254,7 +254,7 @@ export async function ask(path, options = {}) {
 
 /** Return every run the service holds.
  *
- * @param {Object} [options] Passed through to the request.
+ * @param {Object} [options] The request's options.
  * @returns {Promise<Array<Object>>} The runs, as the contract lists
  *     them.
  */
@@ -268,8 +268,8 @@ export function listRuns(options = {}) {
  * this answer, and a screen assembled from three would show a run
  * whose parts were read at three different moments.
  *
- * @param {string} runId Which run.
- * @param {Object} [options] Passed through to the request.
+ * @param {string} runId The run's ID.
+ * @param {Object} [options] The request's options.
  * @returns {Promise<Object>} The run in full.
  */
 export function getRun(runId, options = {}) {
@@ -278,8 +278,8 @@ export function getRun(runId, options = {}) {
 
 /** Return the run's revisions, newest last.
  *
- * @param {string} runId Which run.
- * @param {Object} [options] Passed through to the request.
+ * @param {string} runId The run's ID.
+ * @param {Object} [options] The request's options.
  * @returns {Promise<Array<Object>>} The revisions.
  */
 export function listRevisions(runId, options = {}) {
@@ -295,9 +295,9 @@ export function listRevisions(runId, options = {}) {
  * The key names this seal.  Sealing twice is two revisions, so a
  * retry after a lost answer is given the first answer.
  *
- * @param {string} runId Which run.
+ * @param {string} runId The run's ID.
  * @param {string} key The `Idempotency-Key` naming this seal.
- * @param {Object} [options] Passed through to the request.
+ * @param {Object} [options] The request's options.
  * @returns {Promise<Object>} The revision now being worked in.
  */
 export function sealRevision(runId, key, options = {}) {
@@ -317,10 +317,10 @@ export function sealRevision(runId, key, options = {}) {
  * The key remembers which revision was asked for: sent again naming a
  * different one it is refused rather than answered from the first.
  *
- * @param {string} runId Which run.
+ * @param {string} runId The run's ID.
  * @param {number} number Revision to go back to the contents of.
  * @param {string} key The `Idempotency-Key` naming this revert.
- * @param {Object} [options] Passed through to the request.
+ * @param {Object} [options] The request's options.
  * @returns {Promise<Object>} The run as it now is.
  */
 export function revertRevision(runId, number, key, options = {}) {
@@ -339,7 +339,7 @@ export function revertRevision(runId, number, key, options = {}) {
  * the opportunities its own events reached, and the event that needs
  * the list is the one that matched nothing.
  *
- * @param {Object} [options] Passed through to the request.
+ * @param {Object} [options] The request's options.
  * @returns {Promise<Object>} The configuration.
  */
 export function getConfig(options = {}) {
@@ -353,7 +353,7 @@ export function getConfig(options = {}) {
  * caller which release is running hands them the list of which
  * published faults apply to it.
  *
- * @param {Object} [options] Passed through to the request.
+ * @param {Object} [options] The request's options.
  * @returns {Promise<Object>} The version.
  */
 export function getVersion(options = {}) {
@@ -372,7 +372,7 @@ export function getVersion(options = {}) {
  * A `POST`, rate-limited per caller, storing nothing and taking no
  * `Idempotency-Key`.
  *
- * @param {Object} [options] Passed through to the request.
+ * @param {Object} [options] The request's options.
  * @returns {Promise<Object>} Whether it works, and its last four
  *     characters.
  */
@@ -385,7 +385,7 @@ export function testCredential(options = {}) {
  * Rate-limited separately from the Amplify test, and shaped like it,
  * with what each calendar answered under `calendars`.
  *
- * @param {Object} [options] Passed through to the request.
+ * @param {Object} [options] The request's options.
  * @returns {Promise<Object>} Whether every calendar accepts it, its
  *     last four characters, and each calendar's answer.
  */
@@ -404,10 +404,10 @@ export function testCalendarCredential(options = {}) {
  * before the first has finished is a conflict.  A key is minted per
  * action and never reused - two nudges must move the shift twice.
  *
- * @param {string} runId Which run.
+ * @param {string} runId The run's ID.
  * @param {Array<Object>} operations What to do, in order.
  * @param {string} key The `Idempotency-Key` naming this action.
- * @param {Object} [options] Passed through to the request.
+ * @param {Object} [options] The request's options.
  * @returns {Promise<Object>} The revision as it now is, and the
  *     entries the edit added to the change log.
  */
@@ -427,21 +427,21 @@ export function editEvents(runId, operations, key, options = {}) {
  * stored rather than from a calendar read, so it describes the window
  * as the collection found it.
  *
- * @param {string} runId Which run.
- * @param {Object} [options] Passed through to the request.
+ * @param {string} runId The run's ID.
+ * @param {Object} [options] The request's options.
  * @returns {Promise<Array<Object>>} One group per reason.
  */
 export function listUncollected(runId, options = {}) {
   return ask(`/runs/${encodeURIComponent(runId)}/uncollected`, options);
 }
 
-/** Return what a run created in Amplify.
+/** Return the shifts a run created in Amplify.
  *
  * Grouped by opportunity, from the run's sent record. Empty for a run
  * that has sent nothing.
  *
- * @param {string} runId Which run.
- * @param {Object} [options] Passed through to the request.
+ * @param {string} runId The run's ID.
+ * @param {Object} [options] The request's options.
  * @returns {Promise<Array<Object>>} One group per opportunity.
  */
 export function listSentShifts(runId, options = {}) {
@@ -458,10 +458,10 @@ export function listSentShifts(runId, options = {}) {
  * That is the server's answer and not a client's reading of the
  * reason, so a button and the endpoint behind it cannot disagree.
  *
- * @param {string} runId Which run.
+ * @param {string} runId The run's ID.
  * @param {string} uncollectedId The identifier its uncollected entry
  *     carries, which is the calendar's own.
- * @param {Object} [options] Passed through to the request.
+ * @param {Object} [options] The request's options.
  * @returns {Promise<Object>} The revision as it now is, and what the
  *     pull-in added to the change log.
  */
@@ -479,7 +479,7 @@ export function addEvent(runId, uncollectedId, options = {}) {
  * and what the model is missing outlives it. So this is read beside a
  * run rather than out of one.
  *
- * @param {Object} [options] Passed through to the request.
+ * @param {Object} [options] The request's options.
  * @returns {Promise<Array<Object>>} One entry per title in a calendar,
  *     newest sighting first.
  */
@@ -500,7 +500,7 @@ export function listUnmatchedTitles(options = {}) {
  * @param {string} calendar Which configured calendar it was seen in.
  * @param {string} title The title, as the calendar gave it.
  * @param {string} runId The run it was noticed in.
- * @param {Object} [options] Passed through to the request.
+ * @param {Object} [options] The request's options.
  * @returns {Promise<Object>} The entry as the log now holds it.
  */
 export function recordUnmatchedTitle(calendar, title, runId, options = {}) {
@@ -526,7 +526,7 @@ export function recordUnmatchedTitle(calendar, title, runId, options = {}) {
  * @param {Object} window The days to cover.
  * @param {string} window.start First day, as an ISO date.
  * @param {string} window.end Day after the last, as an ISO date.
- * @param {Object} [options] Passed through to the request.
+ * @param {Object} [options] The request's options.
  * @returns {Promise<Object>} The job doing the collection.
  */
 export function collectRun(calendar, window, options = {}) {
@@ -549,7 +549,7 @@ export function collectRun(calendar, window, options = {}) {
  *
  * @param {string} runId Which run to replace.
  * @param {number} expectedChangeCount What the operator was shown.
- * @param {Object} [options] Passed through to the request.
+ * @param {Object} [options] The request's options.
  * @returns {Promise<Object>} The job doing the collection.
  */
 export function recollectRun(runId, expectedChangeCount, options = {}) {
@@ -571,8 +571,8 @@ export function recollectRun(runId, expectedChangeCount, options = {}) {
  * Answers with nothing: a deletion has nothing to report beyond
  * having happened.
  *
- * @param {string} runId Which run.
- * @param {Object} [options] Passed through to the request.
+ * @param {string} runId The run's ID.
+ * @param {Object} [options] The request's options.
  * @returns {Promise<null>} When it is gone.
  */
 export function deleteRun(runId, options = {}) {
@@ -590,8 +590,8 @@ export function deleteRun(runId, options = {}) {
  * every row that will not arrive. Nothing here works that out; the
  * design's separate "checking Amplify" step is this call.
  *
- * @param {string} runId Which run.
- * @param {Object} [options] Passed through to the request.
+ * @param {string} runId The run's ID.
+ * @param {Object} [options] The request's options.
  * @returns {Promise<Object>} The preview.
  */
 export function getPreview(runId, options = {}) {
@@ -610,10 +610,10 @@ export function getPreview(runId, options = {}) {
  * the case of a tab left open while the run was edited or Amplify
  * gained a shift.
  *
- * @param {string} runId Which run.
+ * @param {string} runId The run's ID.
  * @param {number} expectedShiftCount What the operator was shown.
  * @param {string} key The `Idempotency-Key` naming this attempt.
- * @param {Object} [options] Passed through to the request.
+ * @param {Object} [options] The request's options.
  * @returns {Promise<Object>} The job doing it.
  */
 export function sendRun(runId, expectedShiftCount, key, options = {}) {
@@ -625,14 +625,14 @@ export function sendRun(runId, expectedShiftCount, key, options = {}) {
   });
 }
 
-/** Return where a job has got to.
+/** Return a job's progress.
  *
  * Read when a screen picks up a job it did not start -- a reload
  * during a send, or a run whose `activeJobId` says something is still
  * working on it.
  *
  * @param {string} jobId Which job.
- * @param {Object} [options] Passed through to the request.
+ * @param {Object} [options] The request's options.
  * @returns {Promise<Object>} The job.
  */
 export function getJob(jobId, options = {}) {
@@ -652,7 +652,7 @@ export function getJob(jobId, options = {}) {
  * interrupted.
  *
  * @param {string} jobId Which job to run again.
- * @param {Object} [options] Passed through to the request.
+ * @param {Object} [options] The request's options.
  * @returns {Promise<Object>} The job, queued again.
  */
 export function resumeJob(jobId, options = {}) {

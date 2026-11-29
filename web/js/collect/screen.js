@@ -88,7 +88,7 @@ function asDetail(error) {
 
 /** Return what the heading says.
  *
- * @param {Object} state What the screen is showing.
+ * @param {Object} state The screen's state.
  * @returns {string} The heading.
  */
 function heading(state) {
@@ -123,7 +123,7 @@ export class CollectingScreen {
    * @param {string} [what.calendar] Which calendar is being read,
    *     when this screen started the collection and therefore knows.
    *     A screen picking a job up reads it from the run.
-   * @param {Object} handlers Where the screen's exits go.
+   * @param {Object} handlers The screen's navigation handlers.
    * @param {Function} handlers.onLeave Called to leave the collection
    *     running and go to the runs list. Not the run: this run is
    *     the one being worked on, and a run being worked on opens on
@@ -160,7 +160,7 @@ export class CollectingScreen {
    * Only for a screen that did not start this collection: one that
    * did was told, and a run being collected again already says.
    *
-   * @param {string} runId Which run.
+   * @param {string} runId The run's ID.
    * @returns {Promise<void>} When the heading can say.
    */
   async readCalendarName(runId) {

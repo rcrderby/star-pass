@@ -324,7 +324,7 @@ def require_row(
                 Cursor the statement ran on.
 
             message (str):
-                What to tell the caller.
+                The message.
 
         Raises:
             ValidationError:

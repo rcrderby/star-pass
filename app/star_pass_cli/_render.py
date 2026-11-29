@@ -904,7 +904,8 @@ def uncollected_row(
 def uncollected_text(
         answer: Sequence[Dict[str, Any]]
 ) -> str:
-    """ Return what a run's window held and the run left out.
+    """ Return the events in a run's window that the run did not
+        collect.
 
         A table per reason rather than one table with a reason column:
         the reason is what a reader came with -- "why is this event not

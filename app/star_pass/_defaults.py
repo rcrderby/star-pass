@@ -63,7 +63,7 @@ def _number(
         kind: Callable[[str], Any],
         description: str
 ) -> Any:
-    """ Return a numeric setting, or say which one is unusable.
+    """ Return a numeric setting, or raise an error that names it.
 
         Args:
             var_name (str):
@@ -121,7 +121,7 @@ def int_env(
                 Name of the environment variable to read.
 
             default (str):
-                What to read when it is unset.
+                The default value.
 
         Raises:
             ConfigurationError:
@@ -144,7 +144,7 @@ def float_env(
         var_name: str,
         default: str
 ) -> float:
-    """ Return a numeric setting, or say which one is unusable.
+    """ Return a numeric setting, or raise an error that names it.
 
         'int_env' above says why.
 
@@ -153,7 +153,7 @@ def float_env(
                 Name of the environment variable to read.
 
             default (str):
-                What to read when it is unset.
+                The default value.
 
         Raises:
             ConfigurationError:

@@ -176,7 +176,7 @@ const UNASSIGNED = '';
  * holds now, so a row since assigned one keeps its way back.
  *
  * @param {Object} event The event.
- * @param {Object} context What the rows are drawn against.
+ * @param {Object} context The table's data and event handlers.
  * @returns {HTMLElement} The chooser.
  */
 function opportunityChooser(event, context) {
@@ -224,7 +224,7 @@ function opportunityChooser(event, context) {
  *
  * @param {Object} event The event it belongs to.
  * @param {Object} role One of the event's roles.
- * @param {Object} context What the rows are drawn against.
+ * @param {Object} context The table's data and event handlers.
  * @returns {HTMLElement} The sub-row.
  */
 function roleRow(event, role, context) {
@@ -334,7 +334,7 @@ function roleRow(event, role, context) {
 /** Return the two rows one event is drawn as.
  *
  * @param {Object} event The event.
- * @param {Object} context What the rows are drawn against.
+ * @param {Object} context The table's data and event handlers.
  * @returns {Array<HTMLElement>} The main row and its details row.
  */
 function eventRows(event, context) {
@@ -545,7 +545,7 @@ function eventRows(event, context) {
  *
  * @param {string} day The day, as an ISO date.
  * @param {Array<Object>} events What falls on it.
- * @param {Object} context What the rows are drawn against.
+ * @param {Object} context The table's data and event handlers.
  * @returns {HTMLElement} The group.
  */
 function dayGroup(day, events, context) {
@@ -630,7 +630,7 @@ function headerRow() {
 /** Return the run's events, grouped by day.
  *
  * @param {Array<Object>} events The events to show, already filtered.
- * @param {Object} context What the rows are drawn against.
+ * @param {Object} context The table's data and event handlers.
  * @returns {HTMLElement} The table.
  */
 export function reviewTable(events, context) {

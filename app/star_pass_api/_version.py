@@ -41,8 +41,7 @@ async def get_version(
 
         Args:
             principal (Principal):
-                The authenticated caller, which the dependency supplies
-                after checking the scope.
+                The authenticated caller.
 
         Returns:
             version (Version):

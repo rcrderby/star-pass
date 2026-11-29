@@ -172,7 +172,7 @@ def _by_need_id(
 
         Args:
             opportunities (Iterable[Opportunity]):
-                Every opportunity the run resolved.
+                The run's opportunities.
 
         Returns:
             keyed (Dict[str, Opportunity]):
@@ -588,7 +588,7 @@ def previewed(
                 The current revision's events.
 
             opportunities (Sequence[Opportunity]):
-                Every opportunity the run resolved.
+                The run's opportunities.
 
             existing (AbstractSet[ShiftIdentity]):
                 The shifts already in Amplify.
@@ -619,7 +619,7 @@ def to_preview_view(
                 The current revision's events.
 
             opportunities (Sequence[Opportunity]):
-                Every opportunity the run resolved.
+                The run's opportunities.
 
             existing (AbstractSet[ShiftIdentity]):
                 The shifts already in Amplify, from

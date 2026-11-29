@@ -94,7 +94,7 @@ def missing_run(
 
         Args:
             run_id (str):
-                What the caller asked for.
+                The ID in the request.
 
         Returns:
             error (HTTPException):
@@ -131,8 +131,7 @@ async def list_runs(
 
         Args:
             principal (Principal):
-                The authenticated caller, which the dependency supplies
-                after checking the scope.
+                The authenticated caller.
 
         Returns:
             runs (List[RunView]):
@@ -178,8 +177,7 @@ async def get_run(
                 Identifier of the run to read.
 
             principal (Principal):
-                The authenticated caller, which the dependency supplies
-                after checking the scope.
+                The authenticated caller.
 
         Raises:
             HTTPException:
@@ -232,8 +230,7 @@ async def delete_run(
                 Identifier of the run to delete.
 
             principal (Principal):
-                The authenticated caller, which the dependency supplies
-                after checking the scope.
+                The authenticated caller.
 
         Raises:
             HTTPException:
@@ -294,15 +291,15 @@ async def list_uncollected(
         ),
         principal: Principal = requires(SCOPE_RUNS_READ)
 ) -> List[UncollectedGroupView]:
-    """ Return what a run's window held and the run left out.
+    """ Return the events in a run's window that the run did not
+        collect.
 
         Args:
             run_id (str):
                 Identifier of the run to read.
 
             principal (Principal):
-                The authenticated caller, which the dependency supplies
-                after checking the scope.
+                The authenticated caller.
 
         Raises:
             HTTPException:
@@ -353,15 +350,14 @@ async def list_sent(
         ),
         principal: Principal = requires(SCOPE_RUNS_READ)
 ) -> List[SentOpportunityView]:
-    """ Return what a run created in Amplify.
+    """ Return the shifts a run created in Amplify.
 
         Args:
             run_id (str):
                 Identifier of the run to read.
 
             principal (Principal):
-                The authenticated caller, which the dependency supplies
-                after checking the scope.
+                The authenticated caller.
 
         Raises:
             HTTPException:
@@ -419,8 +415,7 @@ async def get_preview(
                 Identifier of the run to preview.
 
             principal (Principal):
-                The authenticated caller, which the dependency supplies
-                after checking the scope.
+                The authenticated caller.
 
         Raises:
             HTTPException:
@@ -432,7 +427,7 @@ async def get_preview(
 
         Returns:
             preview (PreviewView):
-                What a send would do.
+                The preview.
     """
 
     del principal
@@ -488,7 +483,7 @@ async def _handed_over(
                 Run to collect into.
 
             principal_id (str):
-                Who asked for it.
+                Who made the request.
 
         Returns:
             job (JobView):
@@ -534,7 +529,7 @@ def checked_calendar(
 
         Args:
             calendar (str):
-                What the caller asked for.
+                The ID in the request.
 
         Raises:
             HTTPException:
@@ -567,7 +562,7 @@ def _checked_window(
 
         Args:
             window (CollectRequest):
-                What the caller asked for.
+                The ID in the request.
 
         Raises:
             HTTPException:
@@ -620,7 +615,7 @@ def _started(
                 The first day and the day after the last.
 
             principal_id (str):
-                Who asked.
+                Who made the request.
 
         Raises:
             ValidationError:
@@ -674,15 +669,13 @@ async def collect_run(
 
         Args:
             request (Request):
-                The request, which carries the runner that jobs are
-                given to.
+                The request, which has the job runner.
 
             collection (CollectRequest):
                 Which calendar to read, and over which days.
 
             principal (Principal):
-                The authenticated caller, which the dependency supplies
-                after checking the scope.
+                The authenticated caller.
 
         Raises:
             HTTPException:
@@ -779,8 +772,7 @@ async def recollect_run(
 
         Args:
             request (Request):
-                The request, which carries the runner that jobs are
-                given to.
+                The request, which has the job runner.
 
             recollection (RecollectRequest):
                 How many changes the operator was told would be
@@ -790,8 +782,7 @@ async def recollect_run(
                 Identifier of the run to collect again.
 
             principal (Principal):
-                The authenticated caller, which the dependency supplies
-                after checking the scope.
+                The authenticated caller.
 
         Raises:
             HTTPException:
@@ -857,7 +848,7 @@ def _restarted(
                 Run being collected again.
 
             principal_id (str):
-                Who asked.
+                Who made the request.
 
         Raises:
             ValidationError:

@@ -56,7 +56,7 @@ EVENT_END = '19:00'
 SHIFT_START = '17:45'
 SHIFT_END = '19:30'
 
-# Who pulled it in.
+# Who added the event.
 SOMEBODY = 'static-token'
 
 

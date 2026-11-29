@@ -104,7 +104,7 @@ function windowNotes(excluded) {
  *
  * @param {number} changes How many changes the current revision
  *     holds.
- * @returns {string} What it says.
+ * @returns {string} The text.
  */
 function replaceWarning(changes) {
   if (changes === 0) {
@@ -182,7 +182,7 @@ export class CollectDrawer {
 
   /** Put the drawer on screen.
    *
-   * @param {Node} parent Where it goes.
+   * @param {Node} parent The parent element.
    * @returns {void}
    */
   open(parent) {
