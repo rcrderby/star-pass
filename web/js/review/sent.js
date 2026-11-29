@@ -51,7 +51,7 @@ function sentRow(shift, timeZone) {
     }),
     el('span', {
       class: 'uncollected-seen muted note',
-      text: `Sent ${moment(shift.sentAt, timeZone)} by ${shift.sentBy}`
+      text: `Sent ${moment(shift.sentAt, timeZone)}`
     })
   );
 }
