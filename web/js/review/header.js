@@ -1,10 +1,8 @@
-/* The top of the review screen: which run, which revision, and the
- * two things you can do to the whole of it.
+/* The top of the review screen, with the run, its revisions, and its
+ * actions.
  *
- * Everything here reads.  'Collect again' opens the drawer over this
- * run, which is where the warning about what a replacement discards
- * belongs -- the drawer is what shows the window being asked for, and
- * the count is a fact about the run rather than about the button.
+ * 'Collect again' opens the drawer, which shows the number of changes
+ * that would be discarded.
  */
 
 import { changesNow } from './changelog.js';
@@ -14,8 +12,8 @@ import { counted, moment, windowText } from '../format.js';
 import { Popover } from '../popover.js';
 import { filled, phrase } from '../phrases.js';
 
-/* What the tabs are called. The count belongs to the second. A run
- * that has sent shifts uses 'SHIFTS_TAB_SENT' for the first. */
+/* The tab labels. The second tab also has a count. A run that has sent
+ * shifts uses 'SHIFTS_TAB_SENT' for the first. */
 const SHIFTS_TAB = 'Shifts to Create';
 const SHIFTS_TAB_SENT = 'Events';
 const UNCOLLECTED_TAB = 'Not Collected';
@@ -24,18 +22,11 @@ const SENT_TAB = 'Sent';
 /* The last entry in the run picker. */
 const NEW_RUN = 'Start a new run';
 
-/* What the revision picker's two actions say. */
-/* Over the identifier the callout shows. The run has an id because
- * the service minted one, and it is what names the run to the command
- * line and in a service's log -- which is the whole reason for
- * showing it, and why the callout says where it came from. */
-
-/* On the control beside it, before and after it has been pressed. */
-
+/* The labels of the revision picker's buttons. */
 const SEAL = 'Save a revision now';
 const REVERT = 'Revert';
 
-/* What the revision picker says under its list. */
+/* The text below the list of revisions. */
 const ABOUT_REVISIONS = (
   'Reverting restores an earlier revision as a new revision. Other '
   + 'revisions do not change.'
@@ -49,12 +40,9 @@ const ABOUT_SENT_REVISIONS = (
 
 /** Return the sentence under the run label.
  *
- * Counted off the rows the run is holding rather than off
- * 'run.counts', which is a second copy of the same two numbers and
- * was the one that could disagree: it arrives with the read and no
- * edit rewrites it, so removing a row left the line still counting
- * it. The picker's other runs keep using 'counts', which is all
- * they have -- the runs list carries no events.
+ * Counts the events in the table, because edits do not update
+ * 'run.counts'. Other runs in the picker use 'counts', because the list
+ * does not have their events.
  *
  * @param {Object} run The run being reviewed, with its events.
  * @returns {string} The text.
@@ -74,7 +62,7 @@ export function metaText(run) {
   );
 }
 
-/** Return a calendar's key, drawn as a name.
+/** Return an element with the calendar's name.
  *
  * @param {string} calendar The calendar's key, such as 'events'.
  * @returns {HTMLElement} The name.
@@ -88,10 +76,8 @@ function calendarName(calendar) {
  * @param {Object} run A run from the API.
  * @param {boolean} current Whether it is the one being reviewed.
  * @param {Function} onOpen What choosing it does.
- * @param {number} events How many it holds. Passed rather than read
- *     off 'run.counts', because the line for the run being reviewed
- *     has to agree with the line above it: that one counts the rows
- *     on screen, and an edit moves it.
+ * @param {number} events The number of events. Do not use 'run.counts'
+ *     for the current run, because edits do not update it.
  * @returns {HTMLElement} The line.
  */
 function runLine(run, current, onOpen, events) {
@@ -100,11 +86,7 @@ function runLine(run, current, onOpen, events) {
     `${run.calendar} ${windowText(run.window)}`
   );
 
-  /* The row is a container holding controls rather than one control,
-   * because it now holds two: the way into the run, and the way to
-   * what the run is called. The revision picker's rows are already
-   * built this way, and the CSS states what a row looks like apart
-   * from what a button adds to it. */
+  /* The row has separate buttons to open the run and show its ID. */
   return el(
     'div',
     { class: 'picker-row-group' },
@@ -144,27 +126,22 @@ function runLine(run, current, onOpen, events) {
 
 /** Return one revision's line in the revision picker.
  *
- * The line names what each revision is and how much was done while it
- * was current, which is what a reader needs to tell them apart.
+ * Shows the kind of revision and its number of changes.
  *
- * **The current revision is offered no revert.** The service would
- * take one -- going back to where you already are is a legal request
- * -- and it would spend a revision to arrive at the revision it
- * started from. So the row that is current says so instead.
+ * **The current revision has no revert button**, because reverting to
+ * it would only add a copy.
  *
  * A run that has sent shifts has no revert buttons.
  *
  * @param {Object} revision A revision, as the contract lists it.
  * @param {Object} run The run, for the count on the current one.
- * @param {boolean} busy Whether a call is already in the air.
+ * @param {boolean} busy Whether a request is active.
  * @param {Function} onRevert What going back to it does.
  * @returns {HTMLElement} The line.
  */
 function revisionLine(revision, run, busy, onRevert) {
-  /* The published count for a sealed revision, which is final, and
-   * the log for the one being edited, which is not: an edit does not
-   * read the revisions again, so the number the service last gave
-   * for the current one describes a moment that has passed. */
+  /* The current revision's count must include new edits, so use the
+   * change log. Other revisions have a final count. */
   const changes = revision.current ? changesNow(run) : revision.changes;
 
   return el(
@@ -179,8 +156,7 @@ function revisionLine(revision, run, busy, onRevert) {
       { class: 'picker-row-main' },
       el('span', {
         class: 'picker-row-label',
-        /* The two kinds a collection fills name no revision, and
-         * their wording holds no placeholder to put one in. */
+        /* Revisions from a collection do not have a source revision. */
         text: `Revision ${revision.number} · `
           + filled('revision', revision.kind, {
             number: revision.sourceRevision
@@ -210,12 +186,8 @@ function revisionLine(revision, run, busy, onRevert) {
 
 /** Return the entry that starts a fresh run.
  *
- * Here rather than beside "Collect again", which is about the run on
- * screen: this popover is where *which run* lives.
- *
- * It is also the only way to a second run.  Every other route into
- * the drawer carries the run being looked at, and a run that has sent
- * shifts refuses to be replaced.
+ * Use this button to add a run. 'Collect again' uses the current run,
+ * and is not available if that run sent shifts.
  *
  * @param {Function} onCollectNew What pressing it does.
  * @returns {HTMLElement} The entry.
@@ -237,7 +209,7 @@ function newRunLine(onCollectNew) {
  *
  * @param {Object} state The screen's state.
  * @param {Function} onOpenRun What choosing a run does.
- * @param {Function} onCollectNew What asking for a fresh one does.
+ * @param {Function} onCollectNew Opens the drawer to collect a new run.
  * @returns {HTMLElement} The picker.
  */
 function runPicker(state, onOpenRun, onCollectNew) {
@@ -279,7 +251,7 @@ function runPicker(state, onOpenRun, onCollectNew) {
  *
  * @param {Object} state The screen's state.
  * @param {Object} handlers What its two actions do.
- * @param {Function} handlers.onSeal Fix what the run holds now.
+ * @param {Function} handlers.onSeal Seals the current revision.
  * @param {Function} handlers.onRevert Go back to one revision.
  * @returns {HTMLElement} The picker.
  */
@@ -313,9 +285,7 @@ function revisionPicker(state, handlers) {
         {
           type: 'button',
           class: 'picker-row picker-row-new',
-          /* A run that has collected nothing has no revision to
-           * seal, which the service refuses. There is nothing to
-           * offer rather than nothing to say. */
+          /* A run with no revisions cannot be sealed. */
           disabled: busy || revisions.length === 0,
           onclick: handlers.onSeal
         },
@@ -332,7 +302,7 @@ function revisionPicker(state, handlers) {
 
 /** Return the tab control.
  *
- * The Sent tab is only for a run that has sent shifts.
+ * Only a run that has sent shifts has the Sent tab.
  *
  * @param {Object} state The screen's state.
  * @param {Function} onView What changing tab does.

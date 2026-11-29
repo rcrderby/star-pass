@@ -1,6 +1,6 @@
 /* The Sent tab: the shifts a run created in Amplify.
  *
- * Read-only, from the run's sent record.
+ * Read-only. Uses the run's sent shifts, and not its events.
  */
 
 import { el, icon } from '../dom.js';
@@ -103,8 +103,8 @@ function sentGroup(group, opportunities, timeZone) {
 
 /** Return the Sent tab.
  *
- * @param {Object} state What the screen is showing. `state.sent` is
- *     the run's sent record, as the contract lists it.
+ * @param {Object} state The screen's state. `state.sent` has the sent
+ *     shifts from the API.
  * @returns {Array<Node>} The tab's contents.
  */
 export function sentView(state) {

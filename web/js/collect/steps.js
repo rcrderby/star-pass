@@ -1,25 +1,19 @@
-/* The five things a collection does, and how far it has got.
+/* The steps of a collection and their progress.
  *
- * Reading the calendar and reading the Amplify opportunities are two
- * upstream services and either can fail on its own, so which of them
- * stopped a collection is what this screen exists to say.  The order
- * is the order the core reports them in.
+ * The calendar and Amplify have separate steps, because either can
+ * fail. Steps are in the order that the core reports them.
  *
- * The words are `phrases.json`'s: the contract publishes an
- * identifier per step and every client words it.
+ * `phrases.json` has the text for each step.
  *
- * **A step never reports its own failure.**  There is no frame saying
- * a step went wrong; there is the job ending badly, and the step that
- * was running when it did is the step that failed.  A collection
- * stops at the first thing that raises, so there is never more than
- * one.
+ * **A failed step does not have its own event.** If the job fails, the
+ * active step is the one that failed.
  */
 
 import { el, icon } from '../dom.js';
 import { phrase } from '../phrases.js';
 
-/* The steps a collection reports, in order. `read_opportunity` is not
- * among them: it belongs to a send, which is a different screen. */
+/* A collection's steps, in order. Sends use `read_opportunity`, so it
+ * is not in this list. */
 export const COLLECT_STEPS = [
   'read_calendar',
   'filter_events',
@@ -28,21 +22,17 @@ export const COLLECT_STEPS = [
   'store_events'
 ];
 
-/* Where a step can be. `pending` is the absence of news about it,
- * which is what every step is until the job reaches it. */
+/* The states of a step. Every step starts as `pending`. */
 export const PENDING = 'pending';
 export const RUNNING = 'running';
 export const DONE = 'done';
 export const FAILED = 'failed';
 
-/* And the state a step is left in when the service stopped while it
- * was working. Not `failed`: nothing refused anything, and the step
- * neither finished nor failed -- it was in hand when the process
- * holding it went away. */
+/* The state of the active step when the job was interrupted. Do not use
+ * `failed`, because the step did not report a failure. */
 export const STOPPED = 'stopped';
 
-/* What each state is drawn as, and what it says beside the step. The
- * running one spins, which is the design's `omSpin`. */
+/* The icon and text for each state. */
 const STATES = {
   [PENDING]: { words: '', glyph: 'circle-dashed' },
   [RUNNING]: { words: 'Working', glyph: 'circle-notch' },
@@ -59,7 +49,7 @@ export function freshSteps() {
   return COLLECT_STEPS.map((step) => ({ step, state: PENDING }));
 }
 
-/** Return the list of steps, drawn.
+/** Return the list of steps.
  *
  * @param {Array<Object>} steps Each step and where it is.
  * @returns {HTMLElement} The list.

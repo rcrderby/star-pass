@@ -1,30 +1,22 @@
 /* What you can do to several rows at once.
  *
- * It sits under the ordinary toolbar rather than in place of it, so
- * the search stays reachable while rows are selected: narrowing the
- * table to find the few rows to spare, and unchecking them, is how a
- * selection of everything becomes a selection of most things.
+ * Shown below the main toolbar, so that the user can search and change
+ * the selection.
  *
- * That is also why the count says how many selected rows are **not**
- * on screen.  Every control here acts on the whole selection, and a
- * search that hides two thirds of it would otherwise leave a Remove
- * button standing over three rows and taking away thirty.
+ * **These controls change every selected row**, including hidden rows,
+ * so show the number that are hidden.
  *
- * Every control here sends **one** operation naming every selected
- * event.  That is what the contract asks for and what makes a bulk
- * nudge safe: thirty events move together or none of them do, and the
- * change log gets one entry rather than thirty.
+ * Each control sends **one** operation for all of the selected events.
+ * The service applies all of it or none of it.
  */
 
 import { chooser, el, icon } from '../dom.js';
 import { counted } from '../format.js';
 
-/* How far the two nudges move a shift. The design's wording names the
- * number, so the two agree by construction. */
+/* The number of minutes for a nudge, which the buttons also show. */
 const NUDGE_MINUTES = 15;
 
-/* Said in place of the slots controls when the selection shares no
- * opportunity to set. */
+/* The message when the selected events have no opportunity in common. */
 const NO_SHARED_ROLE = (
   'These rows do not have a common opportunity. To set the volunteer '
   + 'count, select rows that share an opportunity.'
@@ -39,13 +31,10 @@ function selected(state) {
   return state.events.filter((event) => state.selection.has(event.id));
 }
 
-/** Return the selected events an undo would put back.
+/** Return the selected events that an undo would change.
  *
- * The same field the per-row Undo is drawn from, so the two agree
- * about what counts as edited. Named rather than the whole selection
- * because the entry the change log gets names what it was asked for:
- * an undo listing rows that had nothing to undo is an entry that
- * overstates what happened.
+ * Use only these events for an undo, so that the change log does not
+ * include others.
  *
  * @param {Object} state The screen's state.
  * @returns {Array<string>} Their identifiers.
@@ -58,13 +47,9 @@ export function undoable(state) {
 
 /** Return the opportunities every selected event serves.
  *
- * The intersection and not the union. 'set_slots' names one role, the
- * service applies an operation whole or not at all, and 'with_slots'
- * refuses an event that serves no such opportunity -- so offering one
- * only some of them serve would turn the whole batch down. A bulk
- * control was rejected on that exact ground, a selection being
- * refused "for a reason the person selecting could not have
- * predicted". Offering only what will work is the other way out.
+ * Returns only the roles that every selected event has. The service
+ * refuses the entire 'set_slots' operation if an event does not have
+ * the role.
  *
  * @param {Array<Object>} events The selected events.
  * @returns {Array<string>} Need IDs, in the first event's own order.
@@ -85,15 +70,11 @@ function sharedRoles(events) {
 
 /** Return the slots controls: which opportunity, and how many.
  *
- * Two fields rather than one, because 'set_slots' is about a role and
- * not about an event: a row serving skating and non-skating officials
- * wants different numbers of each, which is what the request shape
- * says in as many words.
+ * Each role has its own field, because its volunteer count can be
+ * different.
  *
- * The number is cleared once it has been sent, for the reason the
- * opportunity chooser puts itself back to its prompt: these name an
- * action rather than a state, and a selection whose rows hold
- * different numbers has no one number for the field to be showing.
+ * The field is cleared after use, because the selected events can have
+ * different counts.
  *
  * @param {Array<string>} shared Need IDs every selected event serves.
  * @param {Map} opportunities What each need ID is called.
@@ -133,8 +114,7 @@ function slotsControls(shared, opportunities, busy, onSetSlots) {
     onchange: (event) => {
       const count = Number(event.target.value);
 
-      /* The guard the per-row field uses, and for its reason: slots
-       * is a count, and a count is a whole number above nothing. */
+      /* A volunteer count must be a whole number above 0. */
       event.target.value = '';
 
       if (Number.isInteger(count) && count > 0) {
@@ -155,12 +135,10 @@ function slotsControls(shared, opportunities, busy, onSetSlots) {
 /** Return the toolbar shown while rows are selected.
  *
  * @param {Object} state The screen's state.
- * @param {Object} context What the rows are drawn against, read for
- *     the categories a row may be put under and the opportunities its
- *     roles name.
+ * @param {Object} context The table's data, which has the categories
+ *     and opportunities.
  * @param {Object} handlers What each control does.
- * @param {number} hidden How many selected events a filter or a
- *     search is keeping off screen.
+ * @param {number} hidden The number of selected events that are hidden.
  * @returns {HTMLElement} The toolbar.
  */
 export function selectionToolbar(state, context, handlers, hidden = 0) {
@@ -179,9 +157,8 @@ export function selectionToolbar(state, context, handlers, hidden = 0) {
       onchange: (event) => {
         const category = event.target.value;
 
-        /* Put back to the prompt straight away: the control names an
-         * action rather than a state, and leaving it showing the last
-         * category would read as "these are all that". */
+        /* Clear the category, because the selected events can have
+         * different ones. */
         event.target.value = '';
 
         if (category !== '') {

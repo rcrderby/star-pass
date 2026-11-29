@@ -1,24 +1,17 @@
 /* What has been done to this run, newest first.
  *
- * Server-owned, and that is the point of it: the log arrives with the
- * run, so it survives a reload and every client shows the same one.
- * This panel is a reading of an answer rather than a memory.
+ * Shows the change log from the API, so that all clients show the same
+ * entries.
  *
- * **The answer carries what was done, not a sentence.** An entry
- * names its action and the values that action carried, and the words
- * below are this client's. So the wording can change without every
- * entry already recorded still saying the old thing, and a category
- * is shown by the name this screen calls it rather than by the key
- * the data model files it under.
+ * **Each entry has an action and its values, and not its text.** This
+ * file creates the text, and shows names in place of IDs.
  */
 
 import { el, icon } from '../dom.js';
 import { counted, moment } from '../format.js';
 import { filled, phrase } from '../phrases.js';
 
-/* What the panel says when nothing has been done yet. A sentence
- * rather than an empty card, because an empty card reads as a panel
- * that failed to load. */
+/* The message when there are no changes. */
 const NOTHING_YET = (
   'This run has no changes. Your edits will display here.'
 );
@@ -28,15 +21,12 @@ const NOTHING_CHANGED = 'This run was sent with no changes.';
 
 /** Return how many changes were made in the revision being edited.
  *
- * Counted from the log rather than read off the revision, so it
- * stays right after an edit without asking for the revisions again.
- * Only the current revision is worked out this way; the count
- * published for any below it is already final.
+ * Counts the change log's entries, which include new edits. Use this
+ * only for the current revision. Other revisions have a final count.
  *
- * Here rather than beside either caller: the toolbar's tag and the
- * revision picker's line are the same number.
+ * The toolbar and the revision picker both use this count.
  *
- * @param {Object} run The run, which carries its whole log.
+ * @param {Object} run The run, with its change log.
  * @returns {number} Entries made in the current revision.
  */
 export function changesNow(run) {
@@ -47,10 +37,8 @@ export function changesNow(run) {
 
 /** Return what an entry was done to.
  *
- * One event is named and a selection is counted: a line listing
- * thirty titles is one nobody reads. An entry carries a title exactly
- * when it named one event, so the title being there is the question
- * to ask.
+ * Shows the title of one event, or the number of events. Only an entry
+ * for one event has a title.
  *
  * @param {Object} entry A change log entry.
  * @returns {string} The title in quotes, or a count.
@@ -63,13 +51,10 @@ function subjectOf(entry) {
   return filled('logSubject', 'many', { count: entry.subjectCount });
 }
 
-/** Return what an entry says.
+/** Return an entry's text.
  *
- * The values it carried are shown the way the rest of the screen
- * shows them: a category by its label and an opportunity by its
- * Amplify title, both looked up where the table looks them up, and
- * falling back to the identifier the entry carries when the run holds
- * no name for it.
+ * Shows the names of categories and opportunities, or their IDs if the
+ * run does not have their names.
  *
  * @param {Object} entry A change log entry.
  * @param {Object} context The table's data and event handlers.
@@ -118,8 +103,8 @@ function logEntry(entry, context, timeZone) {
 /** Return the change log panel.
  *
  * @param {Object} state The screen's state.
- * @param {Object} context What the rows are drawn against, read for
- *     the names an entry's values are shown under.
+ * @param {Object} context The table's data, which has the names to
+ *     show.
  * @param {Function} onClose What closing it does.
  * @returns {HTMLElement} The panel.
  */
