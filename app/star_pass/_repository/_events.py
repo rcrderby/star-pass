@@ -58,8 +58,8 @@ def _to_event(
                 A row from the events table.
 
             roles (Tuple[EventRole, ...]):
-                The event's roles, read separately so that a revision
-                costs two queries rather than one per event.
+                The event's roles, from a separate query for the
+                revision.
 
         Returns:
             event (Event):
@@ -178,9 +178,7 @@ def _role_values(
 class EventRepository(Repository):
     """ The events in one revision of a run.
 
-        An event is read and written with its roles, because an event
-        without them creates no shift and a role without its event
-        belongs to nothing.
+        Always read and write an event with its roles.
     """
 
     def add_all(
@@ -203,8 +201,8 @@ class EventRepository(Repository):
 
             Raises:
                 ValidationError:
-                    If the revision does not exist, or an event ID is
-                    already used in it.
+                    If there is no such revision, or it already has an
+                    event with one of the IDs.
 
                 UpstreamError:
                     If the events cannot be written.
@@ -264,8 +262,8 @@ class EventRepository(Repository):
 
             Raises:
                 ValidationError:
-                    If the revision does not exist, or the event ID is
-                    already used in it.
+                    If there is no such revision, or it already has an
+                    event with that ID.
 
                 UpstreamError:
                     If the event cannot be written.
@@ -288,10 +286,7 @@ class EventRepository(Repository):
     ) -> None:
         """ Replace an event, and its roles, with an edited version.
 
-            Written whole rather than column by column: an edit can
-            change the times, the category and the roles together, and
-            applying those separately would leave a moment where the
-            stored event is a mixture of the two.
+            Replaces the event and its roles together.
 
             Args:
                 run_id (str):
@@ -305,7 +300,7 @@ class EventRepository(Repository):
 
             Raises:
                 ValidationError:
-                    If the revision holds no event with that ID.
+                    If the revision has no event with that ID.
 
                 UpstreamError:
                     If the event cannot be written.
@@ -348,7 +343,7 @@ class EventRepository(Repository):
 
             Raises:
                 ValidationError:
-                    If the revision holds no event with that ID.
+                    If the revision has no event with that ID.
 
                 UpstreamError:
                     If the event cannot be removed.
@@ -400,7 +395,7 @@ class EventRepository(Repository):
 
             Returns:
                 event (Event | None):
-                    The event, or None when there is no such one.
+                    The event, or None when there is no such event.
         """
 
         row = query_one(
@@ -431,9 +426,7 @@ class EventRepository(Repository):
     ) -> List[Event]:
         """ Return a revision's events, in the order they happen.
 
-            The roles are read in one further query and matched up
-            here, so that a revision costs two queries however many
-            events it holds.
+            Uses two queries, for any number of events.
 
             Args:
                 run_id (str):
@@ -448,7 +441,7 @@ class EventRepository(Repository):
 
             Returns:
                 events (List[Event]):
-                    Every event in the revision, by date and start
+                    The revision's events, ordered by date and start
                     time.
         """
 
@@ -489,8 +482,8 @@ class EventRepository(Repository):
                     Revision to read.
 
                 event_id (str, optional):
-                    Read only this event's roles.  Defaults to None,
-                    which reads every event's.
+                    The event whose roles to read.  Defaults to None,
+                    which reads the roles of every event.
 
             Raises:
                 UpstreamError:

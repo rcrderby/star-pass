@@ -1,16 +1,10 @@
 #!/usr/bin/env python3
 """ Statement building and shared values for the repositories.
 
-    What every repository in the package needs and none of them owns:
-    the time format their records are stamped with, the two statements
-    that are built from a column list rather than written out, and the
-    check that a write matched something.
+    Code shared by the repositories.
 
-    The column lists live here too, because a copy from one revision to
-    the next and an insert into a fresh one have to name the same
-    columns in the same order.  Written twice they would drift, and a
-    copy that silently dropped a column is the kind of fault that only
-    shows up in a revision someone reverted to weeks later.
+    Statements that insert or copy records must use the same column
+    lists.
 """
 
 # Imports - Python Standard Library
@@ -24,8 +18,7 @@ from .._exceptions import ValidationError
 from .._logging import get_logger
 
 # Constants
-# Columns an event is written with and read back by, in one order, so
-# that an insert, a copy and a select cannot drift apart.
+# An event's columns, for every insert, copy, and select statement.
 EVENT_COLUMNS = (
     'run_id',
     'revision',
@@ -57,24 +50,17 @@ EVENT_ROLE_COLUMNS = (
     'default_slots'
 )
 
-# SQLite has no placeholder for a table or a column name, so the two
-# statement builders below interpolate those.  Every name they are
-# given is a constant in this package and none reaches them from a
-# caller, but 'check_identifiers' enforces that rather than trusting
-# it: a name that is not a plain lower-case identifier cannot become
-# part of a statement.  Values are never interpolated -- they bind
-# through placeholders, which is what makes the statements safe.
+# The format of a table or column name.  SQLite has no placeholders for
+# names, so the statement builders add them to the SQL.  Names must come
+# from this package, and 'check_identifiers' checks their format.
+# Always use placeholders for values.
 IDENTIFIER = re.compile(r'^[a-z][a-z0-9_]*$')
 
-# When a run was last worked on, as an expression over 'runs'.  Stated
-# once because two callers have to agree: the run's own select
-# publishes it, and the sweep that forgets superseded revisions
-# decides by it.  Three sources, not the change log alone -- sealing a
-# revision and reverting to one write a 'revisions' row and no
-# change-log entry, and collection is the floor for a run nothing has
-# happened to since.  Times are ISO-8601 UTC to the second, so the
-# largest string is the latest moment.  'revisions' is aliased because
-# one caller deletes from that table.
+# The SQL expression for a run's latest activity.  Uses the run's
+# collection, revisions, and change log, because sealing and reverting
+# do not add change log entries.  All times have the same format, so the
+# latest time is the largest string.  'revisions' needs an alias,
+# because one statement also deletes from it.
 LAST_TOUCHED = """
     MAX(
         runs.collected_at,
@@ -130,10 +116,7 @@ def check_identifiers(
 class Repository:
     """ What every repository in the package is made of.
 
-        The connection is supplied rather than opened here, so that a
-        caller holding several repositories runs them against one
-        database, and a transaction opened around a group of calls
-        covers all of them.
+        Repositories that share a connection can share a transaction.
     """
 
     def __init__(
@@ -160,21 +143,19 @@ def require_one_of(
 ) -> None:
     """ Fail unless a value is one of a closed set.
 
-        The vocabularies the layer defines -- a run's status, a job's
-        kind, the status a job finishes in -- are checked here rather
-        than by the database, so that a value the caller chose badly
-        comes back as their error naming the alternatives, instead of
-        as a constraint violation naming a column.
+        Check these values before writing them, so that the error lists
+        the valid values.
 
         Args:
             value (str):
-                What the caller supplied.
+                The value to check.
 
             allowed (Sequence[str]):
                 Every value the layer accepts.
 
             description (str):
-                What the value is, for the message: "a run status".
+                The value's description for the error message, such as
+                "a run status".
 
         Raises:
             ValidationError:
@@ -241,13 +222,10 @@ def insert_statement(
                 Columns to write, in the order values are supplied.
 
             or_ignore (bool, optional):
-                Whether a row already there should leave the statement
-                doing nothing instead of failing.  Defaults to False.
-                A caller that asks for this is one for which a row
-                already there is an answer rather than a fault, and it
-                reads the cursor's row count to tell the two apart.
-                It gives way to the primary key and nothing else: a
-                foreign key violation is still raised.
+                Whether to ignore a row with an existing primary key.
+                Defaults to False.  Use the cursor's row count to check
+                whether the row was inserted.  A foreign key violation
+                still raises an error.
 
         Raises:
             ValidationError:
@@ -274,9 +252,7 @@ def copy_statement(
 ) -> str:
     """ Return a statement copying rows into another revision.
 
-        The revision is replaced with a supplied value and every other
-        column is carried across unchanged, which is what makes a new
-        revision a copy of the one before it.
+        Copies every column except the revision number.
 
         Args:
             table (str):
@@ -291,8 +267,8 @@ def copy_statement(
 
         Returns:
             statement (str):
-                The insert-select statement, taking the new revision
-                number, the run ID and the source revision number.
+                The SQL statement.  Its values are the new revision
+                number, the run ID, and the source revision number.
     """
 
     check_identifiers(names=(table, *columns))
@@ -313,11 +289,7 @@ def require_row(
         cursor: sqlite3.Cursor,
         message: str
 ) -> None:
-    """ Fail when a statement changed nothing.
-
-        A write that matches no row is not a database failure: the
-        values named something that is not there, which is the caller's
-        to fix.
+    """ Raise an error when a statement did not change any rows.
 
         Args:
             cursor (sqlite3.Cursor):

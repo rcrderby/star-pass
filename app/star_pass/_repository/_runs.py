@@ -28,22 +28,15 @@ from ._common import (
 )
 
 # Constants
-# An 'IN' list has one placeholder per value and SQLite has no way to
-# bind a whole list, so the placeholders are counted out here.  What is
-# interpolated is question marks and commas; the statuses themselves
-# bind like every other value.
+# SQLite needs a placeholder for each value in an 'IN' list.  Add only
+# placeholders to the SQL.
 UNFINISHED_PLACEHOLDERS = ', '.join('?' * len(JOB_STATUSES_UNFINISHED))
 
-# Everything a caller reads about a run that the run's own row cannot
-# say, derived here rather than by whoever displays a run, so the runs
-# list costs one query however many runs it holds.
+# Selects runs with their counts, jobs, and latest activity.
 #
-# The current revision is joined rather than sub-selected per column,
-# so "the current revision" is defined once and the three counts taken
-# over it cannot drift.  A run short of its first revision joins to
-# nothing, and reads as revision zero with counts of zero.  The fourth
-# count is over the run alone: what the window left out is a fact
-# about the collection.
+# Joins each run to its current revision.  A run with no revisions has
+# revision number 0 and counts of 0.  The uncollected count is for the
+# run, and not for a revision.
 RUN_SELECT = f"""
     SELECT
         runs.id            AS id,
@@ -158,12 +151,8 @@ def _run_parameters(
 ) -> Tuple:
     """ Return what 'RUN_SELECT' binds, followed by a caller's own.
 
-        'RUN_SELECT' binds values of its own -- the statuses a job is
-        still in hand under, and the one a job left by a stopped
-        service is in -- and they come first, in the order their
-        placeholders appear in the statement.  Built here so that a
-        caller adding a clause supplies only what the clause needs and
-        cannot get the order wrong.
+        Adds the values for 'RUN_SELECT' before any other values.  They
+        must be in the same order as their placeholders.
 
         Args:
             *rest (Any):
@@ -201,9 +190,8 @@ def _to_opportunity(
 class RunRepository(Repository):
     """ Runs, and the opportunities each one resolved.
 
-        The opportunities belong to the run rather than to a repository
-        of their own: they are resolved once while the run is collected
-        and are replaced as a set, never edited one at a time.
+        Includes each run's opportunities, which are always replaced as
+        a complete set.
     """
 
     def create(
@@ -215,8 +203,7 @@ class RunRepository(Repository):
     ) -> Run:
         """ Create a run and mint its identifier.
 
-            The identifier is minted here rather than supplied, so that
-            nothing outside the server decides what a run is called.
+            Creates the run's ID.
 
             Args:
                 calendar (str):
@@ -266,10 +253,7 @@ class RunRepository(Repository):
         message = f'Created run {run_id} for calendar "{calendar}"'
         logger.debug(message)
 
-        # The derived columns are known for a run this new: it has no
-        # revision and so nothing to count, and the only thing that has
-        # happened to it is being collected.  A job for it is created
-        # after the run it works on, so there is not one yet either.
+        # A new run has no revisions, counts, or jobs.
         return Run(
             id=run_id,
             calendar=calendar,
@@ -349,10 +333,8 @@ class RunRepository(Repository):
     ) -> None:
         """ Record what has become of a run.
 
-            The send time is set with the status rather than by a call
-            of its own, because a run becoming sent and the time it was
-            sent are one fact.  Passing None leaves an existing send
-            time alone: nothing un-sends a run.
+            Updates the status and the send time together.  If 'sent_at'
+            is None, keeps the existing send time.
 
             Args:
                 run_id (str):
@@ -362,14 +344,13 @@ class RunRepository(Repository):
                     One of 'RUN_STATUSES'.
 
                 sent_at (str, optional):
-                    When shifts reached Amplify, as an ISO-8601 UTC
-                    timestamp.  Defaults to None, which leaves the
-                    stored value unchanged.
+                    The send time, as an ISO-8601 UTC timestamp.
+                    Defaults to None, which keeps the existing send
+                    time.
 
             Raises:
                 ValidationError:
-                    If the status is not one the run can hold, or there
-                    is no such run.
+                    If the status is invalid, or there is no such run.
 
                 UpstreamError:
                     If the run cannot be updated.
@@ -406,28 +387,22 @@ class RunRepository(Repository):
             run_id: str,
             status: str
     ) -> None:
-        """ Record that shifts of this run reached Amplify, and when.
+        """ Set a run's status and send time after shifts reach Amplify.
 
-            The time is minted here rather than by the send, for the
-            same reason every other stored time is: a caller reading a
-            clock would decide what "now" means, and two callers could
-            decide differently.  It is set once and kept -- the first
-            batch that reached Amplify is when this run began writing
-            to it, and a later batch does not move that.
+            Sets 'sent_at' to the current time.
 
             Args:
                 run_id (str):
                     Identifier of the run to update.
 
                 status (str):
-                    One of 'RUN_STATUSES_SENT': 'partly_sent' while
-                    there is more to send or a batch is unaccounted
-                    for, 'sent' once everything asked for is there.
+                    One of 'RUN_STATUSES_SENT'.  Use 'partly_sent' until
+                    all of the shifts are in Amplify, and then 'sent'.
 
             Raises:
                 ValidationError:
-                    If the status is not one that means shifts reached
-                    Amplify, or there is no such run.
+                    If the status is not in 'RUN_STATUSES_SENT', or
+                    there is no such run.
 
                 UpstreamError:
                     If the run cannot be updated.
@@ -455,9 +430,8 @@ class RunRepository(Repository):
     ) -> None:
         """ Replace the opportunities a run resolved.
 
-            Replaced as a set rather than merged: they are read from
-            Amplify together, and a title that disappeared between
-            reads should disappear here too.
+            Replaces all of the run's opportunities, and does not merge
+            them.
 
             Args:
                 run_id (str):
@@ -543,21 +517,13 @@ class RunRepository(Repository):
             self,
             run_id: str
     ) -> None:
-        """ Delete a run and everything belonging to it.
+        """ Delete a run and its records.
 
-            Used by the retention policy and by a caller asking for
-            one to go.
+            A run with sent shifts cannot be deleted.  Its foreign key
+            does not cascade, so the database refuses the deletion.
+            'why_not_delete' also checks for this.
 
-            A run that sent shifts is not deletable.  The record of
-            what a send created is never purged and its reference to
-            the run does not cascade, so the deletion fails rather
-            than taking the record with it.  That refusal is the
-            database's and is the last line: 'why_not_delete' answers
-            a caller before it.
-
-            The run's unmatched-title sightings stay.  They name it
-            and declare no foreign key, because what the data model is
-            missing outlives the window that revealed it.
+            Does not delete unmatched titles from the run.
 
             Args:
                 run_id (str):

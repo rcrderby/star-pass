@@ -1,16 +1,12 @@
 #!/usr/bin/env python3
-""" Titles the data model did not match, kept for the next model edit.
+""" The repository for titles the data model did not match.
 
-    Belongs to no run.  A row records **one sighting**, and a run
-    contributes at most one per title, so the count measures how many
-    runs a title turned up in.  A sighting recorded by hand is always
-    a new one.  Read back, sightings are counted into one entry per
-    title.
+    Each row is **one sighting** of a title.  A run records each title
+    once, and a sighting without a run always adds a row.  A title's
+    entry includes its number of sightings.
 
-    Nothing here updates a row.  Retention forgets a title whole -
-    once the model matches it, or once nothing has seen it for a very
-    long time - rather than sighting by sighting, because a count that
-    lost its early rows would make a recurring title look new.
+    Do not update rows.  Delete all of a title's rows together, so that
+    its count is correct.
 """
 
 # Imports - Python Standard Library
@@ -33,10 +29,8 @@ UNMATCHED_COLUMNS = (
     'principal_id'
 )
 
-# One entry per title in a calendar, with its sightings counted.
-# Derived in the statement that reads them rather than by whoever
-# displays one, for the reason a run's counts are: a caller asking
-# what the model is missing should not read every row to find out.
+# Selects one entry for each title and calendar, with its number of
+# sightings.
 UNMATCHED_SELECT = """
     SELECT
         calendar             AS calendar,
@@ -47,11 +41,8 @@ UNMATCHED_SELECT = """
     FROM unmatched_titles
 """
 
-# Newest first, so the titles that have just started turning up are
-# read before the ones somebody has already decided about.  By the
-# most recent sighting's own row rather than by its time: the times
-# this layer records are whole seconds, and two sightings a moment
-# apart would otherwise come back in an order nothing decided.
+# Newest first, by the latest sighting's ID, because sightings can have
+# the same time.
 UNMATCHED_ORDER = 'ORDER BY MAX(id) DESC'
 
 # Module logger
@@ -84,10 +75,7 @@ def _to_unmatched(
 class UnmatchedTitleRepository(Repository):
     """ Titles the data model did not match, and how often.
 
-        Written a sighting at a time and read as one entry per title,
-        which is why nothing here returns a row: a row on its own says
-        only that somebody once saw a title, and the question being
-        asked is which titles keep turning up.
+        Adds sightings, and returns one entry for each title.
     """
 
     def record(
@@ -99,13 +87,8 @@ class UnmatchedTitleRepository(Repository):
     ) -> UnmatchedTitle:
         """ Record one sighting of a title the model did not match.
 
-            A run that has already recorded the title records nothing
-            further.  The rule is here rather than left to the caller
-            because both callers would otherwise have to know it, and
-            the one that most needs it is the collection: collecting a
-            window again is how a corrected model is picked up, so a
-            count that grew with every recollection would report the
-            operator's own fixing as the title coming back.
+            A run records each title only once, so that collecting the
+            run again does not increase the title's count.
 
             Args:
                 calendar (str):
@@ -118,8 +101,7 @@ class UnmatchedTitleRepository(Repository):
                     Who recorded it.
 
                 run_id (str, optional):
-                    The run it was noticed in, or None when it was not
-                    noticed in one.  Defaults to None.
+                    The sighting's run.  Defaults to None.
 
             Raises:
                 UpstreamError:
@@ -127,8 +109,7 @@ class UnmatchedTitleRepository(Repository):
 
             Returns:
                 unmatched (UnmatchedTitle):
-                    The title as the log now holds it, this sighting
-                    included.
+                    The title's updated entry.
         """
 
         with transaction(connection=self._connection):
@@ -158,9 +139,7 @@ class UnmatchedTitleRepository(Repository):
                 )
                 logger.info(message)
 
-        # Read back rather than assembled here: what the caller is
-        # given is the count over every sighting, and this one is not
-        # the only one.
+        # Read the entry for its total number of sightings.
         return self.get(calendar=calendar, title=title)
 
     def _recorded_by(
@@ -169,12 +148,11 @@ class UnmatchedTitleRepository(Repository):
             calendar: str,
             title: str
     ) -> bool:
-        """ Return whether a run has already recorded a title.
+        """ Return whether a run already recorded a title.
 
             Args:
                 run_id (str | None):
-                    Run to ask about, or None for a sighting recorded
-                    against no run, which nothing can be the same as.
+                    The run's ID.  None always returns False.
 
                 calendar (str):
                     The title's calendar.
@@ -188,7 +166,7 @@ class UnmatchedTitleRepository(Repository):
 
             Returns:
                 recorded (bool):
-                    Whether that run's sighting is already there.
+                    Whether the run recorded the title.
         """
 
         if run_id is None:
@@ -224,7 +202,7 @@ class UnmatchedTitleRepository(Repository):
 
             Returns:
                 unmatched (UnmatchedTitle | None):
-                    The title, or None when nothing has recorded one.
+                    The title, or None when it has no sightings.
         """
 
         row = query_one(
@@ -246,12 +224,8 @@ class UnmatchedTitleRepository(Repository):
     ) -> int:
         """ Delete every sighting of one title in one calendar.
 
-            All of them or none: what a caller reads is one entry per
-            title with its sightings counted, so removing some would
-            leave the same title reporting a smaller number rather
-            than leaving nothing.  Whether a title should be forgotten
-            is not decided here -- it needs the data model, which this
-            layer does not read.
+            Deletes all of the title's sightings.  The caller decides
+            which titles to delete.
 
             Args:
                 calendar (str):

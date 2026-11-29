@@ -100,10 +100,8 @@ def _to_job_event(
 class JobRepository(Repository):
     """ Jobs, and the events each one recorded.
 
-        A status change is a conditional update rather than a read
-        followed by a write: two requests arriving together would both
-        read 'queued' and both start the same job, and the condition is
-        what makes the second one fail instead.
+        Each status change checks the current status in the same
+        statement, so that two processes cannot start the same job.
     """
 
     def create(
@@ -113,7 +111,7 @@ class JobRepository(Repository):
             principal_id: str,
             held_by: str = JOB_HOLDER_SERVICE
     ) -> Job:
-        """ Record a job that has been asked for but not begun.
+        """ Create a queued job.
 
             Args:
                 run_id (str):
@@ -126,15 +124,13 @@ class JobRepository(Repository):
                     Who made the request.
 
                 held_by (str, optional):
-                    Which of 'JOB_HOLDERS' will run it.  Defaults to
-                    the service, which is what wrote every job before
-                    the column existed, so a caller that does not say
-                    is recorded as what it would have been.
+                    Which of 'JOB_HOLDERS' runs the job.  Defaults to
+                    the service.
 
             Raises:
                 ValidationError:
-                    If the kind or the holder is not one a job can
-                    have, or there is no such run.
+                    If the kind or the holder is invalid, or there is no
+                    such run.
 
                 UpstreamError:
                     If the job cannot be written.
@@ -219,7 +215,7 @@ class JobRepository(Repository):
             self,
             run_id: str
     ) -> List[Job]:
-        """ Return a run's jobs, most recently asked for first.
+        """ Return a run's jobs, newest first.
 
             Args:
                 run_id (str):
@@ -251,10 +247,8 @@ class JobRepository(Repository):
     ) -> None:
         """ Record that a queued job has begun.
 
-            Only a queued job starts.  A job already running has
-            somebody running it, and a finished one is over; either way
-            starting it again would produce a second worker writing the
-            same events.
+            Starts only a queued job, so that a job cannot run twice at
+            the same time.
 
             Args:
                 job_id (str):
@@ -311,15 +305,14 @@ class JobRepository(Repository):
                     How it ended: one of 'JOB_STATUSES_FINISHED'.
 
                 detail (str, optional):
-                    Why it failed, as a summary safe to show a caller.
-                    Defaults to None.  An upstream body or a traceback
-                    belongs in the log, not here: this is read back
-                    over the API.
+                    The reason for a failure.  Defaults to None.  The
+                    API returns this text, so do not include upstream
+                    responses or tracebacks.
 
             Raises:
                 ValidationError:
-                    If the status is not one a job finishes in, or the
-                    job is not running.
+                    If the status is not a finished status, or the job
+                    is not running.
 
                 UpstreamError:
                     If the job cannot be updated.
@@ -365,23 +358,17 @@ class JobRepository(Repository):
     ) -> int:
         """ End every unfinished job one holder was left with.
 
-            Called while a process starts.  A job left queued or
-            running belongs to a process that no longer exists, and a
-            caller watching it would wait for something nothing is
-            doing.
+            Call this when a process starts, to end jobs from an earlier
+            process.
 
-            Scoped to one holder.  The service and the command line
-            write into one database, so a sweep that took everything
-            unfinished would let a command line run mark a live send
-            interrupted.
+            Ends only one holder's jobs, because the other holder may
+            have an active send.
 
-            Marked interrupted rather than failed, because nothing
-            observed a failure, and not resumed, because resuming is a
-            human action.
+            Marks the jobs as interrupted, and does not resume them.
 
             Args:
                 held_by (str, optional):
-                    Which of 'JOB_HOLDERS' to sweep after.  Defaults to
+                    Which of 'JOB_HOLDERS' to end jobs for.  Defaults to
                     the service.
 
             Raises:
@@ -402,17 +389,14 @@ class JobRepository(Repository):
             description='something that can hold a job'
         )
 
-        # An 'IN' list has one placeholder per value and SQLite has no
-        # way to bind a whole list, so the placeholders are counted out
-        # here.  What is interpolated is question marks and commas; the
-        # statuses themselves bind like every other value.
+        # SQLite needs a placeholder for each value in an 'IN' list.
+        # Add only placeholders to the SQL.
         placeholders = ', '.join('?' * len(JOB_STATUSES_UNFINISHED))
 
         cursor = execute(
             connection=self._connection,
             statement=(
-                # What is interpolated is the placeholders counted out
-                # above; every value below binds.
+                # Adds only placeholders to the SQL.
                 'UPDATE jobs SET status = ?, finished_at = ? '  # nosec B608
                 f'WHERE held_by = ? AND status IN ({placeholders})'
             ),
@@ -441,28 +425,23 @@ class JobRepository(Repository):
     ) -> None:
         """ Put an interrupted job back in the queue.
 
-            Only an interrupted job.  A failed one was observed to
-            fail and a succeeded one is over; queueing either again
-            would be starting new work under the identifier of work
-            that already ended, and the job's own record of when it
-            began and how it went would then describe two runs of it.
+            Requeues only an interrupted job.
 
-            The holder is written again, because the process resuming
-            the job is not the one that was holding it, and it is the
-            new holder that a later sweep has to recognize.
+            Updates the holder, which may be different from the previous
+            one.
 
             Args:
                 job_id (str):
                     Identifier of the job to queue again.
 
                 held_by (str, optional):
-                    Which of 'JOB_HOLDERS' will run it now.  Defaults
-                    to the service.
+                    Which of 'JOB_HOLDERS' resumes the job.  Defaults to
+                    the service.
 
             Raises:
                 ValidationError:
-                    If the holder is not one a job can have, or there
-                    is no such job, or it is not interrupted.
+                    If the holder is invalid, there is no such job, or
+                    the job is not interrupted.
 
                 UpstreamError:
                     If the job cannot be updated.
@@ -508,7 +487,7 @@ class JobRepository(Repository):
             kind: str,
             payload: Optional[Dict[str, Any]] = None
     ) -> JobEvent:
-        """ Record something a job reported.
+        """ Add an event to a job's log.
 
             Args:
                 job_id (str):
@@ -518,8 +497,8 @@ class JobRepository(Repository):
                     What happened.
 
                 payload (Dict[str, Any], optional):
-                    What the event carries.  Defaults to None, for an
-                    event that is only its kind.
+                    The event's data.  Defaults to None, for an event
+                    with no data.
 
             Raises:
                 ValidationError:
@@ -530,8 +509,7 @@ class JobRepository(Repository):
 
             Returns:
                 event (JobEvent):
-                    The event as stored, with the identifier it was
-                    given.
+                    The stored event, with its ID.
         """
 
         recorded_at = utc_now()
@@ -565,22 +543,15 @@ class JobRepository(Repository):
     ) -> int:
         """ Delete the event logs of jobs that finished before a time.
 
-            What the retention window is protecting is here rather
-            than on the job row: an event log names volunteers
-            and the times they were asked to be somewhere, while the
-            row says only that a job of some kind ran and how it
-            ended.  So the log goes and the row stays, and a run's
-            history still says a send happened without still saying
-            who it was for.
+            Deletes job logs, which can include volunteers' names, but
+            keeps the jobs.
 
-            A job that has not finished is left alone whatever its
-            age.  One still running is one somebody may be watching,
-            and its log is the thing they are watching.
+            Does not delete the log of an unfinished job.
 
             Args:
                 cutoff (str):
-                    ISO-8601 UTC timestamp.  Logs of jobs that
-                    finished before this are removed.
+                    An ISO-8601 UTC timestamp.  Deletes the logs of jobs
+                    that finished before it.
 
             Raises:
                 UpstreamError:
@@ -616,10 +587,9 @@ class JobRepository(Repository):
                     Job to read the events of.
 
                 after (int, optional):
-                    Return only events later than this identifier.
-                    Defaults to 0, which returns all of them.  A client
-                    that reconnects passes the last one it saw, so the
-                    stream continues instead of repeating.
+                    Return only events after this ID.  Defaults to 0,
+                    which returns every event.  To continue a stream,
+                    use the last ID received.
 
             Raises:
                 UpstreamError:

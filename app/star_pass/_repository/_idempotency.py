@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-""" Writes that have been asked for, and what each one answered. """
+""" The repository for idempotency keys and their responses. """
 
 # Imports - Python Standard Library
 import json
@@ -19,9 +19,7 @@ from ._common import (
 )
 
 # Constants
-# Columns a reservation is written with.  The response columns are not
-# among them: they are what the write answered, and a reservation is
-# made before it has.
+# The columns for a new reservation, which has no response.
 RESERVATION_COLUMNS = (
     'operation',
     'key',
@@ -31,8 +29,7 @@ RESERVATION_COLUMNS = (
     'created_at'
 )
 
-# What an operation is called in a message, so that a caller reading
-# one is told the vocabulary rather than the column.
+# The operation's description for error messages.
 OPERATION_DESCRIPTION = 'an operation an idempotency key can be used on'
 
 # Module logger
@@ -68,18 +65,13 @@ def _to_record(
 
 
 class IdempotencyRepository(Repository):
-    """ Reservations against a key, and the answers they were completed with.
+    """ Reserves idempotency keys, and records their responses.
 
-        A reservation is made before the write and completed after it.
-        Both halves matter: without the first, two requests carrying
-        one key would both find nothing recorded and both write;
-        without the second, a replay would have no answer to be given
-        and would have to write again to produce one.
+        Reserve the key before the write, and record the response after
+        it.
 
-        The reservation is an insert that gives way rather than a read
-        followed by a write.  Two requests arriving together would both
-        read nothing, and the primary key is what makes the second one
-        find the first instead of joining it.
+        Reserve a key with one insert statement.  If it were a read and
+        then a write, two requests could reserve the same key.
     """
 
     def reserve(
@@ -97,33 +89,30 @@ class IdempotencyRepository(Repository):
                     Which write, one of 'IDEMPOTENT_OPERATIONS'.
 
                 key (str):
-                    What the caller supplied.
+                    The key from the request.
 
                 run_id (str):
                     Run the write acts on.
 
                 fingerprint (str):
-                    What the request asked for, as the caller
-                    summarized it, for comparing against a replay.
+                    The request's fingerprint.
 
                 principal_id (str):
                     Who made the request.
 
             Raises:
                 ValidationError:
-                    If the operation is not one a key can be used on,
-                    or there is no such run.
+                    If the operation cannot use a key, or there is no
+                    such run.
 
                 UpstreamError:
                     If the reservation cannot be written.
 
             Returns:
                 existing (IdempotencyRecord | None):
-                    The reservation that was already there, or None
-                    when this call made it.  A caller that is given one
-                    is a replay: it compares the fingerprint, and
-                    answers from the stored response or reports that
-                    the first request is still running.
+                    The key's existing reservation, or None for a new
+                    one.  Compare the existing reservation's fingerprint
+                    with the request's.
         """
 
         require_one_of(
@@ -132,12 +121,8 @@ class IdempotencyRepository(Repository):
             description=OPERATION_DESCRIPTION
         )
 
-        # 'OR IGNORE' gives way to the primary key and nothing else: a
-        # run that does not exist is a foreign key violation, which
-        # SQLite raises whatever the conflict clause says.  A key
-        # already taken is the one case that has to come back as an
-        # answer rather than an error, because it is the ordinary way
-        # a replay arrives.
+        # 'OR IGNORE' ignores an existing key.  A missing run still
+        # raises a foreign key violation.
         cursor = execute(
             connection=self._connection,
             statement=insert_statement(
@@ -179,12 +164,9 @@ class IdempotencyRepository(Repository):
             status_code: int,
             response: Dict[str, Any]
     ) -> None:
-        """ Record what a reserved write answered.
+        """ Record the response to a write.
 
-            Only a reservation with no answer yet is completed.  One
-            that already has an answer is a write that finished, and
-            overwriting it would mean a replay of the first request is
-            given the second one's result.
+            Does not replace an existing response.
 
             Args:
                 operation (str):
@@ -194,20 +176,18 @@ class IdempotencyRepository(Repository):
                     The key it was reserved under.
 
                 status_code (int):
-                    The status the write answered with.
+                    The response's status code.
 
                 response (Dict[str, Any]):
-                    The body it answered with, which a replay is given
-                    in place of writing again.
+                    The response's body.
 
             Raises:
                 ValidationError:
-                    If the operation is not one a key can be used on,
-                    or nothing is reserved under the key and still
-                    waiting for an answer.
+                    If the operation cannot use a key, or the key has no
+                    reservation that needs a response.
 
                 UpstreamError:
-                    If the answer cannot be written.
+                    If the response cannot be recorded.
 
             Returns:
                 None.
@@ -249,20 +229,17 @@ class IdempotencyRepository(Repository):
             self,
             cutoff: str
     ) -> int:
-        """ Delete reservations that never recorded a response.
+        """ Delete old reservations that have no response.
 
-            A reservation is written before the write it claims and
-            completed after it.  One whose process died between the
-            two keeps no response for good, so every replay of that
-            key is told the first request is still running.
+            If a process stops before it records a response, the key
+            cannot be used again until this deletes its reservation.
 
-            A reservation that holds a response is left alone: it is
-            what a replay is answered from.
+            Does not delete a reservation that has a response.
 
             Args:
                 cutoff (str):
-                    ISO-8601 UTC timestamp.  Reservations made before
-                    this and still holding no response are removed.
+                    An ISO-8601 UTC timestamp.  Deletes older
+                    reservations that have no response.
 
             Raises:
                 UpstreamError:
@@ -304,8 +281,8 @@ class IdempotencyRepository(Repository):
 
             Returns:
                 record (IdempotencyRecord | None):
-                    The reservation, or None when the key has not been
-                    used on that operation.
+                    The reservation, or None when the operation has no
+                    reservation for the key.
         """
 
         row = query_one(

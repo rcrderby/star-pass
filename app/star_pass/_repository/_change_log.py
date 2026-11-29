@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-""" A run's change log, appended to and never edited. """
+""" The repository for change logs. """
 
 # Imports - Python Standard Library
 import sqlite3
@@ -12,7 +12,7 @@ from .._logging import get_logger
 from .._records import LogEntry
 from ._common import insert_statement, Repository, utc_now
 
-# What an entry is written with, in the order its values bind.
+# The columns to write, in the order of their values.
 LOG_COLUMNS = (
     'run_id',
     'revision',
@@ -64,11 +64,9 @@ def _to_log_entry(
 
 
 class ChangeLogRepository(Repository):
-    """ A run's change log, appended to and never edited.
+    """ Adds and lists a run's change log entries.
 
-        The log is written where the change is made rather than
-        assembled by whatever is displaying it, so it survives a reload
-        and reads the same in a browser and a terminal.
+        Do not change existing entries.
     """
 
     def add(
@@ -79,12 +77,6 @@ class ChangeLogRepository(Repository):
             recorded: LogEntry
     ) -> LogEntry:
         """ Append one entry to a run's change log.
-
-            The entry arrives as a record rather than as a column per
-            value, because which values an action carries is the
-            action's own business: a signature naming all of them
-            would grow every time one is added, and every caller would
-            pass most of them as None.
 
             Args:
                 run_id (str):
@@ -97,9 +89,8 @@ class ChangeLogRepository(Repository):
                     Who made the change.
 
                 recorded (LogEntry):
-                    What was done and the values it carried.  Its
-                    identifier, run, revision, time and principal are
-                    ignored: those are this method's to set.
+                    The action and its values.  This method sets the ID,
+                    run, revision, time, and principal.
 
             Raises:
                 ValidationError:
@@ -110,8 +101,7 @@ class ChangeLogRepository(Repository):
 
             Returns:
                 entry (LogEntry):
-                    The entry as stored, with the identifier it was
-                    given.
+                    The stored entry, with its ID.
         """
 
         stored = replace(
@@ -153,9 +143,7 @@ class ChangeLogRepository(Repository):
     ) -> List[LogEntry]:
         """ Return a run's change log, oldest entry first.
 
-            Ordered by identifier rather than by time: entries made in
-            the same second have to keep the order they were made in,
-            and the identifier always ascends.
+            Ordered by ID, because entries can have the same time.
 
             Args:
                 run_id (str):

@@ -1,17 +1,10 @@
 #!/usr/bin/env python3
-""" What a run's window held that the run does not.
+""" The repository for events that a run did not collect.
 
-    Written once, by the collection that read the window, and read
-    back whenever somebody asks why an event is not in the run.  It is
-    stored rather than worked out on demand because the figure appears
-    beside every reading of the run: produced on demand it would cost
-    a calendar request per look, and it would be a second answer about
-    a window the run has already read.
+    A collection stores these events.  Reading them does not send a
+    request to the calendar.
 
-    Replaced as a set, like the opportunities a run resolved.  A
-    collection reads the whole window, so what it found is the whole
-    truth about that window, and merging it with an earlier reading
-    would keep rows describing events the calendar no longer has.
+    Each collection replaces all of the run's uncollected events.
 """
 
 # Imports - Python Standard Library
@@ -34,8 +27,7 @@ from ._common import (
 )
 
 # Constants
-# Columns a row is written with and read back by, in one order, so an
-# insert and a select cannot drift apart.
+# The columns for every insert and select statement.
 UNCOLLECTED_COLUMNS = (
     'run_id',
     'id',
@@ -74,27 +66,26 @@ def _to_uncollected(
 
 
 class UncollectedRepository(Repository):
-    """ The events a run's window held and the run left out. """
+    """ Stores the events that a run did not collect. """
 
     def replace(
             self,
             run_id: str,
             uncollected: Iterable[UncollectedEvent]
     ) -> None:
-        """ Replace what a run's window held and the run left out.
+        """ Replace a run's uncollected events.
 
             Args:
                 run_id (str):
                     Identifier of the run.
 
                 uncollected (Iterable[UncollectedEvent]):
-                    Everything in the window that did not become an
-                    event, with the reason for each.
+                    The events that were not collected, with their
+                    reasons.
 
             Raises:
                 ValidationError:
-                    If a reason is not one the layer knows, or there is
-                    no such run.
+                    If a reason is invalid, or there is no such run.
 
                 UpstreamError:
                     If they cannot be written.
@@ -148,11 +139,10 @@ class UncollectedRepository(Repository):
             run_id: str,
             event_id: str
     ) -> Optional[UncollectedEvent]:
-        """ Return one thing a run's window held and the run left out.
+        """ Return one uncollected event.
 
-            Read by the run as well as the identifier, because the
-            identifier is the calendar's and two runs whose windows
-            overlap hold rows for the same event.
+            Requires the run ID, because different runs can have an
+            event with the same calendar ID.
 
             Args:
                 run_id (str):
@@ -167,8 +157,7 @@ class UncollectedRepository(Repository):
 
             Returns:
                 uncollected (UncollectedEvent | None):
-                    What the run left out under that identifier, or
-                    None when it left out no such thing.
+                    The event, or None when there is no such event.
         """
 
         row = query_one(
@@ -192,10 +181,8 @@ class UncollectedRepository(Repository):
         """ Return the events in a run's window that the run did not
             collect.
 
-            In the order the window ran, so a reader goes down the list
-            the way they read a calendar.  An event whose date could
-            not be read comes first rather than being left out: it is
-            still something the window held.
+            Ordered by date and time.  Events with no valid date are
+            first.
 
             Args:
                 run_id (str):
@@ -207,7 +194,7 @@ class UncollectedRepository(Repository):
 
             Returns:
                 uncollected (List[UncollectedEvent]):
-                    Everything stored for the run, earliest first.
+                    The run's uncollected events, in order.
         """
 
         rows = query(
