@@ -28,6 +28,10 @@ The frontend sets a Content-Security-Policy and two other security
 headers on every response. The Caddyfile sets the same three headers,
 and an automated test checks that the two copies match.
 
+The frontend also sends `Cache-Control: no-cache` with the web UI's
+files, so a browser checks for a new copy each time it loads the page.
+After a rebuild, a reload shows the new web UI.
+
 These six values in `.env` are required:
 
 | Value | Required By |

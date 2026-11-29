@@ -31,6 +31,7 @@ from fastapi.staticfiles import StaticFiles
 
 # Imports - Local
 from . import _defaults
+from ._caching import add_cache_headers
 from ._configuration import check_configuration
 from ._headers import add_security_headers
 from ._logging import send_server_logs_the_same_way
@@ -198,6 +199,7 @@ def create_app() -> FastAPI:
 
     add_problem_handlers(api=api)
     add_security_headers(api=api)
+    add_cache_headers(api=api)
     api.include_router(proxy_router)
     _answer_the_screens_with_the_page(api=api)
     api.mount(
