@@ -1,20 +1,13 @@
 #!/usr/bin/env python3
 """ Applying the retention policy by hand, to the local database.
 
-    Not one of the commands beside it.  Every row in 'COMMANDS' names
-    an operation the contract publishes and is answered in either
-    mode.  The contract publishes no deletion -- retention removes what
-    a run leaves behind, a caller does not -- so there is no operation
-    to name and no service to ask, and the table would hand it
-    '--api-url', a flag naming a service that cannot answer.
+    Applies the retention policy to the local database.  The API does
+    not provide this operation, so the command is not in 'COMMANDS' and
+    does not have '--api-url'.
 
-    So it sits where the Slack summary sits: the small set of things
-    the API does not publish, which the command line carries.
-
-    The service sweeps on a timer, which covers a deployment.  It does
-    not cover a person with a checkout and a database file, running a
-    collection once a month, and what accumulates unswept is volunteer
-    names.
+    The API service applies the policy automatically.  Use this command
+    when the service is not running, because the database can include
+    volunteers' names.
 """
 
 # Imports - Python Standard Library
@@ -28,36 +21,27 @@ from ._output import write
 from ._render import labelled
 
 # Constants
-# The word this is selected by, and the word within it.  A group of one
-# rather than a bare word, so that what it belongs to is legible beside
-# 'runs' and 'jobs' and so a second maintenance action has somewhere to
-# go.
+# The command's group and name.
 MAINTENANCE_GROUP = 'retention'
 SWEEP_WORD = 'sweep'
 
 GROUP_SUMMARY = 'Apply the retention policy to the local database.'
 SWEEP_SUMMARY = 'Apply the retention policy to the local database.'
 
-# What it says when the policy had nothing to do, which is the usual
-# answer and is worth saying rather than printing nothing: a command
-# that produced no output would leave the operator unsure it ran.
+# The message when there is nothing to remove.
 NOTHING_REMOVED = (
     'No data was past its retention period.'
 )
 
-# Headed, because a reader of these three numbers is checking that the
-# thing they expected to go is the thing that went.
+# The heading for the counts.
 REMOVED_HEADING = 'Removed'
 
-# What each count is called.  The windows themselves are not repeated
-# here -- 'config show' publishes them -- because a report of what
-# happened and a report of the policy are different questions.
+# The label for each count.
 JOB_EVENTS_LABEL = 'Job log entries'
 REVISIONS_LABEL = 'Revisions'
 UNMATCHED_LABEL = 'Unmatched title sightings'
 
-# Said under the counts, because the one thing a person running this
-# might fear is the one thing it cannot touch.
+# The message about sent shifts, which are not removed.
 SENT_UNTOUCHED = (
     'Shift data sent to Amplify is retained to prevent duplicate shifts.'
 )
@@ -68,9 +52,8 @@ def add_maintenance(
 ) -> None:
     """ Add the maintenance group to the parser's commands.
 
-        Given the subparsers the reading commands were added to rather
-        than the parser itself, because argparse allows a parser only
-        one set of them.
+        Adds the command to the existing subparsers, because argparse
+        allows only one set.
 
         Args:
             commands (Any):
@@ -87,9 +70,8 @@ def add_maintenance(
         dest='subcommand',
         metavar='SUBCOMMAND'
     )
-    # No '--api-url'.  There is nothing remote to ask: this works on
-    # the database in front of it, and offering the flag would suggest
-    # otherwise.
+    # This command uses only the local database, so it does not have
+    # '--api-url'.
     group.add_parser(
         SWEEP_WORD,
         help=SWEEP_SUMMARY
@@ -101,7 +83,7 @@ def add_maintenance(
 def maintenance_selected(
         args: argparse.Namespace
 ) -> bool:
-    """ Return whether the maintenance command was the one asked for.
+    """ Return whether the maintenance command is selected.
 
         Args:
             args (argparse.Namespace):
@@ -121,9 +103,7 @@ def maintenance_selected(
 def run_maintenance() -> None:
     """ Apply the retention policy and say what it removed.
 
-        Opens a connection of its own and closes it, because a
-        connection belongs to the thread that opened it and this
-        process has no other use for one.
+        Opens and closes its own database connection.
 
         Args:
             None.
@@ -133,7 +113,7 @@ def run_maintenance() -> None:
                 If the database cannot be opened.
 
             UpstreamError:
-                If anything cannot be removed.
+                If a removal fails.
 
         Returns:
             None.
@@ -153,15 +133,15 @@ def run_maintenance() -> None:
 def swept_text(
         swept: Swept
 ) -> str:
-    """ Return what one sweep removed, as something to read.
+    """ Return the number of items that were removed.
 
         Args:
             swept (Swept):
-                What the sweep reported.
+                The result of applying the retention policy.
 
         Returns:
             text (str):
-                The counts, or a sentence saying there were none.
+                The counts, or a message when they are all 0.
     """
 
     if not swept:

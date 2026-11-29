@@ -1,23 +1,16 @@
 #!/usr/bin/env python3
-""" Turning an answer into something to read in a terminal.
+""" Formats runs and revisions for the terminal.
 
-    Rendering only.  Everything here takes what a client answered -
-    the same document in either mode - and returns text.
+    These functions convert a response to text.
 
-    The window is the one place a value is converted rather than
-    printed: the contract carries an exclusive end, and a person
-    reading a run means the last day it covers.
+    The API's window has an exclusive end.  The text shows the last day.
 
-    Two shapes, chosen by the size of the answer.  A list is a table,
-    because a reader is comparing rows.  One thing is a column of
-    labelled values.  A document holding both is the labelled values
-    followed by a table each.
+    A list is a table.  One item is a column of labels and values.
 
-    Every renderer takes one argument, named 'answer', so '_commands'
-    can hold which renderer belongs to which operation as data.
+    The functions for commands have an 'answer' argument, for use in
+    'COMMANDS'.
 
-    What a run holds is here; what would become of it is in
-    '_sending'.
+    '_sending' formats previews, sends, and jobs.
 """
 
 # Imports - Python Standard Library
@@ -48,11 +41,10 @@ from star_pass._records import (
 )
 
 # Constants
-# Two spaces between columns: enough to separate them, little enough
-# that a narrow terminal still fits a run's row.
+# The space between columns.
 COLUMN_GAP = '  '
 
-# What a run's row shows, in order.
+# The columns for a run.
 RUN_HEADERS = (
     'ID',
     'CALENDAR',
@@ -64,10 +56,7 @@ RUN_HEADERS = (
     'REVISED'
 )
 
-# What an event's row shows, in order.  The notes column carries what
-# a reader would otherwise have to work out; an ordinary keyword match
-# is not in it, because a column that says something about every row
-# says nothing about any of them.
+# The columns for an event.  The notes do not include keyword matches.
 EVENT_HEADERS = (
     'ID',
     'DATE',
@@ -79,15 +68,14 @@ EVENT_HEADERS = (
     'NOTES'
 )
 
-# What an opportunity's row shows, in order.  What Amplify says about
-# the listing, and nothing else: how a shift is timed under it is the
-# role's and is shown with the role.
+# The columns for an opportunity.  Events show the timing of their
+# shifts.
 OPPORTUNITY_HEADERS = (
     'NEED',
     'TITLE'
 )
 
-# What a change log entry shows, in order.
+# The columns for a change log entry.
 LOG_HEADERS = (
     'WHEN',
     'REVISION',
@@ -95,7 +83,7 @@ LOG_HEADERS = (
     'WHAT'
 )
 
-# What a revision's row shows, in order.
+# The columns for a revision.
 REVISION_HEADERS = (
     'NUMBER',
     'CREATED',
@@ -104,9 +92,7 @@ REVISION_HEADERS = (
     'CURRENT'
 )
 
-# What an uncollected event's row shows, in order.  'ADDABLE' is a
-# column rather than something a reader works out from the group,
-# because whether an event may be pulled in is the server's answer.
+# The columns for an uncollected event.  The API sets 'addable'.
 UNCOLLECTED_HEADERS = (
     'ID',
     'DATE',
@@ -115,21 +101,16 @@ UNCOLLECTED_HEADERS = (
     'ADDABLE'
 )
 
-# Shown in a column that has nothing to show, so a row keeps its shape.
+# The text for an empty value.
 NOTHING = '-'
 
-# Said of the revision being edited now, in the column that marks it.
+# Marks the current revision.
 CURRENT = 'current'
 
-# Said of an event that may be pulled into the run, in its column.
+# Marks an event that can be added to the run.
 ADDABLE = 'yes'
 
-# What each kind of revision is called.  Worded here for the reason
-# the maps around it are: the contract publishes an identifier and the
-# revision it was made from, and each client says it in its own words.
-# A sentence the core wrote and stored on the row could be worded by
-# neither client, and rewording it would leave the rows already
-# written saying one thing and the next one saying another.
+# The text for each kind of revision.
 REVISION_PHRASES = {
     REVISION_COLLECTED: 'As collected',
     REVISION_RECOLLECTED: 'As recollected',
@@ -137,16 +118,11 @@ REVISION_PHRASES = {
     REVISION_REVERTED: 'Reverted to revision {number}'
 }
 
-# What each change-log entry says.  The contract publishes what was
-# done and the values it carried; the sentence is this client's, and a
-# test holds these keys to the core's own tuple so an action with no
-# wording cannot reach a reader as its identifier.
+# The text for each change log action.  A test checks that every action
+# has text.
 #
-# What fills each gap is what this client has to hand: a category and
-# an opportunity are shown by the identifiers the run's own tables
-# list them under, which is how every other column here names them.
-# '{slots}' and '{minutes}' are filled with their noun, so one reads
-# as '1 volunteer' and '1 minute'.
+# Categories and opportunities are shown by their IDs.  '{slots}' and
+# '{minutes}' include a noun, such as '1 volunteer' or '1 minute'.
 LOG_ACTION_PHRASES = {
     OP_SET_CATEGORY: 'Set the opportunity for {subject} to {category}.',
     OP_UNASSIGN: 'Set {subject} back to unassigned.',
@@ -163,23 +139,17 @@ LOG_ACTION_PHRASES = {
     LOG_ADDED: 'Added {subject} from the Not Collected tab.'
 }
 
-# How a change-log entry names what it was done to: one event by its
-# title, a selection by how many.  A line listing thirty titles is one
-# nobody reads.
+# The text for a change log entry's events.  Shows the title of one
+# event, or the number of events.
 LOG_SUBJECT_ONE = '"{title}"'
 LOG_SUBJECT_MANY = '{count} events'
 
-# Which way a nudge moved a shift.  The entry records signed minutes,
-# because a size and a direction is a sentence rather than a value.
+# The direction of a nudge.  Positive minutes move a shift later.
 LOG_LATER = 'later'
 LOG_EARLIER = 'earlier'
 
-# How each reason an event was left out of a run heads its group.
-# Worded here for the same reason a blocker's is: the contract
-# publishes identifiers, which is right for something a program
-# branches on and wrong for something a person reads.  A reason with
-# no wording heads its group as itself, and a test holds this to what
-# the core publishes so that never happens quietly.
+# The heading for each reason an event was not collected.  A test checks
+# that every reason has a heading.
 UNCOLLECTED_PHRASES = {
     UNCOLLECTED_SEARCH:
         'Outside the calendar search. These events did not match a '
@@ -197,15 +167,13 @@ UNCOLLECTED_PHRASES = {
 def last_day(
         window: Dict[str, Any]
 ) -> str:
-    """ Return the last day a window covers, as a reader means it.
+    """ Return the last day of a window.
 
-        Read from the answer rather than worked out here, so no
-        client subtracts.  'after' is still this module's, because
-        that direction is a request.
+        Uses the last day in the response.
 
         Args:
             window (Dict[str, Any]):
-                A window from an answer.
+                A window from a response.
 
         Returns:
             day (str):
@@ -220,10 +188,7 @@ def after(
 ) -> str:
     """ Return the exclusive end a window covering that last day has.
 
-        The inverse of 'last_day'.  The window has an exclusive end
-        everywhere it is stored, sent or compared, so the command line
-        takes the day it displays and hands the contract the day
-        after.
+        Converts the last day to the API's exclusive end.
 
         Args:
             last_day_covered (str):
@@ -246,11 +211,11 @@ def after(
 def window_text(
         window: Dict[str, Any]
 ) -> str:
-    """ Return a window as a reader means it.
+    """ Return the text for a window.
 
         Args:
             window (Dict[str, Any]):
-                A window from an answer.
+                A window from a response.
 
         Returns:
             text (str):
@@ -263,15 +228,15 @@ def window_text(
 def shown(
         value: Any
 ) -> str:
-    """ Return a value as it is displayed, or a dash when there is none.
+    """ Return a value as text, or a dash when it is null.
 
         Args:
             value (Any):
-                What an answer carried, which may be null.
+                A value from a response, which may be null.
 
         Returns:
             text (str):
-                The value, or 'NOTHING' when there was none.
+                The value, or 'NOTHING' when it is null.
     """
 
     return NOTHING if value is None else str(value)
@@ -292,8 +257,8 @@ def counted(
 
         Returns:
             text (str):
-                Such as '1 minute' or '3 minutes', with 'NOTHING' in
-                place of a null count.
+                The count and noun, such as '3 minutes'.  Uses 'NOTHING'
+                for a null count.
     """
 
     many = noun if count == 1 else f'{noun}s'
@@ -341,8 +306,7 @@ def labelled(
 ) -> str:
     """ Return named values, one to a line, aligned on their names.
 
-        What a table is for a list, this is for one thing: a run and
-        a job each carry more fields than a terminal row holds.
+        Use this for one item, such as a run or a job.
 
         Args:
             pairs (Sequence[Tuple[str, str]]):
@@ -369,13 +333,11 @@ def section(
 ) -> str:
     """ Return one headed table, or a sentence when it has no rows.
 
-        A heading over a table of nothing but column names reads as an
-        answer that failed rather than as one that is empty, so the
-        sentence says which it is.
+        Shows a message when there are no rows.
 
         Args:
             heading (str):
-                What the section is called.
+                The section's heading.
 
             headers (Sequence[str]):
                 One name per column.
@@ -384,7 +346,7 @@ def section(
                 The rows, which may be none.
 
             empty (str):
-                What to say instead when there are no rows.
+                The message when there are no rows.
 
         Returns:
             text (str):
@@ -406,7 +368,7 @@ def run_row(
 
         Args:
             run (Dict[str, Any]):
-                A run from an answer.
+                A run from a response.
 
         Returns:
             row (List[str]):
@@ -434,11 +396,11 @@ def runs_table(
 
         Args:
             answer (Sequence[Dict[str, Any]]):
-                The runs a client answered with.
+                The runs from a response.
 
         Returns:
             text (str):
-                The table, or a sentence when there are no runs.
+                The table, or a message when there are no runs.
     """
 
     if not answer:
@@ -455,19 +417,16 @@ def roles_text(
 ) -> str:
     """ Return the opportunities an event creates shifts for.
 
-        With the offsets, because they are the role's: two events in
-        one run can send to one Amplify listing on different timings.
-        Signed, because which way the shift moved is the question.
+        Includes the sign of each offset.
 
         Args:
             event (Dict[str, Any]):
-                An event from an answer.
+                An event from a response.
 
         Returns:
             text (str):
-                Each need ID with the volunteers it wants and how it
-                is timed, or a dash for an event with no opportunity
-                at all.
+                Each role's need ID, volunteer count, and offsets, or a
+                dash for an event with no opportunity.
     """
 
     return ', '.join(
@@ -480,14 +439,13 @@ def roles_text(
 def event_notes(
         event: Dict[str, Any]
 ) -> str:
-    """ Return what a reader has to be told about an event.
+    """ Return an event's notes.
 
-        Everything here is a reason to look at the row twice, which
-        is why an ordinary keyword match is absent.
+        Does not include keyword matches.
 
         Args:
             event (Dict[str, Any]):
-                An event from an answer.
+                An event from a response.
 
         Returns:
             text (str):
@@ -523,7 +481,7 @@ def event_row(
 
         Args:
             event (Dict[str, Any]):
-                An event from an answer.
+                An event from a response.
 
         Returns:
             row (List[str]):
@@ -549,7 +507,7 @@ def opportunity_row(
 
         Args:
             opportunity (Dict[str, Any]):
-                An opportunity from an answer.
+                An opportunity from a response.
 
         Returns:
             row (List[str]):
@@ -569,13 +527,12 @@ def log_subject(
 
         Args:
             entry (Dict[str, Any]):
-                A log entry from an answer.
+                A log entry from a response.
 
         Returns:
             subject (str):
-                The one event's title in quotes, or a count.  An entry
-                carries a title exactly when it named one event, so
-                the title being there is the question to ask.
+                The event's title in quotes, or the number of events.
+                Only an entry for one event has a title.
     """
 
     if entry['subject'] is not None:
@@ -587,17 +544,15 @@ def log_subject(
 def log_words(
         entry: Dict[str, Any]
 ) -> str:
-    """ Return what a change log entry says.
+    """ Return a change log entry's text.
 
         Args:
             entry (Dict[str, Any]):
-                A log entry from an answer.
+                A log entry from a response.
 
         Returns:
             words (str):
-                The sentence, or the action itself when nothing words
-                it -- a line with a gap in it is more use than a line
-                that cannot be written.
+                The text, or the action's name when it has no text.
     """
 
     wording = LOG_ACTION_PHRASES.get(entry['action'], entry['action'])
@@ -624,7 +579,7 @@ def log_row(
 
         Args:
             entry (Dict[str, Any]):
-                A log entry from an answer.
+                A log entry from a response.
 
         Returns:
             row (List[str]):
@@ -642,20 +597,16 @@ def log_row(
 def run_summary(
         run: Dict[str, Any]
 ) -> str:
-    """ Return what a run is, above what it holds.
+    """ Return a run's summary.
 
-        The zone is shown beside the window rather than folded into
-        it, so a reader elsewhere knows which zone the dates were read
-        in.
+        Includes the time zone of the window's dates.
 
-        The interrupted job is here because this is where somebody
-        finds the identifier 'jobs resume' takes.  Resuming is a
-        deliberate act, so nothing hands the identifier over on its
-        own.
+        Includes the ID of an interrupted job, for use with 'jobs
+        resume'.
 
         Args:
             run (Dict[str, Any]):
-                A run from an answer.
+                A run from a response.
 
         Returns:
             text (str):
@@ -688,14 +639,11 @@ def run_summary(
 def run_detail(
         answer: Dict[str, Any]
 ) -> str:
-    """ Return one run, everything in it and everything done to it.
-
-        The three lists arrive in one answer and are shown together:
-        reading them separately would let them disagree.
+    """ Return a run with its events, opportunities, and change log.
 
         Args:
             answer (Dict[str, Any]):
-                The run a client answered with.
+                The run from a response.
 
         Returns:
             text (str):
@@ -741,17 +689,16 @@ def revision_words(
 ) -> str:
     """ Return what a revision is, in words.
 
-        The two kinds a collection fills name no revision, so their
-        wordings hold no placeholder.
+        Revisions from a collection do not have a source revision.
 
         Args:
             revision (Dict[str, Any]):
-                A revision from an answer.
+                A revision from a response.
 
         Returns:
             words (str):
-                What kind of revision it is, naming the one it was
-                made from where there is one.
+                The text for the kind of revision, with its source
+                revision if it has one.
     """
 
     wording = REVISION_PHRASES.get(revision['kind'], revision['kind'])
@@ -764,13 +711,11 @@ def revision_row(
 ) -> List[str]:
     """ Return one revision as a row.
 
-        The change count is shown as it is, including zero: a revision
-        nothing was changed in was sealed and left, which is what tells
-        a reader which one in a list is worth opening.
+        Shows the number of changes, including 0.
 
         Args:
             revision (Dict[str, Any]):
-                A revision from an answer.
+                A revision from a response.
 
         Returns:
             row (List[str]):
@@ -789,19 +734,16 @@ def revision_row(
 def delete_restatement(
         run: Dict[str, Any]
 ) -> str:
-    """ Return what a deletion is about to destroy, for somebody to read.
+    """ Return the description of a run to delete.
 
-        What is about to go is on the line above the question rather
-        than a bare "are you sure".  The counts are the point: a run
-        holding nothing and a run holding a month of reviewed events
-        read the same in an identifier alone.
+        Includes the counts of the run's events and shifts.
 
-        The status says whether the deletion will be refused at all,
-        because a run that has sent is kept.
+        Includes the status, because a run that sent shifts cannot be
+        deleted.
 
         Args:
             run (Dict[str, Any]):
-                The run, as an answer carries it.
+                The run from a response.
 
         Returns:
             text (str):
@@ -828,12 +770,11 @@ def deleted_text(
 ) -> str:
     """ Return what to say when a run has been deleted.
 
-        The operation answers with no body, so these are this
-        client's own words.
+        The API's response has no body.
 
         Args:
             answer (None):
-                What the operation answered, which is nothing.
+                The response, which is None.
 
         Returns:
             text (str):
@@ -856,11 +797,11 @@ def revisions_table(
 
         Args:
             answer (Sequence[Dict[str, Any]]):
-                The revisions a client answered with.
+                The revisions from a response.
 
         Returns:
             text (str):
-                The table, or a sentence when there are none.
+                The table, or a message when there are no revisions.
     """
 
     if not answer:
@@ -875,11 +816,11 @@ def revisions_table(
 def uncollected_row(
         event: Dict[str, Any]
 ) -> List[str]:
-    """ Return one thing a run left out, as a row.
+    """ Return an uncollected event as a row.
 
         Args:
             event (Dict[str, Any]):
-                An uncollected event from an answer.
+                An uncollected event from a response.
 
         Returns:
             row (List[str]):
@@ -907,18 +848,16 @@ def uncollected_text(
     """ Return the events in a run's window that the run did not
         collect.
 
-        A table per reason rather than one table with a reason column:
-        the reason is what a reader came with -- "why is this event not
-        here" -- and it is the same for every row under it.
+        One table for each reason.
 
         Args:
             answer (Sequence[Dict[str, Any]]):
-                The groups a client answered with.
+                The groups from a response.
 
         Returns:
             text (str):
-                A headed table per group, or a sentence when the run
-                collected everything its window held.
+                A table with a heading for each reason, or a message
+                when the run collected every event.
     """
 
     if not answer:

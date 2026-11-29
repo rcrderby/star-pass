@@ -1,10 +1,7 @@
 #!/usr/bin/env python3
 """ Where rendered output goes.
 
-    One primitive, used by everything in the command line client that
-    writes: the reporter that renders a run's progress and the
-    commands that render an answer.  Written once because the reason
-    it is written that way is easy to lose.
+    Use this function for all command line output.
 """
 
 # Imports - Python Standard Library
@@ -22,17 +19,15 @@ def write(
                 Text to write.
 
             end (str, optional):
-                Appended after the message.  Defaults to a newline; an
-                empty string leaves a status line open for the result
-                that closes it.
+                The text after the message.  Defaults to a newline.  Use
+                an empty string to continue on the same line.
 
         Returns:
             None.
     """
 
-    # Resolve the stream at call time rather than binding it once, so
-    # redirected output (pytest's capsys, a shell redirection) is
-    # captured.
+    # Use 'sys.stdout' at the time of the call, so that redirected
+    # output works.
     print(message, end=end, file=sys.stdout)
 
     return None

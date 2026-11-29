@@ -1,15 +1,11 @@
 #!/usr/bin/env python3
 """ The command line client's commands.
 
-    Separate from '__main__.py', which holds the Slack sign-up
-    summary.  The contract deliberately publishes no summary, so that
-    stays local; the commands in '_commands' are the ones a service can
-    answer as well.
+    '__main__.py' has the Slack sign-up summary, which the API does not
+    provide.  '_commands' has the commands for API operations.
 
-    '_maintenance' holds the one command that is neither.  It applies
-    the retention policy to the local database, which the contract
-    publishes no operation for on purpose, so it names none and offers
-    no service to ask.
+    '_maintenance' applies the retention policy to the local database,
+    which the API does not provide.
 """
 
 # Imports - Local

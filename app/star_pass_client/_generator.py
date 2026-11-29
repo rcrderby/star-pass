@@ -1,20 +1,12 @@
 #!/usr/bin/env python3
 """ Writing the client's operations from the committed specification.
 
-    The command line client can do anything the web interface can, and
-    that is structural rather than a discipline: every operation the
-    contract publishes becomes a method here, because a generator reads
-    the contract rather than a person reading it and remembering.
+    Generates a method for each operation in the API specification, so
+    the client has all of the API's operations.
 
-    Only the operations are generated.  The session, the credential and
-    the failure mapping are written by hand in '_client.py', so what a
-    reviewer reads is ordinary code and what is generated is nothing
-    but the shape of the API.
+    '_client.py' is not generated.
 
-    Rendering is fixed here for the same reason it is fixed for the
-    specification: comparing two generated files is comparing two
-    renderings, so the order and the spacing have to come from one
-    place or a diff shows churn instead of a change to the contract.
+    The output has a consistent order and format.
 """
 
 # Imports - Python Standard Library
@@ -23,10 +15,8 @@ from pathlib import Path
 from typing import Any, Dict, List, Tuple
 
 # Constants
-# Where the contract is read from and the operations are written to.
-# The specification is read from the committed file rather than from a
-# running service: the file is the artifact, and a generator that
-# needed the service started first would be a generator nobody runs.
+# The specification to read, and the file to write.  Use the committed
+# specification, so that the API does not need to run.
 PACKAGE_DIRECTORY = Path(__file__).parent
 REPOSITORY_ROOT = PACKAGE_DIRECTORY.parent.parent
 SPECIFICATION_FILE = REPOSITORY_ROOT / 'docs' / 'api' / 'openapi.json'
@@ -34,14 +24,10 @@ OPERATIONS_FILE = PACKAGE_DIRECTORY / '_operations.py'
 
 FILE_ENCODING = 'utf-8'
 
-# The media type that means an operation is answered over time rather
-# than at once, so the method yields lines instead of returning a body.
+# The content type of an operation that returns a stream.
 STREAM_MEDIA_TYPE = 'text/event-stream'
 
-# What a path parameter's published type is called in Python.  A
-# generated method that took every path value as a string would
-# describe a revision number as text, which is not what the contract
-# says one is.
+# The Python type for each type of path parameter.
 PATH_TYPES = {
     'boolean': 'bool',
     'integer': 'int',
@@ -49,13 +35,11 @@ PATH_TYPES = {
     'string': 'str'
 }
 
-# The command that rewrites the committed file, quoted in the failure
-# when it no longer matches.
+# The command that updates the generated file.
 REGENERATE_COMMAND = 'python scripts/generate_contract.py'
 
-# What every generated file starts with.  It says what wrote it,
-# because the first thing anyone does with a file like this is try to
-# edit it.
+# The start of the generated file.  It tells readers not to edit the
+# file.
 HEADER = '''#!/usr/bin/env python3
 """ The operations the star-pass API publishes.
 
@@ -108,7 +92,7 @@ def _summary(
 
         Returns:
             summary (str):
-                What the operation does.
+                The operation's summary.
     """
 
     return operation.get('summary', 'Call the operation.').rstrip('.')
@@ -117,12 +101,9 @@ def _summary(
 def _path_parameters(
         operation: Dict[str, Any]
 ) -> List[Tuple[str, str]]:
-    """ Return the path parameters an operation takes, in order.
+    """ Return an operation's path parameters, in order.
 
-        Each with the Python type its published schema names, because
-        a path value is not always text: a revision is a number, and a
-        method saying otherwise would be the contract described wrong
-        by the thing generated from it.
+        Includes each parameter's Python type.
 
         Args:
             operation (Dict[str, Any]):
@@ -149,12 +130,9 @@ def _path_parameters(
 def header_argument(
         name: str
 ) -> str:
-    """ Return the argument name a header parameter is taken as.
+    """ Return the argument name for a header.
 
-        A header is named for the wire, with capitals and hyphens; an
-        argument is named for Python.  Converted here rather than by
-        each caller, so that renaming a header in the contract renames
-        the argument with it.
+        Converts the header's name to a Python name.
 
         Args:
             name (str):
@@ -173,9 +151,7 @@ def _header_parameters(
 ) -> List[str]:
     """ Return the headers an operation requires, in order.
 
-        Only the required ones.  An optional header is something a
-        caller may choose to send, and a generated method that took one
-        would make the choice look mandatory.
+        Includes only required headers.
 
         Args:
             operation (Dict[str, Any]):
@@ -196,7 +172,7 @@ def _header_parameters(
 def _takes_body(
         operation: Dict[str, Any]
 ) -> bool:
-    """ Return whether an operation is sent something.
+    """ Return whether an operation has a request body.
 
         Args:
             operation (Dict[str, Any]):
@@ -204,7 +180,7 @@ def _takes_body(
 
         Returns:
             sends (bool):
-                Whether it carries a request body.
+                Whether the operation has a request body.
     """
 
     return bool(operation.get('requestBody'))
@@ -213,7 +189,7 @@ def _takes_body(
 def _is_stream(
         operation: Dict[str, Any]
 ) -> bool:
-    """ Return whether an operation answers over time.
+    """ Return whether an operation returns a stream.
 
         Args:
             operation (Dict[str, Any]):
@@ -258,9 +234,8 @@ def _method(
     streaming = _is_stream(operation=operation)
     sends = _takes_body(operation=operation)
 
-    # The body comes first and the headers last, so that adding a path
-    # parameter to an operation cannot change what an existing
-    # positional argument means.
+    # Put the body first and the headers last, so that a new path
+    # parameter does not change the order of existing arguments.
     signature = (
         ',\n            body: Dict[str, Any]' if sends else ''
     ) + ''.join(
@@ -332,9 +307,7 @@ def _operations(
 ) -> List[Tuple[str, str, Dict[str, Any]]]:
     """ Return every operation the contract publishes, in a fixed order.
 
-        Sorted by the name the method takes, so that adding an
-        endpoint moves one method into place rather than reordering
-        the file.
+        Sorted by method name.
 
         Args:
             document (Dict[str, Any]):
@@ -398,8 +371,8 @@ def committed() -> str:
 
         Returns:
             source (str):
-                The file's content, or an empty string when it is not
-                there yet.
+                The file's content, or an empty string when there is no
+                file.
     """
 
     if not OPERATIONS_FILE.is_file():

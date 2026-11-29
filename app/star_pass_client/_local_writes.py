@@ -1,22 +1,16 @@
 #!/usr/bin/env python3
-""" The writes, answered without a service.
+""" The local client's write operations.
 
-    The other half of the local client, and a module of its own
-    because the two halves are two things: one answers a question
-    about what is stored, and this one changes it, starts a job, and
-    reaches Amplify.
+    These operations change the database, run jobs, and send requests to
+    Amplify.
 
-    A local write runs in the call.  The remote half answers as soon
-    as the job exists and leaves it running; here the work happens
-    before the answer, and the job is answered as it ended.  The run,
-    the job and its events are written as the service writes them.
+    A local job runs before its operation returns, and the operation
+    returns the finished job.  Records match the API service's records.
 
-    Every job written here is held by the command line rather than by
-    the service, so each sweeps up after itself without ending the
-    other's work.
+    The job's holder is the command line.  The API service and the
+    command line each end only their own unfinished jobs.
 
-    A mixin rather than a base: 'LocalClient' is one client answering
-    one contract.
+    'LocalClient' inherits from this class.
 """
 
 # Imports - Python Standard Library
@@ -65,17 +59,12 @@ from star_pass_contract import (
 from ._client import ApiProblem
 
 # Constants
-# What a write that started a job is reported as.  The remote half
-# answers 202 with a job still running; this one answers 202 with a job
-# that has ended, because the process that would run it is the one
-# about to return.  The same status either way: a caller reading the
-# job afterwards is told the same things.
+# The status code for an operation that runs a job, which matches the
+# API's status code.  A local job is already finished.
 ACCEPTED = 202
 
-# Who a local write is recorded as.  Distinct from the service's
-# principal on purpose: the column exists so that two writers can be
-# told apart, and a local run and a run the service collected are two
-# different people acting.
+# The principal ID for local writes.  It must be different from the
+# API's principal ID, to show which one made each change.
 LOCAL_PRINCIPAL_ID = 'local-cli'
 
 # Module logger
@@ -83,15 +72,12 @@ logger = get_logger(__name__)
 
 
 class LocalWrites:
-    """ The contract's writes, carried out against the local database.
+    """ Write operations for the local database.
 
-        Mixed into 'LocalClient', which supplies the connection and the
-        failures these use.
+        'LocalClient' defines the connection and error methods.
     """
 
-    # What the other half provides.  Declared rather than assumed, so
-    # what this mixin needs is on the page and a checker reading this
-    # file alone can see it.
+    # 'LocalClient' defines these attributes.
     _connect_to: Callable[[], sqlite3.Connection]
     _opened: Callable[..., Any]
     _history: Callable[..., Any]
@@ -103,18 +89,14 @@ class LocalWrites:
     def _writing(self) -> Iterator[sqlite3.Connection]:
         """ Open a connection for a write, after sweeping up.
 
-            A command line process that stopped part way through left
-            a job saying it is still running and a run saying something
-            is still working on it.  This is the sweep the service does
-            at startup.
+            First ends any unfinished jobs from an earlier command line
+            process.  The API service does this at startup.
 
-            Only the jobs this half held.  The service and the command
-            line write into one database, so a sweep that took
-            everything unfinished would mark a live send interrupted;
-            the holder on the job keeps them apart.
+            Ends only jobs that the command line holds, because the API
+            service may have an active send.
 
-            Two command line processes at once are not covered: the
-            second would end the first's job.
+            Do not run two write commands at the same time.  The second
+            command ends the first command's job.
 
             Args:
                 None.
@@ -125,7 +107,7 @@ class LocalWrites:
 
             Yields:
                 connection (sqlite3.Connection):
-                    A connection of this answer's own.
+                    A new connection.
         """
 
         with self._opened() as connection:
@@ -148,17 +130,12 @@ class LocalWrites:
             self,
             body: Dict[str, Any]
     ) -> Dict[str, Any]:
-        """ Create a run and collect into it, here and now.
+        """ Create a run, and collect its events.
 
-            The remote half answers as soon as the run exists and
-            leaves a job running.  This one cannot: the process that
-            would run the job is the one about to return, so the work
-            happens in the call and the job is answered as it ended.
+            Collects the events before it returns, and returns the
+            finished job.
 
-            That is a difference in when, not in what.  The run, the
-            job and every event the collection reported are written
-            exactly as the service writes them, so reading the job
-            afterwards -- or following it -- says the same things.
+            Records the same run, job, and events as the API service.
 
             Args:
                 body (Dict[str, Any]):
@@ -166,8 +143,7 @@ class LocalWrites:
 
             Raises:
                 ApiProblem:
-                    If the calendar is not configured, or the window
-                    does not name days a search can cover.
+                    If the calendar or the window is invalid.
 
                 StarPassError:
                     If the collection fails.
@@ -246,11 +222,10 @@ class LocalWrites:
             self,
             asked: CollectRequest
     ) -> None:
-        """ Fail on a request the service would refuse.
+        """ Raise an error for a collection request that the API would
+            refuse.
 
-            The same two refusals the service makes, reported the same
-            way, so a person who mistypes a calendar name is told the
-            same thing in either mode.
+            Uses the same error messages as the API.
 
             Args:
                 asked (CollectRequest):
@@ -258,8 +233,7 @@ class LocalWrites:
 
             Raises:
                 ApiProblem:
-                    If the calendar is not configured, or the window
-                    does not name days a search can cover.
+                    If the calendar or the window is invalid.
 
             Returns:
                 None.
@@ -291,11 +265,9 @@ class LocalWrites:
             self,
             run_id: str
     ) -> None:
-        """ Delete a run, here and now.
+        """ Delete a run.
 
-            The same two refusals the service makes, for the same
-            reasons, because housekeeping has to work with no server
-            running.
+            Refuses the same runs as the API.
 
             Args:
                 run_id (str):
@@ -303,12 +275,11 @@ class LocalWrites:
 
             Raises:
                 ApiProblem:
-                    If there is no such run, or it is not one that may
-                    be deleted.
+                    If there is no such run, or it cannot be deleted.
 
             Returns:
                 None:
-                    Nothing, which is what a 204 carries.
+                    Nothing, to match a 204 response.
         """
 
         with self._writing() as connection:
@@ -332,23 +303,21 @@ class LocalWrites:
             run_id: str,
             body: Dict[str, Any]
     ) -> Dict[str, Any]:
-        """ Collect a run's window again, here and now.
+        """ Collect a run's window again.
 
-            The same three refusals the service makes, and the same
-            work, run in the call as a first collection is.
+            Refuses the same runs as the API.
 
             Args:
                 run_id (str):
                     Run to collect again.
 
                 body (Dict[str, Any]):
-                    How many changes the operator was told would be
-                    discarded.
+                    The number of changes the caller confirmed.
 
             Raises:
                 ApiProblem:
-                    If there is no such run, or it is not one a
-                    recollection may replace.
+                    If there is no such run, or it cannot be collected
+                    again.
 
                 StarPassError:
                     If the collection fails.
@@ -411,33 +380,28 @@ class LocalWrites:
             body: Dict[str, Any],
             headers: Dict[str, str]
     ) -> Dict[str, Any]:
-        """ Send a run's outstanding shifts to Amplify, here and now.
+        """ Send a run's outstanding shifts to Amplify.
 
-            The same four refusals the service makes, the same claim on
-            the idempotency key, and the same work -- run in the call
-            for the reason a local collection is.  A local send is
-            recorded as 'local-cli' rather than as the service's
-            principal, because two writers into one live volunteer
-            system are two different people acting.
+            Makes the same checks as the API, and uses the idempotency
+            key. Records the send with the 'local-cli' principal ID.
 
             Args:
                 run_id (str):
                     Run to send.
 
                 body (Dict[str, Any]):
-                    How many shifts the operator was told would be
-                    created.
+                    The number of shifts the caller confirmed.
 
                 headers (Dict[str, str]):
-                    Carries the key this attempt is claimed under.
+                    The headers, which include the idempotency key.
 
             Raises:
                 ApiProblem:
-                    If there is no such run, it is not one that may be
-                    sent, or the key carries a different request.
+                    If there is no such run, it cannot be sent, or the
+                    key was used for a different request.
 
                 StarPassError:
-                    If the send cannot be carried out.
+                    If the send fails.
 
             Returns:
                 answer (Dict[str, Any]):
@@ -502,11 +466,9 @@ class LocalWrites:
             run_id: str,
             expected: int
     ) -> None:
-        """ Fail on a send the service would refuse.
+        """ Raise an error for a send that the API would refuse.
 
-            The decision is the shared one, so the two modes cannot
-            refuse different things about one run.  Only what a
-            refusal is reported as belongs to this half.
+            Uses the same checks as the API.
 
             Args:
                 connection (sqlite3.Connection):
@@ -520,8 +482,7 @@ class LocalWrites:
 
             Raises:
                 ApiProblem:
-                    If there is no such run, or it is not one that may
-                    be sent.
+                    If there is no such run, or it cannot be sent.
 
             Returns:
                 None.
@@ -563,7 +524,7 @@ class LocalWrites:
 
             Raises:
                 StarPassError:
-                    If the send cannot be carried out.
+                    If the send fails.
 
             Returns:
                 None.
@@ -584,13 +545,10 @@ class LocalWrites:
             self,
             job_id: str
     ) -> Dict[str, Any]:
-        """ Run an interrupted job again, here and now.
+        """ Resume an interrupted job.
 
-            The same two refusals the service makes, and the same work
-            chosen the same way, run in the call for the reason a local
-            collection is.  The job passes into this half's hands
-            as it is queued, so a later sweep by this half recognizes
-            it and one by the service leaves it alone.
+            Makes the same checks as the API.  The command line becomes
+            the job's holder, so the API service does not end the job.
 
             Args:
                 job_id (str):
@@ -598,11 +556,10 @@ class LocalWrites:
 
             Raises:
                 ApiProblem:
-                    If there is no such job, or it is not one that may
-                    be resumed.
+                    If there is no such job, or it cannot be resumed.
 
                 StarPassError:
-                    If the work cannot be carried out.
+                    If the job fails.
 
             Returns:
                 answer (Dict[str, Any]):
@@ -656,7 +613,7 @@ class LocalWrites:
 
             Raises:
                 StarPassError:
-                    If the work cannot be carried out.
+                    If the job fails.
 
             Returns:
                 None.
