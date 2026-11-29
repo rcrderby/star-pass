@@ -1,22 +1,15 @@
 #!/usr/bin/env python3
-""" What a category asks of an event, and the shift times it produces.
+""" Calculates a category's roles and shift times.
 
-    Below both callers.  Collection works these out from a calendar
-    item, and an edit works them out again whenever the answer could
-    change -- a different category, a different time.  Written twice,
-    the two would eventually disagree, and the disagreement would show
-    up as a run that previews one shift and sends another.
+    Collections and edits both use these functions, so that they create
+    the same shifts.
 
-    **What cannot be expressed.**  An event holds one pair of shift
-    times and a role per need ID, so a category whose need IDs disagree
-    about their offsets describes two different shifts and cannot be
-    stored as one event.  Two categories timing one Amplify listing
-    differently are storable, because the roles carry their timing
-    separately; one event needing two pairs of shift times is not.
+    **An event has one start time and one end time.**  All of the need
+    IDs in its category must have the same offsets.  Different
+    categories can use the same opportunity with different offsets.
 
-    A shift running past midnight cannot be read back either, because
-    the times are stored as times of day.  Both are refused here, so a
-    collection and an edit refuse them alike.
+    Shift times do not include a date, so a shift must end on the same
+    day.  Both of these errors stop a collection or an edit.
 """
 
 # Imports - Python Standard Library
@@ -33,8 +26,7 @@ from ._records import EventRole
 # Constants
 SIMPLE_TIME_FORMAT = _defaults.SIMPLE_TIME_FORMAT
 
-# How many minutes a day holds, for saying that a shift ran past the
-# end of one.
+# The number of minutes in a day.
 MINUTES_PER_DAY = 24 * 60
 
 # Module logger
@@ -45,31 +37,25 @@ def role_timings(
         matched: CategoryMatch,
         title: str
 ) -> List[EventRole]:
-    """ Return what each of a category's need IDs asks for.
+    """ Return the timing for each of a category's need IDs.
 
-        A need ID that is empty contributes nothing.  That is what the
-        review fallback holds, and what a category with an unfilled
-        need ID holds: either way the event creates no shift and stops
-        the run, which the caller reports rather than this.
+        Ignores empty need IDs.  If there are no others, the event has
+        no roles and blocks the run.
 
         Args:
             matched (CategoryMatch):
-                The category the event's title reached, or the one a
-                person chose for it.
+                The event's category.
 
             title (str):
-                The event's title, for the message when the category
-                cannot be stored as one event.
+                The event's title, for the error message.
 
         Raises:
             ValidationError:
-                If the category's need IDs disagree about their
-                offsets, which one event cannot express.
+                If the need IDs have different offsets.
 
         Returns:
             timings (List[EventRole]):
-                One per need ID that can become a shift, carrying
-                what the category asks of it.
+                The timing for each need ID that can create a shift.
     """
 
     timings = [
@@ -111,11 +97,8 @@ def shift_times(
 ) -> Tuple[str, str]:
     """ Return the times the shift an event creates runs between.
 
-        The offsets move the calendar's times, and the opportunity's
-        maximum shortens the result when it is longer than the
-        opportunity accepts.  The stored times are the ones Amplify is
-        given, so the maximum is applied here rather than left for a
-        reader to apply.
+        Adds the offsets to the calendar times, and then applies the
+        maximum length.
 
         Args:
             start (datetime):
@@ -125,16 +108,15 @@ def shift_times(
                 When it ends.
 
             timings (Sequence[EventRole]):
-                The event's roles.  All of them agree about the
-                offsets by the time this is called.
+                The event's roles, which must have the same offsets.
 
             title (str):
                 The event's title, for the messages.
 
         Raises:
             ValidationError:
-                If the offsets leave the shift ending no later than it
-                starts, or running past the end of the day.
+                If the shift does not end after it starts, or ends on a
+                different day.
 
         Returns:
             times (Tuple[str, str]):
@@ -155,8 +137,7 @@ def shift_times(
         logger.error(message)
         raise ValidationError(message)
 
-    # The smallest maximum among the roles is the one that binds, the
-    # same way a reader works out which maximum shortened a shift.
+    # Use the smallest maximum.
     maximums = [
         role.max_length
         for role in timings

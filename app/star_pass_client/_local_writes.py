@@ -92,8 +92,8 @@ class LocalWrites:
             First ends any unfinished jobs from an earlier command line
             process.  The API service does this at startup.
 
-            Ends only jobs that the command line holds, because the API
-            service may have an active send.
+            Ends only the command line's jobs, because the API service
+            may have an active send.
 
             Do not run two write commands at the same time.  The second
             command ends the first command's job.

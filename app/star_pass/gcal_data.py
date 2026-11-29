@@ -40,10 +40,7 @@ BASE_GCAL_PARAMS = _defaults.BASE_GCAL_PARAMS
 BASE_GCAL_URL = _defaults.BASE_GCAL_URL
 HTTP_TIMEOUT = _defaults.HTTP_TIMEOUT
 
-# The query string that searches nothing and so returns the whole
-# window.  A calendar configured with it is already read whole, which
-# is why reading the window costs a second request on some calendars
-# and none on others.
+# Returns every event in the window, because the search term is empty.
 WHOLE_WINDOW_QUERY = ''
 
 # Module logger
@@ -54,14 +51,12 @@ logger = get_logger(__name__)
 class WindowRead:
     """ One reading of a calendar window, searched and whole.
 
-        Both halves, because what a run does not collect is the
-        difference between them: an event the query strings never
-        returned is one nobody looked for.
+        Compare the two lists to find the events that the search terms
+        did not return.
 
         Attributes:
             searched (List[Dict[str, Any]]):
-                What the configured query strings returned, which is
-                what the run is built from.
+                The events from the search terms, for use in the run.
 
             everything (List[Dict[str, Any]]):
                 Every event in the window, whatever it is called.
@@ -76,8 +71,8 @@ def item_times(
 ) -> Tuple[str, str] | None:
     """ Return a calendar item's start and end times.
 
-        A timed event carries a 'dateTime'; an all-day event carries a
-        'date' instead and so cannot become a shift.
+        An all-day event has a 'date' and no 'dateTime', so it cannot
+        create a shift.
 
         Args:
             gcal_item (Dict[str, Any]):
@@ -85,8 +80,8 @@ def item_times(
 
         Returns:
             times (Tuple[str, str] | None):
-                The ('start', 'end') ISO datetime strings, or None when
-                either is absent.
+                The start and end times as ISO datetimes, or None if
+                either is missing.
     """
 
     start = (gcal_item.get('start') or {}).get('dateTime')
@@ -125,9 +120,7 @@ def exclusion_reason(
 ) -> Optional[str]:
     """ Return why an item must not become a shift, or None.
 
-        One answer, read twice: the filter drops the items it names,
-        and the collection records them against the run so a reviewer
-        is told what the window held and why it is not there.
+        Used to filter events, and to store the reason with the run.
 
         Args:
             gcal_item (Dict[str, Any]):
@@ -135,20 +128,20 @@ def exclusion_reason(
 
         Returns:
             reason (str | None):
-                One of the reasons in '_records.UNCOLLECTED_REASONS',
-                or None when the item can become a shift.
+                A value from 'UNCOLLECTED_REASONS', or None if the event
+                can create a shift.
     """
 
     # An untitled event cannot be matched to a need
     if not gcal_item.get('summary'):
         return UNCOLLECTED_UNTITLED
 
-    # Cancelled and non-officiated events never become shifts
+    # Canceled events, and events with no officials, cannot create
+    # shifts.
     if _is_excluded_title(need_name=gcal_item['summary']) is True:
         return UNCOLLECTED_EXCLUDED
 
-    # An all-day event has a 'date' instead of a 'dateTime', so it has
-    # no start or end time to build a shift from
+    # An all-day event has no start and end times.
     if item_times(gcal_item=gcal_item) is None:
         return UNCOLLECTED_ALL_DAY
 
@@ -165,21 +158,17 @@ class GCALData:
     ) -> None:
         """ Class initialization method.
 
-            Construction reads nothing and sends no request.
-            'get_gcal_shift_data' collects the items in a window,
-            'filter_gcal_items' removes the ones that must not become
-            shifts, and 'read_window' does the first while reading the
-            whole window beside it.
+            Does not send any requests.  Use 'get_gcal_shift_data' or
+            'read_window' to read events, and 'filter_gcal_items' to
+            remove events that cannot create shifts.
 
             Args:
                 gcal_name (str):
-                    Name of the Google Calendar to request data from.
-                    Example: 'Practices' or 'Events'
+                    The calendar, such as 'Practices' or 'Events'.
 
                 reporter (Reporter, optional):
-                    Receives progress and result events.  Defaults to
-                    None, which discards them: how the run is displayed
-                    is the caller's concern.
+                    Receives progress events.  Defaults to None, which
+                    ignores them.
 
                 **kwargs (Any, optional):
                     Unspecified keyword arguments.
@@ -191,8 +180,7 @@ class GCALData:
         # Initialize helper methods
         self.helpers = Helpers()
 
-        # Report progress nowhere unless the caller supplies a
-        # destination
+        # The default reporter does nothing.
         self.reporter = reporter if reporter is not None else Reporter()
 
         # Validate the 'gcal_name' argument value
@@ -211,33 +199,26 @@ class GCALData:
 
             Raises:
                 ConfigurationError:
-                    If the deployment configured either as nothing.
+                    If a setting is missing or empty.
 
             Returns:
                 settings (Tuple[str, Sequence[str]]):
-                    The calendar identifier and the strings it is
-                    searched with.
+                    The calendar's ID and search terms.
         """
 
         gcal_id = GCAL_CALENDARS[self.gcal_name].get('gcal_id')
         query_strings = GCAL_CALENDARS[self.gcal_name].get('query_strings')
 
-        # A missing identifier and an empty one are the same
-        # deployment mistake: '.env.example' ships the key with no
-        # value, so 'is None' would let an unfinished '.env' send
-        # Google a request for no calendar.  The query strings keep
-        # the identity test, because [''] is falsy and is a real
-        # setting.
+        # Reject a missing or empty ID.  For search terms, reject only
+        # None, because [''] is valid.
         if not gcal_id or query_strings is None:
             # Log an error message and exit
             message = f'Invalid League Calendar data for "{self.gcal_name}"'
             logger.error(message)
             raise ConfigurationError(message)
 
-        # The separator belongs to the URL, not to the value.  An
-        # identifier carrying one would build a path with '//' in it,
-        # which Google answers with a 404 that says nothing about the
-        # cause.
+        # The URL already has this '/'.  Another one would cause a 404
+        # error.
         if gcal_id.startswith('/'):
             message = (
                 f'The League Calendar ID for "{self.gcal_name}" starts '
@@ -257,9 +238,8 @@ class GCALData:
     ) -> List[Dict[str, Any]]:
         """ Return every item a set of query strings finds in a window.
 
-            Below both readings of a window - the configured strings
-            build the run, the empty string reads it whole - so the two
-            cannot page or de-duplicate differently.
+            Used for reads with and without search terms, so that they
+            handle pages and duplicates in the same way.
 
             Args:
                 query_strings (Sequence[str]):
@@ -295,9 +275,7 @@ class GCALData:
 
         gcal_id, _ = self._calendar_settings()
 
-        # Construct URL.  The separator is written here, so the
-        # configured value is the calendar identifier Google shows and
-        # nothing else.
+        # Create the URL.  Do not include '/' in the calendar's ID.
         url = (
             f'{BASE_GCAL_URL}'
             f'/{gcal_id}'
@@ -314,14 +292,14 @@ class GCALData:
         # Loop over keywords to construct consolidated results
         for query_string in query_strings:
 
-            # Update the 'q' query string parameter and reset pagination
-            # so a page token from a previous query does not carry over.
+            # Set the search term, and remove the previous term's page
+            # token.
             params.update({'q': query_string})
             params.pop('pageToken', None)
 
-            # Page through every result set for this query string. The
-            # Google Calendar API returns a 'nextPageToken' whenever more
-            # results are available (the default page size is 250).
+            # Read every page.  The API returns 'nextPageToken' if there
+            # are more results, and returns 250 results on each page by
+            # default.
             while True:
 
                 # Construct API request data
@@ -339,8 +317,7 @@ class GCALData:
                 )
                 response_json = self.helpers.response_json(response)
 
-                # Add matching results to `gcal_shift_data`, defaulting
-                # to an empty list when the 'items' key is absent.
+                # Add the results.  'items' can be missing.
                 gcal_shift_data += response_json.get('items') or []
 
                 # Stop unless the response supplies a next page token.
@@ -361,15 +338,13 @@ class GCALData:
 
             Args:
                 timeMin (str):
-                    ISO-formatted string start date/time for shifts in
-                    calendar query
+                    The start of the window, as an ISO datetime.
 
                     Example:
                         '2024-09-01T00:00:00-00:00'
 
                 timeMax (str):
-                    ISO-formatted string end date/time for shifts in
-                    calendar query.
+                    The end of the window, as an ISO datetime.
 
                     Example:
                         '2024-10-10T00:00:00-00:00'
@@ -406,10 +381,8 @@ class GCALData:
     ) -> WindowRead:
         """ Read a window as it is searched and as it stands.
 
-            Two readings, because the events nobody looked for are
-            the ones the query strings never returned.  A calendar
-            searched with the empty string is already read whole, so
-            its second reading is the first.
+            Reads the calendar with its search terms, and again without
+            them. Reads it once if its search term is empty.
 
             Args:
                 timeMin (str):
@@ -419,8 +392,7 @@ class GCALData:
                     First moment after it.
 
                 timeout (int, optional):
-                    What each of the reads waits.  Default is
-                    HTTP_TIMEOUT.
+                    Each request's timeout.  Defaults to 'HTTP_TIMEOUT'.
 
             Raises:
                 ConfigurationError:
@@ -431,14 +403,12 @@ class GCALData:
 
             Returns:
                 read (WindowRead):
-                    What the searches found, and everything the window
-                    holds.
+                    The events from the search terms, and every event in
+                    the window.
         """
 
-        # The step covers both readings rather than the searched one
-        # alone.  Reported around 'get_gcal_shift_data' it would
-        # finish while a second call to the calendar was still to be
-        # made, which is a step saying it is done before it is.
+        # Report one step for both reads, so that it finishes after the
+        # second.
         self.reporter.step_started(step=STEP_READ_CALENDAR)
 
         _, query_strings = self._calendar_settings()
@@ -471,15 +441,11 @@ class GCALData:
     ) -> List[Dict[str, Any]]:
         """ Remove calendar items that must not become shifts.
 
-            Filtering runs before a title is matched to a category,
-            for two reasons.  Matching looks the title up in the shift
-            data model, so a cancelled event filtered afterwards logs a
-            spurious "no confident match" warning.  And an item without
-            a 'dateTime' or a 'summary' has nothing a shift can be
-            built from.
+            Filter events before matching their titles, so that the log
+            does not include warnings about canceled events.  Events
+            with no 'dateTime' or 'summary' cannot create shifts.
 
-            Which items those are is 'exclusion_reason's answer, which
-            the collection records against the run.
+            'exclusion_reason' selects the events to remove.
 
             Args:
                 gcal_shift_data (List[Dict[str, Any]]):
@@ -501,10 +467,8 @@ class GCALData:
                 filtered_gcal_items.append(gcal_item)
                 continue
 
-            # A title the deployment never collects is expected and
-            # says nothing worth a line in the log; the other two are
-            # events somebody put on the calendar meaning them to
-            # become shifts.
+            # Do not log excluded titles.  Log the other reasons,
+            # because someone may expect those events to create shifts.
             if reason == UNCOLLECTED_UNTITLED:
                 message = (
                     'Skipping a League Calendar event with no title '
@@ -537,8 +501,8 @@ class GCALData:
 
             Returns:
                 str:
-                    The item's start dateTime, its all-day date, or
-                    'an unknown date' when it has neither.
+                    The start time, the date of an all-day event, or 'an
+                    unknown date'.
         """
 
         start = gcal_item.get('start') or {}

@@ -49,7 +49,7 @@ class Step:
 # A version's steps are fixed once a release has run them.
 MIGRATIONS = {
     4: (
-        # The process that holds the job.  The default must be the value
+        # The process that runs the job.  The default must be the value
         # of '_records.JOB_HOLDER_SERVICE'.
         Step(
             table='jobs',
