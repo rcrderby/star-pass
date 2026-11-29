@@ -1,11 +1,5 @@
-# What every way in needs, and the whole of what the scheduled Slack
-# sign-up summary needs.
-#
-# 'requirements.txt' reads this file and adds the packages only the API
-# service and the front end import, so a package used by both is
-# pinned here once and cannot come to be pinned twice differently.
-# The Slack image ('docker build --target slack') installs this file
-# alone.
+# The packages that both container images need.  The Slack image
+# ('docker build --target slack') installs only these packages.
 
 # .env file support
 python_dotenv==1.2.4
@@ -16,10 +10,8 @@ pyyaml==6.0.3
 # Date parsing
 dateparser==1.5.1
 
-# Request and response shapes, which the command line reads through
-# the contract.  Pinned here rather than arriving with FastAPI,
-# because the Slack image installs no FastAPI and would otherwise have
-# no Pydantic at all.
+# Request and response models.  The Slack image needs Pydantic, but
+# does not install FastAPI.
 pydantic==2.14.4
 
 # Python fuzzy string matching

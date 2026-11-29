@@ -20,9 +20,7 @@ autopep8==2.3.2
 flake8==7.5.0
 pylint==4.1.4
 
-# The pre-push gate. '.pre-commit-config.yaml' runs gitleaks over what
-# is about to be committed, and without this the dev container has the
-# configuration and not the thing that reads it.
+# Git hooks, which '.pre-commit-config.yaml' configures
 pre-commit==4.7.0
 
 # Python fuzzy string matching

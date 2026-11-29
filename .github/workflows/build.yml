@@ -1,14 +1,11 @@
 ---
 # Build the deployable artifacts and smoke test them.
 #
-# The container image is the deployment target, so a missing runtime
-# dependency or a file the application reads at startup but the image
-# does not contain must fail here rather than at run time.
+# These tests find missing dependencies and files before a deployment.
 #
-# The Dockerfile has two targets and each has a job here.  The full one
-# is what a build naming no target produces, which is what the
-# deployment builds; the Slack one is what the scheduled sign-up
-# summary pulls, and is the only artifact this repository publishes.
+# Each target in the Dockerfile has its own job. The deployment builds
+# the full image. The scheduled Slack summary uses the Slack image,
+# which is the only image this repository publishes.
 
 # Name of the action
 name: Build
@@ -19,8 +16,8 @@ on:
   pull_request:
   workflow_dispatch:
 
-# Cancel superseded runs on a branch; never cancel main runs so the
-# post-merge run (and status badges) always complete.
+# Cancel older runs on a branch. Do not cancel runs on main, so that
+# every merge is tested and the status badges are correct.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
@@ -28,9 +25,8 @@ concurrency:
 jobs:
   container_image:
     name: Container image
-    # Same-repo pushes are already covered by the 'push' event, so only
-    # run the pull_request event for forks (their branches are not in
-    # this repo and so never trigger 'push').
+    # Branches in this repository already run on a push, so run the
+    # pull_request event only for forks.
     if: >-
       github.event_name != 'pull_request' ||
       github.event.pull_request.head.repo.full_name != github.repository
@@ -46,14 +42,12 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
 
-      # No target named, which is how the deployment builds it: the
-      # full stage is last in the Dockerfile and a build with no
-      # '--target' gets it.
+      # With no target, Docker builds the last stage, which is the full
+      # image. The deployment also uses this image.
       - name: Build the container image
         run: docker build -t star-pass:ci .
 
-      # Guards the runtime requirements file: every third-party package
-      # the application imports must be installed in the image.
+      # Check that the image has every package the application imports.
       - name: Verify every application module imports
         run: |
           docker run --rm star-pass:ci python -c "
@@ -64,9 +58,7 @@ jobs:
           print('All star_pass modules imported.')
           "
 
-      # Guards the account the image runs as.  A 'USER' line lost to a
-      # rebase reads as nothing at all in a diff of this file, and the
-      # deployment would go back to root without a test failing.
+      # Check that the 'USER' line is still in the Dockerfile.
       - name: Verify the image does not run as root
         run: |
           uid="$(docker run --rm star-pass:ci id -u)"
@@ -76,10 +68,8 @@ jobs:
           fi
           echo "Runs as UID ${uid}."
 
-      # Guards what that account can do.  Being non-root is only half
-      # of it: the service has to be able to write the database and the
-      # '-wal' and '-shm' files SQLite puts beside it, which needs the
-      # directory and not merely the file.
+      # SQLite creates the '-wal' and '-shm' files in the database's
+      # directory, so the user must be able to write to the directory.
       - name: Verify the database directory is writable
         run: |
           docker run --rm star-pass:ci python -c "
@@ -88,9 +78,8 @@ jobs:
           print('Wrote the database as a non-root user.')
           "
 
-      # Guards the image contents: importing '_defaults' reads the shift
-      # data model, and the CLI resolves the data directories, both from
-      # paths outside the package.
+      # Check that the image includes the data model and the data
+      # directories, which are outside the package.
       - name: Verify the CLI runs
         env:
           AMPLIFY_TOKEN: ci-placeholder
@@ -100,12 +89,9 @@ jobs:
             -e AMPLIFY_TOKEN -e GCAL_TOKEN \
             star-pass:ci python /app/__main__.py --help
 
-  # The image the scheduled Slack sign-up summary runs from, and the
-  # only job that publishes anything.
+  # Builds the image for the scheduled Slack summary.
   #
-  # It is built and smoke tested on every branch, and pushed to the
-  # container registry from 'main' alone, so that what a scheduled post
-  # pulls is always something a merge produced.
+  # Every branch builds and tests the image. Only main publishes it.
   slack_image:
     name: Slack summary image
     if: >-
@@ -115,8 +101,8 @@ jobs:
 
     # Job permissions
     #
-    # 'packages: write' belongs to this job and to no other, because
-    # this is the only one that writes a package.
+    # Only this job publishes a package, so only this job can write
+    # packages.
     permissions:
       contents: read
       packages: write
@@ -130,9 +116,8 @@ jobs:
       - name: Build the Slack summary image
         run: docker build --target slack -t star-pass:slack .
 
-      # Guards the core requirements file the same way the full image's
-      # step guards the runtime one: every package the summary imports
-      # must be installed in the target that carries only those.
+      # Check that the core requirements include every package the
+      # summary imports.
       - name: Verify the summary's modules import
         run: |
           docker run --rm star-pass:slack python -c "
@@ -143,9 +128,7 @@ jobs:
           print('All modules the summary needs imported.')
           "
 
-      # Guards what the target is for.  A dependency that finds its way
-      # back into the core requirements file would leave the two images
-      # identical and nothing else would say so.
+      # The Slack image must not include the web packages.
       - name: Verify the web dependencies are absent
         run: |
           docker run --rm star-pass:slack python -c "
@@ -160,9 +143,7 @@ jobs:
           print('None of the API service dependencies is installed.')
           "
 
-      # The same guard as the full image's.  This is the only image
-      # this repository publishes, so what it runs as is what a
-      # scheduled post runs as.
+      # The scheduled summary runs as this user.
       - name: Verify the image does not run as root
         run: |
           uid="$(docker run --rm star-pass:slack id -u)"
@@ -172,9 +153,8 @@ jobs:
           fi
           echo "Runs as UID ${uid}."
 
-      # Guards the entry point, which imports the command line and the
-      # contract on the way to the summary.  '--help' exercises that
-      # import without reaching Amplify or Slack.
+      # '--help' imports the command line and the contract without using
+      # Amplify or Slack.
       - name: Verify the summary runs
         env:
           AMPLIFY_TOKEN: ci-placeholder
@@ -184,11 +164,10 @@ jobs:
             -e AMPLIFY_TOKEN -e SLACK_BOT_TOKEN \
             star-pass:slack python /app/__main__.py -s --help
 
-      # Two tags: the moving one a scheduled post pulls, and one naming
-      # the commit, so a post can be traced to what produced it and a
-      # rollback has something to name.
+      # Publish a tag for the scheduled summary and a tag for the
+      # commit. Use the commit's tag to find or restore a version.
       #
-      # A manual run on main also publishes a new image.
+      # A manual run on main also publishes the image.
       # 'ci-after-auto-merge.yml' starts one after an auto-merge.
       - name: Publish the image
         if: >-
@@ -234,8 +213,6 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install --upgrade build
 
-      # Guards the package configuration: automatic flat-layout
-      # discovery fails on this repository, so the packages are declared
-      # explicitly and a build must keep succeeding.
+      # Check that the packages in 'pyproject.toml' can be built.
       - name: Build the wheel
         run: python -m build --wheel

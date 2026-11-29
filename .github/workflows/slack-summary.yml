@@ -1,27 +1,22 @@
 ---
 # Post the Amplify shift sign-up summary to Slack on a schedule.
 #
-# The runner is ephemeral: GitHub creates it at the scheduled time, runs
-# the container once, and destroys it.  Nothing runs between posts, and
-# the application keeps no state across them.
+# Each run uses a new runner and does not save any data.
 #
-# Two posts a week, each covering a different window.  A window with no
-# shifts in it posts nothing and exits 0, so a quiet week is silent
-# rather than noisy.
+# There are two posts each week, with different windows. If a window has
+# no shifts, nothing is posted and the run succeeds.
 
 # Name of the action
 name: Slack Sign-Up Summary
 
 # Events that trigger the action
 #
-# Times are UTC, which GitHub cron requires, so the local time shifts
-# by an hour at Daylight Saving: 18:12 UTC is 11:12 a.m. Pacific in
-# summer and 10:12 a.m. in winter.  Which calendar day a summary covers
-# is unaffected, because the application reads its clock from
-# LOCAL_TIMEZONE rather than from the runner.
+# GitHub uses UTC, so the local time changes with Daylight Saving Time.
+# 18:12 UTC is 11:12 a.m. Pacific in summer and 10:12 a.m. in winter.
+# The application uses LOCAL_TIMEZONE to choose the days.
 #
-# The minute is off the hour deliberately.  Scheduled runs are
-# best-effort and are delayed most at the top of the hour.
+# Scheduled runs are often late at the start of an hour, so use another
+# minute.
 on:
   schedule:
     # Wednesday, covering Wednesday's own shifts.
@@ -48,8 +43,8 @@ on:
           - prod
         default: dev
 
-# One post at a time.  A queued run waits rather than overlapping, and
-# is never cancelled, because a cancelled run is a missed post.
+# Run one post at a time. Do not cancel a run, because its post would be
+# missed.
 concurrency:
   group: ${{ github.workflow }}
   cancel-in-progress: false
@@ -58,38 +53,28 @@ jobs:
   post_summary:
     name: Post the sign-up summary
     runs-on: ubuntu-latest
-    # The Amplify read pages the domain's recent responses and is the
-    # slow part; this only has to stop a hung run.
+    # Stop a run that does not finish. Reading from Amplify is the
+    # slowest step.
     timeout-minutes: 15
 
     # Job permissions
     #
-    # 'packages: read' is what the pull below needs.  The package is
-    # this repository's own, so the token the runner already has is
-    # the whole of the credential.
+    # 'packages: read' lets the runner's token pull the image.
     permissions:
       contents: read
       packages: read
 
-    # Named once, because the step that pulls it and the step that
-    # runs it must name the same image.
+    # The image to pull and run.
     env:
       IMAGE: ghcr.io/${{ github.repository }}:slack
 
-    # Nothing here reads the repository: the image carries the
-    # application, and the window comes from the event.  So there is
-    # no checkout, and a post costs a pull rather than an 'apt-get
-    # upgrade' and a pip install of every runtime dependency.
+    # The image includes the application, so these steps do not check
+    # out the repository.
     steps:
-      # What 'build.yml' published from 'main', which is the Slack
-      # target: what the '-s' path imports and nothing else, with no
-      # API service, no frontend, no database and no page to serve.
+      # The Slack image that 'build.yml' publishes from main.
       #
-      # A pull that fails stops the run, and no build takes its place.
-      # A quiet fall back to building would mean a publish could be
-      # broken for weeks with nothing saying so, and the post that
-      # discovered it would be the one that had already gone out
-      # wrong.
+      # If the pull fails, stop the run. Do not build the image here,
+      # because that would hide a problem with publishing.
       - name: Pull the summary image
         env:
           REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -99,9 +84,8 @@ jobs:
             docker login ghcr.io -u "${REGISTRY_USER}" --password-stdin
           docker pull "${IMAGE}"
 
-      # Each schedule covers a different window, and 'github.event.schedule'
-      # names the cron that fired.  A manual run takes its window from the
-      # dispatch inputs and is a dry run unless asked otherwise.
+      # 'github.event.schedule' shows which schedule started the run. A
+      # manual run uses its inputs, and is a dry run by default.
       - name: Select the summary window
         id: window
         env:
@@ -138,16 +122,15 @@ jobs:
             echo "channel=${channel}"
           } >> "${GITHUB_OUTPUT}"
 
-      # The need IDs are a repository variable so that changing which
-      # opportunities are summarized needs no code change.
+      # The need IDs are in a repository variable, so they can be
+      # changed without changing the code.
       #
-      # A scheduled post goes to the prod channel, falling back to the
-      # dev channel when no prod secret is set.  A manual run goes
-      # wherever the 'channel' input says, defaulting to dev so that
-      # testing a real post never reaches the league.
+      # A scheduled post uses the prod channel, or the dev channel if
+      # there is no prod secret. A manual run uses its 'channel' input.
+      # The default is dev, so that a test does not post to the league.
       #
-      # The choice is made here rather than in the 'env' block because
-      # both channel IDs have to be available to choose between.
+      # Choose the channel here, because this step needs both channel
+      # IDs.
       - name: Post the sign-up summary
         env:
           AMPLIFY_TOKEN: ${{ secrets.AMPLIFY_TOKEN }}

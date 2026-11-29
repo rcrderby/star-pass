@@ -10,8 +10,8 @@ on:
   pull_request:
   workflow_dispatch:
 
-# Cancel superseded runs on a branch; never cancel main runs so the
-# post-merge run (and status badges) always complete.
+# Cancel older runs on a branch. Do not cancel runs on main, so that
+# every merge is tested and the status badges are correct.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
@@ -19,9 +19,8 @@ concurrency:
 jobs:
   pytest:
     name: pytest
-    # Same-repo pushes are already covered by the 'push' event, so only
-    # run the pull_request event for forks (their branches are not in
-    # this repo and so never trigger 'push').
+    # Branches in this repository already run on a push, so run the
+    # pull_request event only for forks.
     if: >-
       github.event_name != 'pull_request' ||
       github.event.pull_request.head.repo.full_name != github.repository
@@ -37,12 +36,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
 
-      # Pin the interpreter to the one the image ships, so the suite
-      # runs on what a deployment runs and a runner image update
-      # cannot change it silently.  The Dockerfile's base image and
-      # this are raised together; a version tested here and not
-      # shipped, or shipped and not tested here, is the gap the pair
-      # exists to close.
+      # Use the same Python version as the Dockerfile's base image.
       # setup-python action documentation
       # https://github.com/marketplace/actions/setup-python
       - name: Setup Python
@@ -57,8 +51,7 @@ jobs:
           python -m pip install --upgrade -r \
             requirements/requirements_pytest.txt
 
-      # Perform pytest testing and coverage analysis.  The measured
-      # packages and the minimum coverage live in pyproject.toml, so the
-      # floor is enforced rather than reported and then ignored.
+      # Run the tests and measure their coverage. 'pyproject.toml' sets
+      # the packages and the minimum coverage.
       - name: pytest
         run: pytest --cov
