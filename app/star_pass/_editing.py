@@ -1,23 +1,16 @@
 #!/usr/bin/env python3
 """ Editing the events in a run's current revision.
 
-    One user action is one call carrying a list of operations, so a
-    bulk action over thirty selected rows is one request, one log
-    entry and one revision delta rather than thirty of each.
+    Each call applies a list of operations.  An operation on many events
+    adds one change log entry.
 
-    In the core, not the service: the command line client edits a run
-    without one, and what an edit means is decided in one place so the
-    two cannot disagree about what a nudge did.
+    The API and the command line use the same code to edit a run.
 
-    An edit moves the shift times; the calendar times never move.  The
-    calendar times are what the calendar said, so a run can always say
-    what it started from.  The shift times reach Amplify, and a
-    reviewer sets, nudges and resets them, which lets 'undo' recompute
-    the original from the calendar times and the category's offsets.
+    Edits change an event's shift times, and never its calendar times.
+    An undo uses the calendar times and the category's offsets.
 
-    An edit that cannot become a correct shift is refused whole: a
-    bulk nudge that would push one event of thirty past midnight
-    leaves all thirty as they were.
+    If any operation cannot create a correct shift, no changes are
+    saved.
 """
 
 # Imports - Python Standard Library
@@ -67,40 +60,31 @@ logger = get_logger(__name__)
 
 @dataclass(frozen=True)
 class Operation:
-    """ One thing a reviewer did, over one or more events.
-
-        A record rather than a bag of arguments: an operation carries
-        different fields depending on what it is, and every caller
-        naming them positionally would be a caller to fix when a new
-        operation arrives.
+    """ An operation on one or more events.
 
         Attributes:
             op (str):
                 Which operation, from 'OPERATIONS'.
 
             event_ids (Tuple[str, ...]):
-                The events it applies to.  A selection of thirty is one
-                operation naming thirty, not thirty operations.
+                The IDs of the events to change.
 
             category (str, optional):
                 Category to set, for 'set_category'.
 
             time (str, optional):
-                Time of day to set, as 'HH:MM', for 'set_start' and
-                'set_end'.
+                The time for 'set_start' and 'set_end', as 'HH:MM'.
 
             need_id (str, optional):
-                Which role to set slots for, for 'set_slots'.  A role
-                rather than the event, because an event serving skating
-                and non-skating officials wants different numbers of
-                each.
+                The need ID of the role for 'set_slots'.  An event's
+                roles can have different volunteer counts.
 
             slots (int, optional):
                 Volunteers wanted, for 'set_slots'.
 
             minutes (int, optional):
-                How far to move both shift times, for 'nudge'.
-                Negative moves the shift earlier.
+                The number of minutes for 'nudge'.  A negative number
+                makes the shift earlier.
     """
 
     op: str
@@ -118,17 +102,14 @@ class Edit:
 
         Attributes:
             events (Tuple[Event, ...]):
-                The revision's events as they now are, in the order
-                they were read.
+                The revision's events, in order.
 
             removed (Tuple[str, ...]):
                 Identifiers of the events the operations took out.
 
             entries (Tuple[LogEntry, ...]):
-                One per operation: what was done and the values it
-                carried.  The caller writes these to the change log,
-                because when an entry is durable is the caller's
-                business.
+                An entry for each operation.  The caller saves these to
+                the change log.
     """
 
     events: Tuple[Event, ...]
@@ -138,15 +119,14 @@ class Edit:
 
 @dataclass(frozen=True)
 class _Result:
-    """ What one operation did.
+    """ The result of an operation.
 
         Attributes:
             entry (LogEntry):
-                What to log: the operation and the values it carried.
+                The change log entry.
 
             changed (Dict[str, Event]):
-                The events it changed, by ID.  Empty for an operation
-                that only removes.
+                The changed events, by ID.  Empty for 'remove'.
 
             removed (Tuple[str, ...]):
                 Identifiers it took out of the revision.
@@ -162,9 +142,7 @@ def _named(
 ) -> str:
     """ Return what to call a set of events in a refusal.
 
-        For the core's own messages, which are sentences it owns and
-        writes for a person.  What the change log records is not a
-        sentence at all -- see '_recorded'.
+        Used in error messages.  '_recorded' creates change log entries.
 
         Args:
             events (Sequence[Event]):
@@ -188,21 +166,18 @@ def _recorded(
 ) -> LogEntry:
     """ Return what an operation writes to the change log.
 
-        One event is named and a selection is counted, because a line
-        listing thirty titles is one nobody reads -- but both are
-        recorded and neither is worded here, so whoever shows the
-        entry decides how it reads.
+        Stores the title of one event, or the number of events.  Clients
+        use this to create the entry's text.
 
         Args:
             action (str):
-                What was done, one of 'LOG_ACTIONS'.
+                The action, one of 'LOG_ACTIONS'.
 
             events (Sequence[Event]):
                 The events it applied to.
 
             **values:
-                The values the action carried, by the name 'LogEntry'
-                holds each under.
+                The action's values, by 'LogEntry' field.
 
         Returns:
             entry (LogEntry):
@@ -222,7 +197,7 @@ def _remove(
         events: Sequence[Event],
         context: EditContext
 ) -> '_Result':
-    """ Take the named events out of the revision. """
+    """ Remove events from the revision. """
 
     del operation, context
 
@@ -237,11 +212,9 @@ def _set_category(
         events: Sequence[Event],
         context: EditContext
 ) -> '_Result':
-    """ Put the named events under a category a person chose.
+    """ Set the category of events.
 
-        What the collection matched is left as it is, so the row can
-        say it was changed and an undo has somewhere to put it back
-        to.
+        Keeps the collected category, for use by an undo.
     """
 
     category = required(
@@ -275,11 +248,9 @@ def _unassign(
 ) -> '_Result':
     """ Put the named events back to having no opportunity.
 
-        Only where the collection matched nothing, which is the row
-        unassigned is a state of.  A row the collection did match is
-        refused: what such a row wants when it should create no shift
-        is to be removed from the revision, and unassigning it would
-        leave a row behind blocking the whole run.
+        Allows only an event whose title did not match a category.  To
+        prevent a matched event from creating a shift, remove it from
+        the revision.
     """
 
     del operation
@@ -395,7 +366,7 @@ def _set_slots(
         events: Sequence[Event],
         context: EditContext
 ) -> '_Result':
-    """ Set how many volunteers one role wants. """
+    """ Set a role's volunteer count. """
 
     del context
     need_id = required(
@@ -432,7 +403,7 @@ def _reset_slots(
         events: Sequence[Event],
         context: EditContext
 ) -> '_Result':
-    """ Put every role back to what its category asked for. """
+    """ Reset the volunteer count of each role to its default. """
 
     del operation, context
 
@@ -467,11 +438,7 @@ def _undo(
     )
 
 
-# What each operation does.  A table rather than a chain of branches,
-# so what a caller may ask for and what answers it are one list: an
-# operation named in the contract with no handler here is a KeyError
-# at the point of use rather than a branch that silently falls
-# through.
+# The function for each operation.
 HANDLERS = {
     OP_SET_CATEGORY: _set_category,
     OP_UNASSIGN: _unassign,
@@ -494,19 +461,17 @@ def _apply_one(
 
         Args:
             operation (Operation):
-                What was asked for.
+                The operation.
 
             events (Sequence[Event]):
                 The events it names, in the revision's order.
 
             context (EditContext):
-                The run's calendar, opportunities and data model
-                reader.
+                The calendar and the object that reads the data model.
 
         Raises:
             ValidationError:
-                If the operation is not one this knows, is missing what
-                it needs, or would leave an event unable to become a
+                If the operation is invalid, or an event cannot create a
                 correct shift.
 
         Returns:
@@ -540,16 +505,13 @@ def apply(
 ) -> Edit:
     """ Return what a call's operations do to a revision's events.
 
-        Applied in the order they arrive, each one seeing what the one
-        before it produced, so a call that sets a category and then
-        nudges the result does what a reader would expect.  Nothing is
-        written: a caller decides when the answer becomes durable, and
-        an operation that cannot be applied raises before any of them
-        reaches the database.
+        Applies the operations in order.  Each operation uses the
+        results of the previous operation.  Does not change the
+        database.
 
         Args:
             operations (Sequence[Operation]):
-                What the reviewer did, in order.
+                The operations, in order.
 
             events (Sequence[Event]):
                 The revision's events, in the order they are read.
@@ -558,19 +520,19 @@ def apply(
                 The run's calendar.
 
             helpers (Helpers, optional):
-                Where the data model is read through.  Defaults to
-                None, which reads it through a new 'Helpers'.
+                Reads the data model.  Defaults to None, which creates a
+                new 'Helpers'.
 
         Raises:
             ValidationError:
-                If an operation is unknown, names an event the revision
-                does not hold, is missing what it needs, or would leave
-                an event unable to become a correct shift.
+                If an operation is invalid, the revision does not have
+                one of the events, or an event cannot create a correct
+                shift.
 
         Returns:
             edit (Edit):
-                The events as they now are, what was removed, and the
-                lines to log.
+                The changed events, the removed events' IDs, and the
+                change log entries.
     """
 
     context = EditContext(
@@ -586,8 +548,7 @@ def apply(
         logger.error(message)
         raise ValidationError(message)
 
-    # Keyed by ID and rebuilt into the revision's order at the end, so
-    # an edit never reorders the list a reviewer is looking at.
+    # Keep the events in their original order.
     order = [event.id for event in events]
     current = {event.id: event for event in events}
     removed: List[str] = []
@@ -627,15 +588,15 @@ def _selected(
 
         Args:
             operation (Operation):
-                What was asked for.
+                The operation.
 
             current (Dict[str, Event]):
                 The events as they stand, by ID.
 
         Raises:
             ValidationError:
-                If it names nothing, or names an event the revision no
-                longer holds.
+                If there are no event IDs, or the revision does not have
+                one of the events.
 
         Returns:
             events (List[Event]):
@@ -657,8 +618,7 @@ def _selected(
     ]
 
     if missing:
-        # A stale tab is the ordinary way here: the reviewer is looking
-        # at a list an earlier edit already changed.
+        # This can happen if an earlier edit removed the event.
         message = (
             f'This revision no longer contains {", ".join(missing)}. '
             'Reload the run and try again.'
@@ -677,15 +637,9 @@ def edit(
 ) -> Optional[Tuple[List[Event], List[LogEntry]]]:
     """ Apply operations to a run's current revision and store them.
 
-        Below both halves, the way a send is: the service answers over
-        HTTP and the command line answers from the same database in the
-        same process, and an edit worked out twice would let one
-        of them change something the other did not.
+        The API and the command line both use this function.
 
-        The whole call is one transaction.  'apply' has already refused
-        anything it cannot do, so what is left is writing; but a write
-        that failed partway would leave a revision holding some of an
-        action, which is the state a reviewer cannot read.
+        Saves all of the changes in one transaction.
 
         Args:
             connection (sqlite3.Connection):
@@ -695,7 +649,7 @@ def edit(
                 Run whose current revision to edit.
 
             operations (Sequence[Operation]):
-                What the reviewer did, in order.
+                The operations, in order.
 
             principal_id (str):
                 Who did it.
@@ -709,8 +663,8 @@ def edit(
 
         Returns:
             edited (Tuple[List[Event], List[LogEntry]] | None):
-                The revision's events as they now are and the entries
-                the edit added, or None when there is no such run.
+                The revision's events and the new change log entries, or
+                None when there is no such run.
     """
 
     runs = RunRepository(connection=connection)

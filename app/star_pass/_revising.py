@@ -1,22 +1,15 @@
 #!/usr/bin/env python3
 """ Marking where a run has got to, and going back to a mark.
 
-    An edit changes the revision a run is working in, in place.
-    Sealing fixes what the run holds now as something numbered and
-    readable and moves the work to a new revision, so a reviewer about
-    to try something can come back to what they had.  Reverting is
-    coming back.
+    An edit changes a run's current revision.  Sealing saves the current
+    revision and adds a copy to edit.  Reverting adds a copy of an
+    earlier revision to edit.
 
-    Both are forward steps and neither destroys anything.  Sealing
-    adds a revision holding a copy of the current one; reverting adds
-    a revision holding a copy of an earlier one, one per revert, and
-    the revision that was current stays readable at its own number.
+    Sealing and reverting do not change or delete earlier revisions.
 
-    Reverting to the revision a collection opened drops the events a
-    person pulled in by hand.  That revision holds every edit made
-    before the first seal, so its name says how it came to exist
-    rather than what it holds; collecting the window again is what
-    reads the calendar afresh.
+    Reverting to revision 1 removes the events a user added.  Revision 1
+    includes edits made before it was sealed.  To read the calendar
+    again, collect the run again.
 """
 
 # Imports - Python Standard Library
@@ -31,13 +24,10 @@ from ._records import Revision
 from ._repository import EventRepository, RevisionRepository, RunRepository
 
 # Constants
-# The revision a collection opens.  Reverting to it is the one revert
-# that drops what a person pulled in by hand, because the row those
-# events were built from belongs to the run rather than to a revision.
+# The revision from the run's first collection.  Reverting to it also
+# removes the events a user added.
 #
-# It holds what the collection produced *and* every edit made before
-# the first seal, because an edit changes the current revision in
-# place.  Its name says how it came to exist, not what it holds.
+# Includes the edits made before the first seal.
 COLLECTED_REVISION = 1
 
 # Module logger
@@ -48,13 +38,11 @@ def seal(
         connection: sqlite3.Connection,
         run_id: str
 ) -> Optional[Revision]:
-    """ Fix what a run holds now, and open a revision to work in.
+    """ Save a run's current revision, and add a copy to edit.
 
-        Who sealed it is recorded against the key the write was
-        claimed under rather than in the change log: the change
-        count on a revision is what was done *while it was current*,
-        and an entry written as one opens would have every sealed
-        revision starting at one change nobody made.
+        Does not add a change log entry, because that would count as a
+        change in the new revision.  The idempotency key's record
+        includes who sealed the revision.
 
         Args:
             connection (sqlite3.Connection):
@@ -65,16 +53,15 @@ def seal(
 
         Raises:
             ValidationError:
-                If the run has collected nothing yet, so there is no
-                revision to seal.
+                If the run has no revisions.
 
             UpstreamError:
                 If the revision cannot be written.
 
         Returns:
             revision (Revision | None):
-                The revision now being worked in, or None when there
-                is no such run.
+                The new current revision, or None when there is no such
+                run.
     """
 
     if RunRepository(connection=connection).get(run_id=run_id) is None:
@@ -84,9 +71,7 @@ def seal(
     sealed = revisions.list_all(run_id=run_id)
 
     if not sealed:
-        # The first revision is the collection's to open, and it is
-        # labelled for what filled it. One opened here would be an
-        # empty revision the collection then replaced.
+        # Only a collection can add a run's first revision.
         message = (
             f'Run ID {run_id} has no revision to save. Collect events '
             'first.'
@@ -110,28 +95,23 @@ def revert(
         run_id: str,
         number: int
 ) -> Optional[Revision]:
-    """ Take a run back to what an earlier revision holds.
+    """ Add a copy of an earlier revision, and make it current.
 
-        One revision per revert.  Nothing between the two is deleted,
-        so the revision that was current is still readable at its own
-        number and there is nothing to seal before going back: a seal
-        first would add a revision holding an identical copy of the
-        one it sealed.
+        Adds one revision, and does not delete any revisions.  It does
+        not need to seal the current revision first.
 
-        Reverting to the revision the collection opened also drops
-        the events a person pulled in by hand.  What puts one back on
-        the list of what was not collected is the current revision no
-        longer holding it -- the row was never deleted.
+        Reverting to revision 1 removes the events a user added.  They
+        can be added again, because they are still in the list of
+        uncollected events.
 
-        That revision is not the run as the calendar gave it: it holds
-        every edit made before the first seal.
+        Revision 1 includes the edits made before it was sealed.
 
         Args:
             connection (sqlite3.Connection):
                 Connection to write on.
 
             run_id (str):
-                Run to take back.
+                The run to revert.
 
             number (int):
                 Revision to go back to the contents of.
@@ -145,8 +125,7 @@ def revert(
 
         Returns:
             revision (Revision | None):
-                The revision now being worked in, holding what the
-                one reverted to held, or None when there is no such
+                The new current revision, or None when there is no such
                 run.
     """
 
@@ -180,7 +159,7 @@ def _drop_hand_added(
         run_id: str,
         revision: int
 ) -> None:
-    """ Remove from a revision the events a person pulled in.
+    """ Remove the events a user added from a revision.
 
         Args:
             connection (sqlite3.Connection):

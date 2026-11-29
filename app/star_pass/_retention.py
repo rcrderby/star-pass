@@ -1,23 +1,18 @@
 #!/usr/bin/env python3
-""" Forgetting what a run leaves behind, on a policy.
+""" Deletes old data, based on the retention policy.
 
-    Four things are swept, each on its own window:
+    Each type of data has its own retention period:
 
-    - a **job's event log**, which names volunteers and the times they
-      were asked to be somewhere; the job row outlives it;
-    - a **revision**, except the first and the current one;
-    - an **abandoned idempotency reservation**, one that recorded no
-      response, which every replay of its key is told is still
-      running;
-    - an **unmatched title**, once the data model matches it, with age
-      only a backstop.
+    - **Job logs**, but not the jobs
+    - **Revisions**, except a run's first and current revisions
+    - **Idempotency keys** that have no response
+    - **Unmatched titles**, which are also deleted when the data model
+      matches them
 
-    **The sent record is never forgotten** and has no window here.
-    Duplicate safety reads it to know which rows a run already
-    created.
+    **Never delete sent shifts**, because they prevent duplicate
+    shifts.
 
-    Nothing here is reachable over the API: retention removes a run's
-    leavings, a caller does not.
+    The API does not provide this operation.
 """
 
 # Imports - Python Standard Library
@@ -44,24 +39,21 @@ logger = get_logger(__name__)
 
 @dataclass(frozen=True)
 class Swept:
-    """ What one sweep removed.
-
-        Returned rather than only logged, so a caller can say whether
-        anything happened and a test can ask what did.
+    """ The number of items that were deleted.
 
         Attributes:
             job_events (int):
                 Event log rows deleted.
 
             revisions (int):
-                Revisions deleted, not counting the events inside them,
-                which the database removes with each one.
+                The number of deleted revisions.  The database also
+                deletes their events, which are not counted.
 
             unmatched_titles (int):
                 Sightings deleted, across every title forgotten.
 
             idempotency_keys (int):
-                Reservations deleted that never recorded a response.
+                The number of deleted idempotency keys with no response.
     """
 
     job_events: int = 0
@@ -70,7 +62,7 @@ class Swept:
     idempotency_keys: int = 0
 
     def __bool__(self) -> bool:
-        """ Return whether the sweep removed anything at all.
+        """ Return whether any items were deleted.
 
             Args:
                 None.
@@ -93,29 +85,27 @@ def sweep(
         now: Optional[datetime] = None,
         helpers: Optional[Helpers] = None
 ) -> Swept:
-    """ Forget everything the policy says is no longer worth keeping.
+    """ Delete data that is older than its retention period.
 
         Args:
             connection (sqlite3.Connection):
-                Connection to write on.  The caller owns it, because a
-                connection belongs to the thread that opened it.
+                The connection to use.  It must be used on one thread.
 
             now (datetime, optional):
-                What to measure the windows back from.  Defaults to
-                the current time; supplied by a test, which cannot
-                wait ninety days.
+                The time to measure retention periods from.  Defaults to
+                the current time.  Tests supply their own value.
 
             helpers (Helpers, optional):
-                What answers whether the data model matches a title.
-                Defaults to a new one.
+                Checks titles against the data model.  Defaults to a new
+                'Helpers'.
 
         Raises:
             UpstreamError:
-                If anything cannot be removed.
+                If a deletion fails.
 
         Returns:
             swept (Swept):
-                What was removed.
+                The number of items that were deleted.
     """
 
     moment = now if now is not None else datetime.now(timezone.utc)
@@ -179,27 +169,22 @@ def _forget_titles(
 ) -> int:
     """ Forget the titles that have stopped being worth a look.
 
-        A title goes when the data model matches it, because that is
-        what recording it was for and the row is then a person's name
-        being kept for no reason.  The check is the same one that
-        decided to record it, so nothing new has to be agreed on: a
-        title the model matches produces no fresh sighting either.
+        Deletes a title if the data model matches it, because titles can
+        include people's names.  Uses the same check as a collection.
 
-        Age is only the backstop, and it is measured from the most
-        recent sighting rather than each row's own.  Measured per row,
-        a title still turning up would quietly lose its early
-        sightings and report a smaller count -- which reads as a title
-        that has stopped recurring, and is the opposite of true.
+        Also deletes a title whose latest sighting is too old. Use the
+        latest sighting, and not each row's time, so that the title's
+        count is correct.
 
         Args:
             connection (sqlite3.Connection):
                 Connection to write on.
 
             moment (datetime):
-                What the backstop is measured back from.
+                The time to measure the retention period from.
 
             helpers (Helpers):
-                What answers whether the model matches a title.
+                Checks titles against the data model.
 
         Raises:
             UpstreamError:
@@ -237,7 +222,7 @@ def _before(
         days: int = 0,
         hours: int = 0
 ) -> str:
-    """ Return the timestamp a window reaches back to.
+    """ Return the time at the start of a retention period.
 
         Args:
             moment (datetime):
@@ -251,8 +236,8 @@ def _before(
 
         Returns:
             cutoff (str):
-                ISO-8601 UTC, written the way the repository writes
-                one, so a string comparison in SQL orders correctly.
+                An ISO-8601 UTC timestamp, in the same format as the
+                database, so that SQL can compare them.
     """
 
     return (

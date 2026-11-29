@@ -1,22 +1,15 @@
 #!/usr/bin/env python3
 """ Running work in the background, and recording what it reported.
 
-    The core describes what it is doing to a 'Reporter' the caller
-    supplies rather than printing it, so 'JobReporter' writes those
-    calls to the job's event log and progress becomes stored data.
+    'JobReporter' saves progress to a job's event log.
 
-    'JobRunner' owns the other half -- starting a job, running the
-    work, and recording how it ended -- so a caller hands over a
-    callable and gets an identifier back rather than waiting.
+    'JobRunner' starts a job, runs it, and records its result.
 
-    Both live in the core rather than the service, because the command
-    line client runs the same operations locally.
+    The API service and the command line both run jobs.
 
-    A SQLite connection belongs to the thread that opened it, so the
-    runner is given a way to open one rather than a connection to
-    share.  Each job opens its own and closes it when it is done; the
-    database is in write-ahead logging, so a job can write while a
-    request reads.
+    Do not share a SQLite connection between threads.  Each job opens
+    and closes its own connection.  With write-ahead logging, requests
+    can read while a job writes.
 """
 
 # Imports - Python Standard Library
@@ -38,26 +31,18 @@ from ._repository import JobRepository
 # Constants
 JOB_WORKERS = _defaults.JOB_WORKERS
 
-# Names threads after what they are, so a stack trace or a process
-# listing says which part of the service is busy.
+# The name of job threads, for use in stack traces.
 THREAD_NAME_PREFIX = 'star-pass-job'
 
-# What a caller is told when a job failed for a reason that was not
-# written for them to read.  'ValidationError' and 'UpstreamError'
-# carry a message meant for the person running the command and are
-# safe to store; anything else is a defect whose message can carry a
-# credential, an upstream body, or a volunteer's data, so it goes to
-# the log and the job records this instead.
+# The message for an unexpected error.  Store the messages only of
+# 'ValidationError' and 'UpstreamError'.  Other messages can include
+# credentials or volunteers' data, so write them only to the log.
 UNEXPECTED_DETAIL = (
     'The job failed unexpectedly. The reason is in the service log.'
 )
 
-# What it is told when the deployment is at fault.  A configuration
-# fault describes the inside of the service -- the path a database
-# could not be opened at, the variable that is unset -- and
-# 'star_pass_api._problems' answers one in a request by withholding it
-# behind a 500.  A job publishes its detail to the same screens, so it
-# withholds the same thing; the reason is in the log either way.
+# The message for a configuration error.  Do not store the error's
+# message, because the API returns it.  Write it only to the log.
 CONFIGURATION_DETAIL = (
     'The service is misconfigured. The reason is in the service log.'
 )
@@ -67,13 +52,9 @@ logger = get_logger(__name__)
 
 
 class JobReporter(Reporter):
-    """ A reporter that records what it is told as job events.
+    """ Saves progress as job events.
 
-        Every method the core reports through is recorded, so that
-        nothing it said is lost between the work and whoever is
-        watching.  The event's kind is the name of the method that
-        reported it, which keeps the stream describing the run rather
-        than describing this class.
+        The kind of each event is the name of its 'Reporter' method.
     """
 
     def __init__(
@@ -109,7 +90,7 @@ class JobReporter(Reporter):
                     What happened.
 
                 **payload (Any):
-                    What the event carries.
+                    The event's data.
 
             Returns:
                 None.
@@ -130,18 +111,15 @@ class JobReporter(Reporter):
     ) -> None:
         """ A named unit of work began.
 
-            The step is recorded as the identifier the core reported,
-            and the subject beside it, rather than as a sentence: a
-            job's event log is read back over the API, and a client
-            reading it words the step the way it words everything else
-            the contract publishes.
+            Stores the step's ID and its subject.  Clients create the
+            text.
 
             Args:
                 step (str):
                     Which one, from 'STEPS'.
 
                 subject (str, optional):
-                    What it is working on, or an empty string.
+                    The step's subject, or an empty string.
 
             Returns:
                 None.
@@ -168,8 +146,7 @@ class JobReporter(Reporter):
     def step_failed(self) -> None:
         """ The step most recently started did not complete.
 
-            Recorded as well as raised: the exception ends the job, and
-            this is what says which step it ended in.
+            Records the failed step.  The exception ends the job.
 
             Args:
                 None.
@@ -205,14 +182,11 @@ class JobReporter(Reporter):
     ) -> None:
         """ A Slack post was prepared but not sent.
 
-            The blocks themselves are not recorded, only how many there
-            were: a job's event log is read back over the API, and the
-            rendering of a Slack message is not something a run needs
-            to answer for.
+            Stores the number of blocks, and not the blocks.
 
             Args:
                 payload (List[Dict[str, Any]]):
-                    The Block Kit blocks that would have been posted.
+                    The Block Kit blocks for the message.
 
             Returns:
                 None.
@@ -224,7 +198,7 @@ class JobReporter(Reporter):
         )
 
     def summary_skipped(self) -> None:
-        """ There was nothing in the window, so nothing was posted.
+        """ There were no shifts in the window, so there was no message.
 
             Args:
                 None.
@@ -241,14 +215,9 @@ class JobReporter(Reporter):
     ) -> None:
         """ One opportunity's turn in the send is over.
 
-            The request body is not recorded.  It is built from the
-            shifts, so storing both keeps two copies of one fact, and
-            the shifts are the half a reader can act on.  The need ID
-            is recorded as text, so that a reader is not given a number
-            by one run and a string by the next, and under the name
-            the contract uses for it everywhere else: this payload
-            crosses the wire to the same browser that reads 'needId'
-            on every other answer.
+            Stores the shifts, and not the request body.  Stores the
+            need ID as text in 'needId', the field name that the API
+            uses.
 
             Args:
                 batch (ShiftBatch):
@@ -273,11 +242,8 @@ class JobReporter(Reporter):
 class JobRunner:
     """ Runs a job's work on a thread and records how it ended.
 
-        A job is asked for, queued, and picked up here; the caller is
-        given an identifier rather than made to wait.  One job runs at
-        a time by default, so a second waits as a queued job -- a state
-        a caller can see -- rather than competing for the one writer
-        SQLite and Amplify each allow.
+        Queues each job and returns before it finishes.  Runs one job at
+        a time by default.
     """
 
     def __init__(
@@ -289,13 +255,12 @@ class JobRunner:
 
             Args:
                 connect (Callable[[], sqlite3.Connection]):
-                    Opens a connection.  Called once per job, on the
-                    thread that runs it, because a connection belongs
-                    to the thread that opened it.
+                    A function that opens a connection.  Each job calls
+                    it on its own thread.
 
                 workers (int, optional):
-                    How many jobs run at once.  Defaults to the
-                    configured value.
+                    The number of jobs that can run at the same time.
+                    Defaults to the configured value.
 
             Returns:
                 None.
@@ -319,15 +284,13 @@ class JobRunner:
                     Job to run, which must be queued.
 
                 work (Callable[[Reporter], None]):
-                    What to do, given a reporter to describe it
-                    through.  It is called on a worker thread.
+                    The function to run on a worker thread.  It uses a
+                    reporter to record its progress.
 
             Returns:
                 future (Future[None]):
-                    Completes when the job is over.  A caller watching
-                    over the API uses the job's status and events
-                    instead; this is for a caller in the same process,
-                    and for shutting down in an orderly way.
+                    A future that completes when the job ends.  API
+                    clients use the job's status and events instead.
         """
 
         return self._pool.submit(
@@ -344,10 +307,8 @@ class JobRunner:
 
             Args:
                 wait (bool, optional):
-                    Whether to wait for running jobs.  Defaults to
-                    True, so that a job in hand finishes and records
-                    how it ended rather than being left running for a
-                    restart to find.
+                    Whether to wait for running jobs to finish and
+                    record their results.  Defaults to True.
 
             Returns:
                 None.
@@ -423,9 +384,7 @@ class JobRunner:
             )
 
         except ConfigurationError as error:
-            # The deployment's to fix and not the caller's to read, so
-            # the reason is logged and the job records that there is
-            # one.
+            # Write the reason only to the log, and not to the job.
             message = f'Job {job_id} failed on the configuration: {error}'
             logger.error(message)
             jobs.finish(
@@ -435,8 +394,7 @@ class JobRunner:
             )
 
         except StarPassError as error:
-            # Written for the person who asked for the run, and already
-            # redacted, so it is what the job records.
+            # This message is safe to store.  It is already redacted.
             message = f'Job {job_id} failed: {error}'
             logger.error(message)
             jobs.finish(
@@ -445,10 +403,8 @@ class JobRunner:
                 detail=str(error)
             )
 
-        # A defect, not a condition the core expects.  Caught so that
-        # the job records an ending rather than staying 'running' until
-        # a restart sweeps it, and its message is kept out of what the
-        # job stores.
+        # Catch unexpected errors, so that the job does not stay
+        # 'running'.  Do not store the error's message.
         except Exception as error:  # pylint: disable=broad-except
             message = f'Job {job_id} failed unexpectedly: {error!r}'
             logger.exception(message)

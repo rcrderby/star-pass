@@ -1,25 +1,19 @@
 #!/usr/bin/env python3
 """ Progress and result reporting for the core.
 
-    The core describes what it is doing; something else decides how
-    that looks.  The CLI renders these calls as terminal text, and the
-    API service records them as job steps and streams them to a
-    browser.
+    The core calls a 'Reporter' to report its progress.  The command
+    line prints the progress, and the API service records it as job
+    events.
 
-    The methods are events, not messages: a caller says a step began,
-    or that a batch of shifts went to an opportunity and with what,
-    and the renderer decides how much of that to show.  Verbosity is
-    the renderer's property for the same reason.
+    Each method reports an event, and not its text.  The reporter
+    decides what to show.
 
-    A step is named, not described.  The core says which step began
-    and each client words it -- the terminal in
-    'star_pass_cli._sending' and the browser in 'web/phrases.json',
-    each held to 'STEPS' by a test.
+    Clients have the text for each step.  Tests check that
+    'star_pass_cli._sending' and 'web/phrases.json' include every step.
 
-    'Reporter' itself does nothing, so the core can run unobserved.
+    'Reporter' does nothing, so it is the default.
 """
-# Every method here accepts what a renderer needs and does nothing with
-# it: that is what makes this usable as the default.
+# These methods do not use their arguments.  Subclasses do.
 # pylint: disable=unused-argument
 
 # Imports - Python Standard Library
@@ -27,12 +21,8 @@ from dataclasses import dataclass
 from typing import Any, Dict, List
 
 
-# The steps the core reports, as identifiers a client words for
-# itself.  Every one of them is work that can fail on its own, which
-# is what makes it a step rather than a moment inside another: reading
-# the calendar and reading the Amplify opportunities are two upstream
-# services, and an operator whose collection stopped needs to see
-# which of them stopped it.
+# The IDs of the steps.  Use a separate step for each task that can
+# fail, such as reading from the calendar or from Amplify.
 STEP_READ_CALENDAR = 'read_calendar'
 STEP_FILTER_EVENTS = 'filter_events'
 STEP_MATCH_EVENTS = 'match_events'
@@ -40,9 +30,7 @@ STEP_READ_OPPORTUNITIES = 'read_opportunities'
 STEP_STORE_EVENTS = 'store_events'
 STEP_READ_OPPORTUNITY = 'read_opportunity'
 
-# Every step, for the tests that hold each client's wordings to it.  A
-# step no client words would otherwise reach a screen as its
-# identifier, quietly.
+# All steps.  Tests check that each client has text for every step.
 STEPS = (
     STEP_READ_CALENDAR,
     STEP_FILTER_EVENTS,
@@ -56,11 +44,6 @@ STEPS = (
 @dataclass(frozen=True)
 class ShiftBatch:
     """ One opportunity's shifts, as they were sent.
-
-        A record rather than six parameters, because they describe one
-        thing and always travel together.  Every reporter would
-        otherwise repeat the same long signature, and adding a seventh
-        field would mean editing each of them.
 
         Attributes:
             index (int):
@@ -76,22 +59,15 @@ class ShiftBatch:
                 Amplify API URL for the opportunity's shifts.
 
             shifts (List[Dict[str, Any]]):
-                The individual shifts, each with a start and a
-                duration.  Empty when Amplify already held every shift
-                this opportunity was asked for, which is a batch that
-                finished rather than one that did not happen.
+                The created shifts, each with a start time and a
+                duration.  Empty if they were all already in Amplify.
 
             skipped (int):
-                Shifts this opportunity was asked for that Amplify
-                already had.  Reported beside what was created rather
-                than left to the preview: what a reader is owed while
-                a send runs is what became of every row, and the
-                preview describes a moment before it started.
+                The number of shifts that were already in Amplify.
 
             payload (Dict[str, Any]):
-                The request body, for a renderer that shows it.  Holds
-                no shifts when none were created, because no request
-                was made.
+                The request body.  It has no shifts if no request was
+                made.
     """
 
     index: int
@@ -106,8 +82,7 @@ class ShiftBatch:
 class Reporter:
     """ Accepts progress events and discards them.
 
-        The default for every core object that reports progress, and the
-        base for a renderer, which overrides only the events it shows.
+        The default reporter, and the base class for other reporters.
     """
 
     def step_started(
@@ -119,17 +94,11 @@ class Reporter:
 
             Args:
                 step (str):
-                    Which one, from 'STEPS'.  An identifier rather
-                    than a sentence: a renderer words it, and a job's
-                    event log is read back by clients that word
-                    everything else themselves.
+                    The step's ID, from 'STEPS'.  Clients have its text.
 
                 subject (str, optional):
-                    What the step is working on, where a step is
-                    working on one thing -- the Amplify need ID, for
-                    the read a send makes before it writes.  Defaults
-                    to an empty string, for a step that is about the
-                    run as a whole.
+                    The step's subject, such as a need ID.  Defaults to
+                    an empty string, for a step with no subject.
 
             Returns:
                 None.
@@ -152,10 +121,8 @@ class Reporter:
     def step_failed(self) -> None:
         """ The step most recently started did not complete.
 
-            Called before the failure is logged and raised, so a
-            renderer can close out whatever it displayed for the step.
-            The reason is not passed: it reaches the caller as an
-            exception, and reporting it twice would say it twice.
+            Call this before logging and raising the error.  The
+            exception has the reason.
 
             Args:
                 None.
@@ -172,21 +139,13 @@ class Reporter:
     ) -> None:
         """ The run began sending shift data to Amplify.
 
-            **Carries how many opportunities the send will work
-            through**, because that total is what a reader watching it
-            is counting against and there is nowhere else to get it.
-            It is not on the run, which does not know what a send
-            would touch, and reading the preview for it would mean
-            asking Amplify about a run while the send is writing to
-            it.  Reported by the send itself rather than recorded when
-            the job was asked for, so a job resumed after an
-            interruption counts the opportunities it is about to
-            work through rather than the ones the first attempt was.
+            **Report the total from the send itself**, so that a resumed
+            send has the correct total.  Do not read a preview for the
+            total, because the send may be writing to Amplify.
 
             Args:
                 opportunities (int):
-                    How many opportunities the send will work through,
-                    one request each.
+                    The number of opportunities in the send.
 
             Returns:
                 None.
@@ -200,13 +159,11 @@ class Reporter:
     ) -> None:
         """ A Slack post was prepared but not sent.
 
-            The payload is passed rather than a rendering of it: what a
-            dry run is for is seeing what would have been posted, and
-            how to show that is the renderer's decision.
+            Includes the message's blocks, and not their text.
 
             Args:
                 payload (List[Dict[str, Any]]):
-                    The Block Kit blocks that would have been posted.
+                    The Block Kit blocks for the message.
 
             Returns:
                 None.
@@ -215,10 +172,9 @@ class Reporter:
         return None
 
     def summary_skipped(self) -> None:
-        """ There was nothing in the window, so nothing was posted.
+        """ There were no shifts in the window, so there was no message.
 
-            Routine rather than an error: the summary covers a short day
-            window, and an empty one means a day with nothing scheduled.
+            This is not an error.
 
             Args:
                 None.
@@ -235,14 +191,10 @@ class Reporter:
     ) -> None:
         """ One opportunity's turn in the send is over.
 
-            Reported for every opportunity, including one that needed
-            nothing, so a screen drawing a row per opportunity can
-            finish every row and its count reaches the total.
+            Call this for every opportunity, including one with no new
+            shifts, so that the count reaches the total.
 
-            Every field a renderer might show is passed, because
-            choosing between them is the renderer's job.  In check
-            mode the caller reports the batch the same way: what would
-            have been created is what an operator is checking.
+            Check mode also calls this.
 
             Args:
                 batch (ShiftBatch):
