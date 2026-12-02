@@ -31,7 +31,7 @@ thefuzz==0.22.1
 slack_sdk==3.48.0
 
 # Python interpreter
-ipython==9.18.1
+ipython==9.19.1
 
 # Python package versioning
 bump==1.4.0
