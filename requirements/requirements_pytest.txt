@@ -12,6 +12,6 @@ slack_sdk==3.48.0
 # Python testing
 # The Starlette test client shows warnings if it uses httpx instead of
 # httpx2.
-httpx2==2.16.2
+httpx2==2.17.0
 pytest==9.2.0
 pytest-cov==7.1.0
