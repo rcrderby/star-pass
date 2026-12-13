@@ -24,7 +24,8 @@ const NO_UNDO = (
 
 /* Explains that the service checks the number again. */
 const CHECKED_AGAIN = (
-  'star-pass checks Amplify for duplicate shifts again before it sends.'
+  'star-pass checks Amplify for duplicate shifts again before it creates '
+  + 'new shifts.'
 );
 
 /** Return the text that describes the send.

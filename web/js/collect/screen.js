@@ -36,7 +36,7 @@ const INTERRUPTED = 'interrupted';
 
 /* The text below the heading. The text beside the buttons says that it
  * is safe to leave. */
-const LEDE = 'No data is sent to Amplify.';
+const LEDE = 'Read the scheduled League Calendar and Amplify activities.';
 
 /* The message for an interrupted collection, which has no reason. The
  * collection saves its results in one transaction, so nothing was

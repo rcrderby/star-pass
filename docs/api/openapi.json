@@ -1179,7 +1179,7 @@
         "type": "object"
       },
       "PreviewView": {
-        "description": "The shifts a send would create for the current revision, grouped\nby opportunity. More than one category may have the same\nopportunity.\n\nThe service reads every opportunity from Amplify. The totals do\nnot include shifts already in Amplify. A send checks Amplify\nagain before it creates any shifts.",
+        "description": "The shifts a send would create for the current revision, grouped\nby opportunity. More than one category may have the same\nopportunity.\n\nThe service reads every opportunity from Amplify. The totals do\nnot include shifts already in Amplify. A send checks Amplify\nfor duplicate shifts again before it creates new shifts.",
         "properties": {
           "blockers": {
             "description": "Every reason an event cannot be sent, in the order the events are displayed.",
@@ -2633,7 +2633,7 @@
     },
     "/v1/runs/{run_id}/preview": {
       "get": {
-        "description": "Shifts a send would create in Amplify for each opportunity, the shifts already in Amplify, and the reasons any events cannot be sent to Amplify. More than one category may have the same opportunity.\n\nShifts are counted by need ID, date, start time, and end time. Two events that would create the same shift count once.\n\nAn event that cannot become a shift blocks the entire send. A blocking event is listed once for each reason.\n\nThe service reads every opportunity from Amplify. A send checks Amplify again before it creates any shifts.",
+        "description": "Shifts a send would create in Amplify for each opportunity, the shifts already in Amplify, and the reasons any events cannot be sent to Amplify. More than one category may have the same opportunity.\n\nShifts are counted by need ID, date, start time, and end time. Two events that would create the same shift count once.\n\nAn event that cannot become a shift blocks the entire send. A blocking event is listed once for each reason.\n\nThe service reads every opportunity from Amplify. A send checks Amplify for duplicate shifts again before it creates new shifts.",
         "operationId": "get_preview",
         "parameters": [
           {
