@@ -137,7 +137,7 @@ class PreviewView(ApiModel):
 
         The service reads every opportunity from Amplify. The totals do
         not include shifts already in Amplify. A send checks Amplify
-        again before it creates any shifts.
+        for duplicate shifts again before it creates new shifts.
     """
 
     totals: PreviewTotalsView = Field(

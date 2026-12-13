@@ -384,7 +384,7 @@ async def list_sent(
         'An event that cannot become a shift blocks the entire send. A '
         'blocking event is listed once for each reason.\n\n'
         'The service reads every opportunity from Amplify. A send checks '
-        'Amplify again before it creates any shifts.'
+        'Amplify for duplicate shifts again before it creates new shifts.'
     ),
     response_model=PreviewView
 )
