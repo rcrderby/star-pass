@@ -4,10 +4,10 @@
 # '-r' lines in 'requirements.txt'.
 
 # API service
-fastapi==0.165.0
-uvicorn==0.55.0
+fastapi==0.166.0
+uvicorn==0.56.0
 
 # The frontend service's connection to the API service, which can
 # stream job events
-httpx2==2.17.0
+httpx2==2.18.1
 
