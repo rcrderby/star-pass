@@ -1,12 +1,12 @@
 # API service
-fastapi==0.166.0
-uvicorn==0.56.0
+fastapi==0.168.1
+uvicorn==0.57.0
 
 # .env file support
 python_dotenv==1.2.4
 
 # Data formats
-pyyaml==6.0.4
+pyyaml==6.0.5
 
 # Date parsing
 dateparser==1.5.1
@@ -18,7 +18,7 @@ requests==2.34.2
 # Python formatting
 autopep8==2.3.2
 flake8==7.5.0
-pylint==4.1.5
+pylint==4.2.0
 
 # Git hooks, which '.pre-commit-config.yaml' configures
 pre-commit==4.7.0
@@ -28,7 +28,7 @@ python-Levenshtein==0.27.5
 thefuzz==0.22.1
 
 # Slack Web API
-slack_sdk==3.50.0
+slack_sdk==3.52.0
 
 # Python interpreter
 ipython==9.19.1
