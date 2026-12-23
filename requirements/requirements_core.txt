@@ -5,7 +5,7 @@
 python_dotenv==1.2.4
 
 # Data formats
-pyyaml==6.0.4
+pyyaml==6.0.5
 
 # Date parsing
 dateparser==1.5.1
@@ -22,4 +22,4 @@ thefuzz==0.22.1
 requests==2.34.2
 
 # Slack Web API
-slack_sdk==3.50.0
+slack_sdk==3.52.0

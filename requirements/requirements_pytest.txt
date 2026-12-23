@@ -1,13 +1,13 @@
 # Application packages. The CI tests install only this file, so it
 # must include them.
-fastapi==0.166.0
+fastapi==0.168.1
 python_dotenv==1.2.4
 dateparser==1.5.1
-pyyaml==6.0.4
+pyyaml==6.0.5
 python-Levenshtein==0.27.5
 thefuzz==0.22.1
 requests==2.34.2
-slack_sdk==3.50.0
+slack_sdk==3.52.0
 
 # Python testing
 # The Starlette test client shows warnings if it uses httpx instead of
