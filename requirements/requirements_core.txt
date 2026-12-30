@@ -15,11 +15,11 @@ dateparser==1.5.1
 pydantic==2.14.4
 
 # Python fuzzy string matching
-python-Levenshtein==0.27.5
+python-Levenshtein==0.28.0
 thefuzz==0.22.1
 
 # Python HTTP requests
 requests==2.34.2
 
 # Slack Web API
-slack_sdk==3.52.0
+slack_sdk==3.53.0

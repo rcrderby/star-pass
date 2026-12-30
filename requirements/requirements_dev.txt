@@ -1,6 +1,6 @@
 # API service
-fastapi==0.168.1
-uvicorn==0.57.0
+fastapi==0.168.4
+uvicorn==0.58.0
 
 # .env file support
 python_dotenv==1.2.4
@@ -18,17 +18,17 @@ requests==2.34.2
 # Python formatting
 autopep8==2.3.2
 flake8==7.5.0
-pylint==4.2.0
+pylint==4.2.1
 
 # Git hooks, which '.pre-commit-config.yaml' configures
 pre-commit==4.7.0
 
 # Python fuzzy string matching
-python-Levenshtein==0.27.5
+python-Levenshtein==0.28.0
 thefuzz==0.22.1
 
 # Slack Web API
-slack_sdk==3.52.0
+slack_sdk==3.53.0
 
 # Python interpreter
 ipython==9.19.1
